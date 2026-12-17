@@ -29,14 +29,14 @@ class CommandRunner(private val scope: CoroutineScope) {
                 block()
                 null
             } catch (e: CancellationException) {
+                _state.value = CommandState()
                 throw e
             } catch (e: Exception) {
                 e.toUiText()
-            } finally {
-                _state.value = _state.value.copy(busy = false)
             }
-            _state.value = CommandState(error = error)
             if (error == null) onSuccess()
+            // One write, last: whoever sees `busy = false` also sees the outcome and onSuccess's effects.
+            _state.value = CommandState(error = error)
         }
     }
 

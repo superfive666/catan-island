@@ -30,13 +30,13 @@ class ProfileViewModelTest : ViewModelTestBase() {
         c.signIn("ada")
         val vm = ProfileViewModel(c.repo, "ada")
         vm.command.settled()
-        val before = server.web.requestCount
         for (bad in listOf("", "   ", "<b>hi</b>", "a".repeat(21))) {
             vm.onNickname(bad)
             assertFalse(bad, vm.nicknameValid())
             vm.save()
         }
-        assertEquals(before, server.web.requestCount)
+        // Background traffic (socket upgrade, room sync) may still run; no profile update may be among it.
+        assertFalse(server.calls.contains("PATCH /api/v1/me"))
     }
 
     @Test

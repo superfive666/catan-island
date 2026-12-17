@@ -15,6 +15,7 @@ import io.github.superfive666.catanisland.data.net.UserStats
 import io.github.superfive666.catanisland.data.net.Wire
 import io.github.superfive666.catanisland.data.net.WsGameState
 import io.github.superfive666.catanisland.data.net.WsHello
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.JsonElement
@@ -55,6 +56,9 @@ class FakeServer(private val devLogin: Boolean = true, private val googleClientI
     @Volatile
     var logoutDelayMs = 0L
 
+    /** Every request seen, as "METHOD /path", oldest first. */
+    val calls: MutableList<String> = CopyOnWriteArrayList()
+
     /** Base URL for the client. */
     val url: String get() = web.url("/").toString()
 
@@ -63,7 +67,10 @@ class FakeServer(private val devLogin: Boolean = true, private val googleClientI
 
     fun start() {
         web.dispatcher = object : Dispatcher() {
-            override fun dispatch(request: RecordedRequest): MockResponse = synchronized(lock) { route(request) }
+            override fun dispatch(request: RecordedRequest): MockResponse = synchronized(lock) {
+                calls += "${request.method} ${request.requestUrl!!.encodedPath}"
+                route(request)
+            }
         }
         web.start()
     }
