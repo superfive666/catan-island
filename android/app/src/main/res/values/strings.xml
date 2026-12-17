@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CatIsland</string>
+    <string name="tagline">Settle the coast. Trade. Build your way to 10 points.</string>
+    <string name="play">Play</string>
+    <string name="scaffold_note">Scaffold build: sign-in, rooms and the island arrive with wp/android.</string>
+</resources>
