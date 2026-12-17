@@ -1,0 +1,5 @@
+{
+  "type": "room.closed",
+  "seq": 97,
+  "data": { "number": "482913", "reason": "finished", "result": { "winner_seat": 3, "reason": "victory" } }
+}

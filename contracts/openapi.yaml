@@ -1,16 +1,20 @@
 openapi: 3.0.3
 info:
   title: CatIsland API
-  version: 0.1.0
+  version: 1.0.0
   description: |
     Contract between the Go server, the Android client, the landing page and e2e tests.
     Semantics: docs/ARCHITECTURE.md (API, lifecycle, server rules, realtime) and docs/GAME-RULES.md (engine).
     WebSocket messages (GET /api/v1/ws) are defined as Ws* schemas; the socket is server -> client only.
 
-    Status: DRAFT (0.x). Auth, profile, rooms, app and the WS envelope follow the sister project and are stable.
-    The game schemas (GameView, Action, GameEvent, LegalAction) are skeletons written from GAME-RULES.md; items
-    marked TODO(freeze) are settled by wp/backend and frozen at 1.0.0 (docs/WORKPACKAGES.md). After 1.0.0 every
-    change is additive and logged in contracts/CHANGELOG.md.
+    Status: FROZEN at 1.0.0. The game schemas match what the engine (backend/internal/game) and the room's wire
+    forms (backend/internal/wire) marshal; backend/internal/wire/contract_test.go validates real engine output
+    against this file. From 1.0.0 on every change is additive (a new optional field, a new endpoint, a new enum
+    value at the end), comes with an example, and is logged in contracts/CHANGELOG.md. Clients ignore unknown
+    fields, unknown event types and unknown WebSocket message types.
+
+    Errors are always `{"error": {"code", "message"}}` (Error). Room-scoped routes answer 404 `not_found` to
+    non-members exactly as for a room that does not exist, so a room number is never an existence oracle.
 servers:
   - url: http://localhost:8080
 security:
@@ -125,6 +129,9 @@ paths:
       tags: [game]
       security: []
       operationId: getIsland
+      description: |
+        The static island (contracts/island.json byte for byte): 19 hexes, 54 vertices, 72 edges, 9 port slots and
+        the rule constants. Every id in GameView, Action and GameEvent indexes these tables. Cacheable.
       responses:
         "200":
           description: Static island topology and rule constants (identical to contracts/island.json).
@@ -255,6 +262,9 @@ paths:
     get:
       tags: [game]
       operationId: getGame
+      description: |
+        Members only (non-members get 404). The caller's complete view, exactly as a game.state push would carry
+        it, with `events: []`. 404 also when the room has no running or finished game.
       responses:
         "200":
           description: The caller's current game view (same shape as the game.state push).
@@ -269,9 +279,19 @@ paths:
       tags: [game]
       operationId: submitAction
       description: |
-        The acting seat is derived from the session; dice and the steal index are drawn by the server and never
-        accepted from clients. 409 `version_conflict` when expected_version is stale; 403 `not_your_turn`; engine
-        rule violations are 422 with the GAME-RULES §14 code.
+        Members only. The acting seat is derived from the session, never from the body; the dice (`roll`) and the
+        steal index (`move_robber`) are drawn by the server from crypto/rand (see Action). Errors, checked in this
+        order, each leaving the game unchanged:
+
+        - 404 `not_found`: not a member of the room, or no running game (same answer as a missing room).
+        - 400 `invalid_argument`: the body does not match ActionRequest, including any `seat`, dice or
+          `steal_index` field.
+        - 409 `version_conflict`: `expected_version` is not the game's current version; refresh from the
+          latest game.state (or GET …/game) and retry.
+        - 403 `not_your_turn`: the caller's seat may not act now (GAME-RULES §3).
+        - 422 with the GAME-RULES §14 code for any other rule violation (see ErrorCode).
+
+        On success the response is the caller's new game.state; every member also receives it as a push.
       requestBody:
         required: true
         content:
@@ -319,7 +339,10 @@ paths:
     get:
       tags: [game]
       operationId: websocket
-      description: WebSocket upgrade. Server pushes WsMessage envelopes; see docs/ARCHITECTURE.md section 8.
+      description: |
+        WebSocket upgrade with `Authorization: Bearer`. Server -> client only: WsMessage envelopes, `hello` first,
+        then `room.state` and `game.state` for the caller's active room before any live update (see WsMessage).
+        The subscription is derived from the session; clients never name a room. See docs/ARCHITECTURE.md §8.
       responses:
         "101": { description: Switching protocols. }
         "401": { $ref: "#/components/responses/Error" }
@@ -387,8 +410,13 @@ components:
     ErrorCode:
       type: string
       description: |
-        Engine codes (GAME-RULES §14) are 422 except not_your_turn (403). The engine guards invalid_layout,
-        invalid_dice and invalid_random only fire on server-drawn data, so clients see them as `internal`.
+        Stable codes; values are only appended. On the action route (docs/ARCHITECTURE.md §5) the GAME-RULES §14
+        codes map as: `not_your_turn` 403; `illegal_action`, `invalid_placement`, `insufficient_resources`,
+        `supply_empty`, `no_pieces`, `deck_empty`, `dev_limit`, `invalid_discard`, `invalid_robber_hex`,
+        `invalid_victim`, `invalid_trade`, `trade_limit` 422. The remaining §14 codes, `invalid_layout`,
+        `invalid_dice` and `invalid_random`, can only be tripped by server-drawn data (layout, dice, steal index);
+        they are logged as server bugs and answered 500 `internal`, so they are deliberately not in this enum.
+        `version_conflict` (409) means `expected_version` is stale.
       enum:
         - invalid_argument        # 400
         - unauthenticated         # 401
@@ -518,7 +546,7 @@ components:
         version: { type: integer, minimum: 1 }
         source: { type: string }
         geometry: { type: string }
-        rules: { type: object, description: "Constants of GAME-RULES §1-§10; shape pinned by contracts tests." }
+        rules: { $ref: "#/components/schemas/IslandRules" }
         hexes:
           type: array
           minItems: 19
@@ -577,12 +605,95 @@ components:
               hex: { $ref: "#/components/schemas/HexId" }
               side: { type: integer, minimum: 0, maximum: 5 }
 
+    IslandRules:
+      type: object
+      additionalProperties: false
+      description: Rule constants of GAME-RULES §1-§10, for clients; the engine holds the same numbers.
+      required: [players, max_rounds, victory_points, resources, terrains, number_tokens, red_numbers, ports,
+                 default_trade_rate, supply_per_resource, pieces, development_deck, costs, discard_above,
+                 longest_route_min, largest_army_min, award_vp, proposals_per_turn, responses_per_offer]
+      properties:
+        players:
+          type: object
+          additionalProperties: false
+          required: [min, max]
+          properties: { min: { type: integer }, max: { type: integer } }
+        max_rounds:
+          type: object
+          additionalProperties: false
+          required: [min, max, default]
+          properties: { min: { type: integer }, max: { type: integer }, default: { type: integer } }
+        victory_points: { type: integer }
+        resources: { type: array, minItems: 5, maxItems: 5, items: { $ref: "#/components/schemas/Resource" } }
+        terrains:
+          type: array
+          minItems: 6
+          maxItems: 6
+          items:
+            type: object
+            additionalProperties: false
+            required: [terrain, count]
+            description: "`resource` is absent for the desert."
+            properties:
+              terrain: { $ref: "#/components/schemas/Terrain" }
+              resource: { $ref: "#/components/schemas/Resource" }
+              count: { type: integer, minimum: 1 }
+        number_tokens: { type: array, minItems: 18, maxItems: 18, items: { type: integer, minimum: 2, maximum: 12 } }
+        red_numbers: { type: array, items: { type: integer, minimum: 2, maximum: 12 } }
+        ports:
+          type: array
+          minItems: 6
+          maxItems: 6
+          items:
+            type: object
+            additionalProperties: false
+            required: [type, rate, count]
+            properties:
+              type: { $ref: "#/components/schemas/PortType" }
+              rate: { type: integer, minimum: 2, maximum: 3 }
+              count: { type: integer, minimum: 1 }
+        default_trade_rate: { type: integer }
+        supply_per_resource: { type: integer }
+        pieces:
+          type: object
+          additionalProperties: false
+          required: [roads, settlements, cities]
+          properties: { roads: { type: integer }, settlements: { type: integer }, cities: { type: integer } }
+        development_deck:
+          type: array
+          minItems: 5
+          maxItems: 5
+          items:
+            type: object
+            additionalProperties: false
+            required: [card, count]
+            properties:
+              card: { $ref: "#/components/schemas/DevCard" }
+              count: { type: integer, minimum: 1 }
+        costs:
+          type: object
+          additionalProperties: false
+          required: [road, settlement, city, development_card]
+          properties:
+            road: { $ref: "#/components/schemas/ResourceCounts" }
+            settlement: { $ref: "#/components/schemas/ResourceCounts" }
+            city: { $ref: "#/components/schemas/ResourceCounts" }
+            development_card: { $ref: "#/components/schemas/ResourceCounts" }
+        discard_above: { type: integer }
+        longest_route_min: { type: integer }
+        largest_army_min: { type: integer }
+        award_vp: { type: integer }
+        proposals_per_turn: { type: integer }
+        responses_per_offer: { type: integer }
+
     # ---- game: shared value types ----
     ResourceCounts:
       type: object
       additionalProperties: false
       minProperties: 1
-      description: Cards per resource for an action (trade side, discard). Listed resources count 1-19.
+      description: |
+        Cards per resource, listing only resources that move (trade sides, discards, event payloads). Listed counts
+        are 1-19; a listed zero is invalid (GAME-RULES §6.2).
       properties:
         brick: { type: integer, minimum: 1, maximum: 19 }
         lumber: { type: integer, minimum: 1, maximum: 19 }
@@ -593,19 +704,26 @@ components:
       type: object
       additionalProperties: false
       required: [brick, lumber, wool, grain, ore]
-      description: Full per-resource counts (a hand or the supply).
+      description: Full per-resource counts in canonical order (a hand or the supply); every resource is listed.
       properties:
         brick: { type: integer, minimum: 0, maximum: 19 }
         lumber: { type: integer, minimum: 0, maximum: 19 }
         wool: { type: integer, minimum: 0, maximum: 19 }
         grain: { type: integer, minimum: 0, maximum: 19 }
         ore: { type: integer, minimum: 0, maximum: 19 }
+    Dice:
+      type: array
+      minItems: 2
+      maxItems: 2
+      description: Two dice values, drawn by the server from crypto/rand (GAME-RULES §3, §13).
+      items: { type: integer, minimum: 1, maximum: 6 }
     Phase:
       type: string
+      description: The engine state machine of GAME-RULES §3.
       enum: [setup_settlement, setup_road, pre_roll, discard, move_robber, road_building, main, game_over]
     ActionType:
       type: string
-      description: GAME-RULES §3. Appended only after 1.0.0.
+      description: GAME-RULES §3. Values are only appended after 1.0.0.
       enum: [place_settlement, place_road, roll, discard, move_robber, build_road, build_settlement, build_city,
              buy_dev_card, play_knight, play_monopoly, play_road_building, play_invention, bank_trade,
              propose_trade, respond_trade, confirm_trade, cancel_trade, end_turn]
@@ -616,12 +734,25 @@ components:
       additionalProperties: false
       required: [expected_version, action]
       properties:
-        expected_version: { type: integer, minimum: 0 }
+        expected_version:
+          type: integer
+          minimum: 0
+          description: The `version` of the view the client acted on; any other value is 409 `version_conflict`.
         action: { $ref: "#/components/schemas/Action" }
     Action:
       description: |
-        One variant per action shape; `type` selects it. There is no seat field (the server derives it), no dice
-        on roll and no steal_index on move_robber (the server draws both, GAME-RULES §13).
+        One move (GAME-RULES §3); `type` selects the variant. Every variant is closed (additionalProperties:
+        false), so the wire form has no place for what the server owns:
+
+        - no `seat`: the acting seat is derived from the session (room_seats), never from the request;
+        - no dice on `roll`: the server draws `roll{d1,d2}` from crypto/rand;
+        - no `steal_index` on `move_robber`: the server draws it uniformly from [0, k) for a victim holding k
+          cards (0 when nobody is robbed), from the victim's hand size in the current state (GAME-RULES §5).
+
+        A request that carries any of them is rejected as 400 `invalid_argument` before the engine sees it, so a
+        client value can never reach the game; the stored action (game_actions.action_json) always holds the
+        server-drawn values, which is what makes replay deterministic (GAME-RULES §13). Which action is legal
+        now, and with which targets, is `GameView.legal_actions`.
       oneOf:
         - { $ref: "#/components/schemas/PlainAction" }
         - { $ref: "#/components/schemas/VertexAction" }
@@ -634,10 +765,36 @@ components:
         - { $ref: "#/components/schemas/ProposeTradeAction" }
         - { $ref: "#/components/schemas/RespondTradeAction" }
         - { $ref: "#/components/schemas/ConfirmTradeAction" }
+      discriminator:
+        propertyName: type
+        mapping:
+          roll: "#/components/schemas/PlainAction"
+          end_turn: "#/components/schemas/PlainAction"
+          buy_dev_card: "#/components/schemas/PlainAction"
+          play_knight: "#/components/schemas/PlainAction"
+          play_road_building: "#/components/schemas/PlainAction"
+          cancel_trade: "#/components/schemas/PlainAction"
+          place_settlement: "#/components/schemas/VertexAction"
+          build_settlement: "#/components/schemas/VertexAction"
+          build_city: "#/components/schemas/VertexAction"
+          place_road: "#/components/schemas/EdgeAction"
+          build_road: "#/components/schemas/EdgeAction"
+          discard: "#/components/schemas/DiscardAction"
+          move_robber: "#/components/schemas/MoveRobberAction"
+          play_monopoly: "#/components/schemas/MonopolyAction"
+          play_invention: "#/components/schemas/InventionAction"
+          bank_trade: "#/components/schemas/BankTradeAction"
+          propose_trade: "#/components/schemas/ProposeTradeAction"
+          respond_trade: "#/components/schemas/RespondTradeAction"
+          confirm_trade: "#/components/schemas/ConfirmTradeAction"
     PlainAction:
       type: object
       additionalProperties: false
       required: [type]
+      description: |
+        Actions without parameters. `roll`'s dice are drawn by the server (GAME-RULES §3); `play_knight` leads to
+        `move_robber`, `play_road_building` to `road_building` (§8); `cancel_trade` closes the caller's own offer
+        (§6.2).
       properties:
         type:
           type: string
@@ -646,6 +803,7 @@ components:
       type: object
       additionalProperties: false
       required: [type, vertex]
+      description: "`place_settlement` (setup, §1), `build_settlement` and `build_city` (§7)."
       properties:
         type: { type: string, enum: [place_settlement, build_settlement, build_city] }
         vertex: { $ref: "#/components/schemas/VertexId" }
@@ -653,6 +811,7 @@ components:
       type: object
       additionalProperties: false
       required: [type, edge]
+      description: "`place_road` (setup, §1) and `build_road` (§7; free in `road_building`, §8)."
       properties:
         type: { type: string, enum: [place_road, build_road] }
         edge: { $ref: "#/components/schemas/EdgeId" }
@@ -660,6 +819,7 @@ components:
       type: object
       additionalProperties: false
       required: [type, cards]
+      description: Exactly `legal_actions[discard].discard_count` held cards (GAME-RULES §5).
       properties:
         type: { type: string, enum: [discard] }
         cards: { $ref: "#/components/schemas/ResourceCounts" }
@@ -667,6 +827,10 @@ components:
       type: object
       additionalProperties: false
       required: [type, hex, victim]
+      description: |
+        GAME-RULES §5 `move_robber{hex, victim, steal_index}`. `steal_index` is not part of the wire form: the
+        server draws it (see Action). `victim` must be one of the target's listed victims, or -1 when the list is
+        empty.
       properties:
         type: { type: string, enum: [move_robber] }
         hex: { $ref: "#/components/schemas/HexId" }
@@ -682,6 +846,7 @@ components:
       type: object
       additionalProperties: false
       required: [type, a, b]
+      description: Take one `a` and one `b` from the supply; `a` = `b` is allowed (GAME-RULES §8).
       properties:
         type: { type: string, enum: [play_invention] }
         a: { $ref: "#/components/schemas/Resource" }
@@ -690,6 +855,7 @@ components:
       type: object
       additionalProperties: false
       required: [type, give, get]
+      description: Pay the rate (`legal_actions[bank_trade].trade_rates[give]`) of `give` for one `get` (§6.1).
       properties:
         type: { type: string, enum: [bank_trade] }
         give: { $ref: "#/components/schemas/Resource" }
@@ -698,6 +864,7 @@ components:
       type: object
       additionalProperties: false
       required: [type, give, get]
+      description: An offer to every other seat; `give` and `get` are the proposer's sides (GAME-RULES §6.2).
       properties:
         type: { type: string, enum: [propose_trade] }
         give: { $ref: "#/components/schemas/ResourceCounts" }
@@ -706,16 +873,26 @@ components:
       type: object
       additionalProperties: false
       required: [type, response]
-      description: give/get (counter only) are written from the proposer's side (GAME-RULES §6.2).
+      description: |
+        A responder's answer to the open offer, out of turn (GAME-RULES §6.2). `accept` and `reject` carry no
+        terms; `counter` must carry both `give` and `get`, written from the **proposer's** side.
       properties:
         type: { type: string, enum: [respond_trade] }
         response: { type: string, enum: [accept, reject, counter] }
         give: { $ref: "#/components/schemas/ResourceCounts" }
         get: { $ref: "#/components/schemas/ResourceCounts" }
+      oneOf:
+        - properties: { response: { enum: [accept, reject] } }
+          not: { anyOf: [{ required: [give] }, { required: [get] }] }
+        - properties: { response: { enum: [counter] } }
+          required: [give, get]
     ConfirmTradeAction:
       type: object
       additionalProperties: false
       required: [type, seat]
+      description: |
+        GAME-RULES §6.2 `confirm_trade{seat}`: the responder whose `accept` or `counter` to take. This `seat` names
+        the counterparty, never the actor. Legal seats are `legal_actions[confirm_trade].seats`.
       properties:
         type: { type: string, enum: [confirm_trade] }
         seat: { $ref: "#/components/schemas/SeatIndex" }
@@ -725,27 +902,53 @@ components:
       type: object
       additionalProperties: false
       description: |
-        One seat's view of the game (GAME-RULES §11): never the deck order, never another seat's hand or dev cards
-        before game_over. Every push carries the full view so a reconnecting client can redraw everything from it
-        alone (docs/ARCHITECTURE.md §6.3); in particular `pending_trade`, `timer` and `legal_actions` are always
-        present (null / empty when idle). TODO(freeze): field set of players[] and board.
+        One seat's view of the game: `game.ViewFor(state, you)` (GAME-RULES §11) decorated by the room with seat
+        names, seat kinds, `auto_played` and the running `timer` (fields the engine never holds).
+
+        Visibility (GAME-RULES §11), enforced by the server, not by clients:
+
+        | Data | `you` | other seats |
+        |---|---|---|
+        | resource hand | `players[].resources` per resource | `resource_count` only |
+        | development cards | `players[].dev_cards` (type + bought_this_turn) | `dev_card_count` only |
+        | victory points | `vp` (incl. victory_point cards) | `public_vp` (excl. victory_point cards) |
+        | knights, awards, buildings, roads, robber, supply, deck size | public | public |
+        | development deck order | never | never |
+
+        At `game_over` every seat's `resources`, `dev_cards` and `vp` are revealed. No field carries the deck
+        order, a dice seed or a steal index, and every object is closed (additionalProperties: false).
+
+        Every push and every GET carries this full view (docs/ARCHITECTURE.md §6.3): `pending_trade`, `timer` and
+        `legal_actions` are always present (`null` / `null` / `[]` when idle), so a reconnecting client redraws
+        the whole table from one message. Optional fields below are omitted when they do not apply.
       required: [version, you, phase, round, max_rounds, current_seat, turn_order, board, players, supply,
                  dev_deck_size, pending_trade, timer, legal_actions]
       properties:
-        version: { type: integer, minimum: 0 }
+        version: { type: integer, minimum: 0, description: "Applied actions so far; ActionRequest.expected_version" }
         you: { $ref: "#/components/schemas/SeatIndex" }
         phase: { $ref: "#/components/schemas/Phase" }
-        round: { type: integer, minimum: 0, maximum: 100, description: "0 during setup, then 1.." }
+        round: { type: integer, minimum: 0, maximum: 100, description: "0 during setup, then 1..max_rounds" }
         max_rounds: { type: integer, minimum: 20, maximum: 100 }
         current_seat: { $ref: "#/components/schemas/SeatIndex" }
         turn_order: { type: array, minItems: 3, maxItems: 4, items: { $ref: "#/components/schemas/SeatIndex" } }
         board: { $ref: "#/components/schemas/BoardState" }
-        players: { type: array, minItems: 3, maxItems: 4, items: { $ref: "#/components/schemas/PlayerView" } }
+        players:
+          type: array
+          minItems: 3
+          maxItems: 4
+          description: Indexed by seat.
+          items: { $ref: "#/components/schemas/PlayerView" }
         supply: { $ref: "#/components/schemas/Hand" }
-        dev_deck_size: { type: integer, minimum: 0, maximum: 25 }
-        last_dice: { type: array, minItems: 2, maxItems: 2, items: { type: integer, minimum: 1, maximum: 6 } }
-        discard_pending: { type: array, maxItems: 4, items: { $ref: "#/components/schemas/SeatIndex" } }
-        free_roads: { type: integer, minimum: 0, maximum: 2, description: "road_building phase only" }
+        dev_deck_size: { type: integer, minimum: 0, maximum: 25, description: "Cards left; never their order" }
+        last_dice:
+          $ref: "#/components/schemas/Dice"
+        discard_pending:
+          type: array
+          minItems: 1
+          maxItems: 4
+          description: "Phase `discard` only: seats that still owe a discard, in seat order."
+          items: { $ref: "#/components/schemas/SeatIndex" }
+        free_roads: { type: integer, minimum: 1, maximum: 2, description: "Phase `road_building` only" }
         longest_route_seat: { $ref: "#/components/schemas/SeatIndex" }
         largest_army_seat: { $ref: "#/components/schemas/SeatIndex" }
         winner_seat: { $ref: "#/components/schemas/SeatIndex" }
@@ -755,14 +958,17 @@ components:
           type: array
           maxItems: 19
           description: |
-            What `you` may do right now, in any phase (including discard and trade responses out of turn); empty
-            when nothing. Clients light their controls from this list only.
+            What `you` may successfully do right now, in any phase, including a discard or a trade response out of
+            turn (GAME-RULES §3); `[]` when nothing. Every listed action has at least one target the engine
+            accepts. Clients light their controls from this list only and never re-derive rules.
           items: { $ref: "#/components/schemas/LegalAction" }
     BoardState:
       type: object
       additionalProperties: false
       required: [terrain, tokens, ports, robber_hex, buildings, roads]
-      description: This game's layout (GAME-RULES §2.2) and every piece on the island.
+      description: |
+        This game's layout (GAME-RULES §2.2), indexed by hex id and port slot id of island.json, and every piece on
+        the island.
       properties:
         terrain: { type: array, minItems: 19, maxItems: 19, items: { $ref: "#/components/schemas/Terrain" } }
         tokens:
@@ -776,6 +982,7 @@ components:
         buildings:
           type: array
           maxItems: 36
+          description: In vertex order.
           items:
             type: object
             additionalProperties: false
@@ -787,6 +994,7 @@ components:
         roads:
           type: array
           maxItems: 60
+          description: In edge order.
           items:
             type: object
             additionalProperties: false
@@ -798,31 +1006,39 @@ components:
       type: object
       additionalProperties: false
       description: |
-        `resources`, `dev_cards` and `vp` are present for `you` only (and for every seat at game_over).
+        One seat as `you` see it (GAME-RULES §11). `resources`, `dev_cards` and `vp` are present for `you` only,
+        and for every seat at `game_over`; other seats show counts and `public_vp`. `name`, `kind` and
+        `auto_played` come from the room, not the engine.
       required: [seat, name, kind, auto_played, resource_count, dev_card_count, knights_played, public_vp,
                  route_length, pieces_left]
       properties:
         seat: { $ref: "#/components/schemas/SeatIndex" }
-        name: { type: string, maxLength: 20 }
-        kind: { type: string, enum: [human, bot] }
+        name: { type: string, maxLength: 20, description: "Human nickname or bot name" }
+        kind:
+          type: string
+          enum: [human, bot]
+          description: |
+            `bot` for seats the server plays for good (bot seats, and humans who left a running game, GAME-RULES
+            §10); `human` otherwise, with `auto_played` marking a temporary takeover.
         auto_played: { type: boolean, description: "A human seat currently played by the server (timeout, offline)" }
-        resource_count: { type: integer, minimum: 0, maximum: 95 }
+        resource_count: { type: integer, minimum: 0, maximum: 95, description: "Public: hand size" }
         resources: { $ref: "#/components/schemas/Hand" }
-        dev_card_count: { type: integer, minimum: 0, maximum: 25 }
+        dev_card_count: { type: integer, minimum: 0, maximum: 25, description: "Public: unplayed cards held" }
         dev_cards:
           type: array
           maxItems: 25
+          description: In the order bought.
           items:
             type: object
             additionalProperties: false
             required: [card, bought_this_turn]
             properties:
               card: { $ref: "#/components/schemas/DevCard" }
-              bought_this_turn: { type: boolean }
+              bought_this_turn: { type: boolean, description: "Not playable this turn (GAME-RULES §8)" }
         knights_played: { type: integer, minimum: 0, maximum: 14 }
         public_vp: { type: integer, minimum: 0, description: "VP excluding victory_point cards" }
         vp: { type: integer, minimum: 0, description: "Total VP including victory_point cards" }
-        route_length: { type: integer, minimum: 0, maximum: 15 }
+        route_length: { type: integer, minimum: 0, maximum: 15, description: "Longest trail (GAME-RULES §9)" }
         pieces_left:
           type: object
           additionalProperties: false
@@ -836,7 +1052,10 @@ components:
       nullable: true
       additionalProperties: false
       required: [from_seat, give, get, responses]
-      description: The open player-trade offer (GAME-RULES §6.2), or null when none is open. Responses are public.
+      description: |
+        The open player-to-player offer (GAME-RULES §6.2), or null when none is open. Offers and responses are
+        public to every seat. `give`/`get` are the proposer's sides; a counter's terms are written from the
+        proposer's side too.
       properties:
         from_seat: { $ref: "#/components/schemas/SeatIndex" }
         give: { $ref: "#/components/schemas/ResourceCounts" }
@@ -845,6 +1064,7 @@ components:
           type: array
           minItems: 2
           maxItems: 3
+          description: Every other seat, in turn order after the proposer.
           items:
             type: object
             additionalProperties: false
@@ -861,9 +1081,10 @@ components:
       additionalProperties: false
       required: [kind, seats, deadline_at]
       description: |
-        The clock the server is running now (docs/ARCHITECTURE.md §6), or null when none runs (game_over).
-        Added by the room layer, not the engine. `deadline_at` already includes the animation grace; clients
-        count down to it against WsGameState.server_time. `turn_cap_at` is the turn's wall-clock hard cap.
+        The clock the server is running now (docs/ARCHITECTURE.md §6.0), or null when none runs (game_over).
+        Added by the room layer, not the engine. `deadline_at` already includes the animation grace (§6.4) and is
+        never later than `turn_cap_at`; clients count down to it against WsGameState.server_time. `turn_cap_at` is
+        the turn's wall-clock hard cap (§6.2), absent during setup.
       properties:
         kind: { type: string, enum: [setup, turn, discard, robber, trade_response, trade_confirm] }
         seats:
@@ -879,14 +1100,24 @@ components:
       additionalProperties: false
       required: [type]
       description: |
-        One action type `you` may submit now, with its legal targets where the engine can list them, so clients
-        never re-derive placement rules. TODO(freeze): target fields per type.
+        One action type `you` may submit now, with the engine's full list of legal targets:
+
+        | type | target field |
+        |---|---|
+        | place_settlement, build_settlement, build_city | `vertices` |
+        | place_road, build_road | `edges` |
+        | move_robber | `robber_targets` (every hex but the robber's, each with its eligible victims) |
+        | discard | `discard_count` |
+        | confirm_trade | `seats` (responders whose terms both hands still cover) |
+        | bank_trade | `trade_rates` |
+        | every other type | none |
       properties:
         type: { $ref: "#/components/schemas/ActionType" }
-        vertices: { type: array, maxItems: 54, items: { $ref: "#/components/schemas/VertexId" } }
-        edges: { type: array, maxItems: 72, items: { $ref: "#/components/schemas/EdgeId" } }
+        vertices: { type: array, minItems: 1, maxItems: 54, items: { $ref: "#/components/schemas/VertexId" } }
+        edges: { type: array, minItems: 1, maxItems: 72, items: { $ref: "#/components/schemas/EdgeId" } }
         robber_targets:
           type: array
+          minItems: 1
           maxItems: 18
           items:
             type: object
@@ -894,53 +1125,292 @@ components:
             required: [hex, victims]
             properties:
               hex: { $ref: "#/components/schemas/HexId" }
-              victims: { type: array, maxItems: 3, items: { $ref: "#/components/schemas/SeatIndex" } }
-        seats:
-          type: array
-          maxItems: 3
-          description: confirm_trade targets.
-          items: { $ref: "#/components/schemas/SeatIndex" }
-        discard_count: { type: integer, minimum: 1, maximum: 47 }
-        trade_rates:
-          $ref: "#/components/schemas/TradeRates"
+              victims:
+                type: array
+                maxItems: 3
+                description: Empty when nobody is eligible; the move then names victim -1.
+                items: { $ref: "#/components/schemas/SeatIndex" }
+        seats: { type: array, minItems: 1, maxItems: 3, items: { $ref: "#/components/schemas/SeatIndex" } }
+        discard_count: { type: integer, minimum: 4, maximum: 47 }
+        trade_rates: { $ref: "#/components/schemas/TradeRates" }
     TradeRates:
       type: object
       additionalProperties: false
       required: [brick, lumber, wool, grain, ore]
-      description: bank_trade cards given per card received, per resource (2, 3 or 4).
+      description: bank_trade cards given per card received, per resource (2, 3 or 4; GAME-RULES §6.1).
       properties:
         brick: { type: integer, minimum: 2, maximum: 4 }
         lumber: { type: integer, minimum: 2, maximum: 4 }
         wool: { type: integer, minimum: 2, maximum: 4 }
         grain: { type: integer, minimum: 2, maximum: 4 }
         ore: { type: integer, minimum: 2, maximum: 4 }
+
+    # ---- game: events (server -> client) ----
     GameEvent:
+      description: |
+        What one applied action did, for animation and the log only; clients render from GameView. `type` selects
+        the variant. Where cards move between two seats they move from `seat` to `to_seat`. Clients must ignore
+        event types they do not know (new ones are appended after 1.0.0).
+
+        Events are redacted per recipient (GAME-RULES §11, `game.EventsFor`), so the same action can produce
+        different events for different seats:
+
+        - `stolen`: `resource` only for the thief (`to_seat`) and the victim (`seat`); everyone else gets the
+          same event without it ("1 card").
+        - `dev_card_bought`: `card` only for the buyer.
+        - Everything else is identical for every seat (discards, monopoly totals, supply and player trades are
+          public).
+
+        A confirmed player trade emits **two** `trade_confirmed` events, one per direction: proposer -> responder
+        with what the proposer gave, then responder -> proposer with what they gave.
+
+        `game_started` and `auto_played` come from the room layer; every other type is emitted by the engine.
+      oneOf:
+        - { $ref: "#/components/schemas/SeatEvent" }
+        - { $ref: "#/components/schemas/VertexEvent" }
+        - { $ref: "#/components/schemas/EdgeEvent" }
+        - { $ref: "#/components/schemas/SetupResourcesEvent" }
+        - { $ref: "#/components/schemas/CardsEvent" }
+        - { $ref: "#/components/schemas/DiceRolledEvent" }
+        - { $ref: "#/components/schemas/ProducedEvent" }
+        - { $ref: "#/components/schemas/RobberMovedEvent" }
+        - { $ref: "#/components/schemas/StolenEvent" }
+        - { $ref: "#/components/schemas/DevCardBoughtEvent" }
+        - { $ref: "#/components/schemas/CountEvent" }
+        - { $ref: "#/components/schemas/LongestRouteChangedEvent" }
+        - { $ref: "#/components/schemas/MonopolyPlayedEvent" }
+        - { $ref: "#/components/schemas/BankTradedEvent" }
+        - { $ref: "#/components/schemas/TradeRespondedEvent" }
+        - { $ref: "#/components/schemas/TradeConfirmedEvent" }
+        - { $ref: "#/components/schemas/TradeClosedEvent" }
+        - { $ref: "#/components/schemas/GameOverEvent" }
+        - { $ref: "#/components/schemas/GameStartedEvent" }
+      discriminator:
+        propertyName: type
+        mapping:
+          road_building_played: "#/components/schemas/SeatEvent"
+          trade_cancelled: "#/components/schemas/SeatEvent"
+          auto_played: "#/components/schemas/SeatEvent"
+          settlement_placed: "#/components/schemas/VertexEvent"
+          settlement_built: "#/components/schemas/VertexEvent"
+          city_built: "#/components/schemas/VertexEvent"
+          road_placed: "#/components/schemas/EdgeEvent"
+          road_built: "#/components/schemas/EdgeEvent"
+          setup_resources: "#/components/schemas/SetupResourcesEvent"
+          discarded: "#/components/schemas/CardsEvent"
+          invention_played: "#/components/schemas/CardsEvent"
+          trade_proposed: "#/components/schemas/CardsEvent"
+          dice_rolled: "#/components/schemas/DiceRolledEvent"
+          produced: "#/components/schemas/ProducedEvent"
+          robber_moved: "#/components/schemas/RobberMovedEvent"
+          stolen: "#/components/schemas/StolenEvent"
+          dev_card_bought: "#/components/schemas/DevCardBoughtEvent"
+          knight_played: "#/components/schemas/CountEvent"
+          largest_army_changed: "#/components/schemas/CountEvent"
+          turn_started: "#/components/schemas/CountEvent"
+          longest_route_changed: "#/components/schemas/LongestRouteChangedEvent"
+          monopoly_played: "#/components/schemas/MonopolyPlayedEvent"
+          bank_traded: "#/components/schemas/BankTradedEvent"
+          trade_responded: "#/components/schemas/TradeRespondedEvent"
+          trade_confirmed: "#/components/schemas/TradeConfirmedEvent"
+          trade_closed: "#/components/schemas/TradeClosedEvent"
+          game_over: "#/components/schemas/GameOverEvent"
+          game_started: "#/components/schemas/GameStartedEvent"
+    SeatEvent:
+      type: object
+      additionalProperties: false
+      required: [type, seat]
+      description: |
+        `road_building_played` (phase road_building begins), `trade_cancelled` (seat = proposer), `auto_played`
+        (room layer: the server starts playing this human seat after a timeout or disconnect).
+      properties:
+        type: { type: string, enum: [road_building_played, trade_cancelled, auto_played] }
+        seat: { $ref: "#/components/schemas/SeatIndex" }
+    VertexEvent:
+      type: object
+      additionalProperties: false
+      required: [type, seat, vertex]
+      description: "`settlement_placed` (setup), `settlement_built`, `city_built`."
+      properties:
+        type: { type: string, enum: [settlement_placed, settlement_built, city_built] }
+        seat: { $ref: "#/components/schemas/SeatIndex" }
+        vertex: { $ref: "#/components/schemas/VertexId" }
+    EdgeEvent:
+      type: object
+      additionalProperties: false
+      required: [type, seat, edge]
+      description: "`road_placed` (setup), `road_built` (paid or free)."
+      properties:
+        type: { type: string, enum: [road_placed, road_built] }
+        seat: { $ref: "#/components/schemas/SeatIndex" }
+        edge: { $ref: "#/components/schemas/EdgeId" }
+    SetupResourcesEvent:
+      type: object
+      additionalProperties: false
+      required: [type, seat]
+      description: |
+        Cards a round-2 setup settlement earned (GAME-RULES §1); `cards` is absent when it earned nothing (only
+        desert neighbours, or an empty supply).
+      properties:
+        type: { type: string, enum: [setup_resources] }
+        seat: { $ref: "#/components/schemas/SeatIndex" }
+        cards: { $ref: "#/components/schemas/ResourceCounts" }
+    CardsEvent:
+      type: object
+      additionalProperties: false
+      required: [type, seat, cards]
+      description: |
+        `discarded` (cards to the supply), `invention_played` (cards taken from the supply), `trade_proposed`
+        (cards = the offer's `give`; the full terms are in `pending_trade`).
+      properties:
+        type: { type: string, enum: [discarded, invention_played, trade_proposed] }
+        seat: { $ref: "#/components/schemas/SeatIndex" }
+        cards: { $ref: "#/components/schemas/ResourceCounts" }
+    DiceRolledEvent:
+      type: object
+      additionalProperties: false
+      required: [type, seat, dice]
+      properties:
+        type: { type: string, enum: [dice_rolled] }
+        seat: { $ref: "#/components/schemas/SeatIndex" }
+        dice: { $ref: "#/components/schemas/Dice" }
+    ProducedEvent:
+      description: |
+        Production of one roll (GAME-RULES §4), one event per earning seat (`seat` + `cards`), plus one event per
+        resource withheld by the shortage rule (`resource` + `reason: shortage`, no seat), which come first.
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [type, seat, cards]
+          properties:
+            type: { type: string, enum: [produced] }
+            seat: { $ref: "#/components/schemas/SeatIndex" }
+            cards: { $ref: "#/components/schemas/ResourceCounts" }
+        - type: object
+          additionalProperties: false
+          required: [type, resource, reason]
+          properties:
+            type: { type: string, enum: [produced] }
+            resource: { $ref: "#/components/schemas/Resource" }
+            reason: { type: string, enum: [shortage] }
+    RobberMovedEvent:
+      type: object
+      additionalProperties: false
+      required: [type, seat, hex]
+      properties:
+        type: { type: string, enum: [robber_moved] }
+        seat: { $ref: "#/components/schemas/SeatIndex" }
+        hex: { $ref: "#/components/schemas/HexId" }
+    StolenEvent:
+      type: object
+      additionalProperties: false
+      required: [type, seat, to_seat, count]
+      description: |
+        One card moves from the victim (`seat`) to the thief (`to_seat`). `resource` is present only in the copies
+        sent to those two seats; every other seat receives the event without it.
+      properties:
+        type: { type: string, enum: [stolen] }
+        seat: { $ref: "#/components/schemas/SeatIndex" }
+        to_seat: { $ref: "#/components/schemas/SeatIndex" }
+        resource: { $ref: "#/components/schemas/Resource" }
+        count: { type: integer, minimum: 1, maximum: 1 }
+    DevCardBoughtEvent:
+      type: object
+      additionalProperties: false
+      required: [type, seat]
+      description: "`card` is present only in the copy sent to the buyer (`seat`)."
+      properties:
+        type: { type: string, enum: [dev_card_bought] }
+        seat: { $ref: "#/components/schemas/SeatIndex" }
+        card: { $ref: "#/components/schemas/DevCard" }
+    CountEvent:
+      type: object
+      additionalProperties: false
+      required: [type, seat, count]
+      description: |
+        `knight_played` and `largest_army_changed` (count = the seat's knights played; the award is checked at
+        the play, before the robber moves), `turn_started` (count = the round).
+      properties:
+        type: { type: string, enum: [knight_played, largest_army_changed, turn_started] }
+        seat: { $ref: "#/components/schemas/SeatIndex" }
+        count: { type: integer, minimum: 1, maximum: 100 }
+    LongestRouteChangedEvent:
+      type: object
+      additionalProperties: false
+      required: [type, count]
+      description: |
+        The longest route award moved (GAME-RULES §9): `seat` is the new holder, absent when it returned to the
+        supply; `count` is the longest route length on the island.
+      properties:
+        type: { type: string, enum: [longest_route_changed] }
+        seat: { $ref: "#/components/schemas/SeatIndex" }
+        count: { type: integer, minimum: 0, maximum: 15 }
+    MonopolyPlayedEvent:
+      type: object
+      additionalProperties: false
+      required: [type, seat, resource, count]
+      description: "`count` cards of `resource` taken from all other seats together (0 is possible)."
+      properties:
+        type: { type: string, enum: [monopoly_played] }
+        seat: { $ref: "#/components/schemas/SeatIndex" }
+        resource: { $ref: "#/components/schemas/Resource" }
+        count: { type: integer, minimum: 0, maximum: 19 }
+    BankTradedEvent:
+      type: object
+      additionalProperties: false
+      required: [type, seat, cards, resource, count]
+      description: "`cards` paid to the supply for `count` (always 1) `resource`."
+      properties:
+        type: { type: string, enum: [bank_traded] }
+        seat: { $ref: "#/components/schemas/SeatIndex" }
+        cards: { $ref: "#/components/schemas/ResourceCounts" }
+        resource: { $ref: "#/components/schemas/Resource" }
+        count: { type: integer, minimum: 1, maximum: 1 }
+    TradeRespondedEvent:
+      type: object
+      additionalProperties: false
+      required: [type, seat, reason]
+      description: "`reason` is the response; a counter's terms are in `pending_trade.responses`."
+      properties:
+        type: { type: string, enum: [trade_responded] }
+        seat: { $ref: "#/components/schemas/SeatIndex" }
+        reason: { type: string, enum: [accept, reject, counter] }
+    TradeConfirmedEvent:
+      type: object
+      additionalProperties: false
+      required: [type, seat, to_seat, cards]
+      description: One direction of a confirmed trade; a confirm emits two (see GameEvent).
+      properties:
+        type: { type: string, enum: [trade_confirmed] }
+        seat: { $ref: "#/components/schemas/SeatIndex" }
+        to_seat: { $ref: "#/components/schemas/SeatIndex" }
+        cards: { $ref: "#/components/schemas/ResourceCounts" }
+    TradeClosedEvent:
+      type: object
+      additionalProperties: false
+      required: [type, seat, reason]
+      description: Every responder rejected, so the offer of `seat` closed by itself.
+      properties:
+        type: { type: string, enum: [trade_closed] }
+        seat: { $ref: "#/components/schemas/SeatIndex" }
+        reason: { type: string, enum: [all_rejected] }
+    GameOverEvent:
+      type: object
+      additionalProperties: false
+      required: [type, seat, reason]
+      description: "`seat` won; `reason` is `victory` (10 VP on their turn) or `round_limit` (GAME-RULES §10)."
+      properties:
+        type: { type: string, enum: [game_over] }
+        seat: { $ref: "#/components/schemas/SeatIndex" }
+        reason: { $ref: "#/components/schemas/GameEndReason" }
+    GameStartedEvent:
       type: object
       additionalProperties: false
       required: [type]
-      description: |
-        For animation and the log only; clients render from GameView. Redacted per recipient (GAME-RULES §11):
-        a stolen card's resource only for thief and victim, a bought card's type only for the buyer.
-        TODO(freeze): the event list and per-type fields.
+      description: Room layer, the first push of a game.
       properties:
-        type:
-          type: string
-          enum: [game_started, settlement_placed, road_placed, setup_resources, dice_rolled, produced, discarded,
-                 robber_moved, stolen, road_built, settlement_built, city_built, dev_card_bought, knight_played,
-                 monopoly_played, road_building_played, invention_played, bank_traded, trade_proposed,
-                 trade_responded, trade_confirmed, trade_cancelled, trade_closed, longest_route_changed,
-                 largest_army_changed, turn_started, auto_played, game_over]
-        seat: { $ref: "#/components/schemas/SeatIndex" }
-        to_seat: { $ref: "#/components/schemas/SeatIndex" }
-        vertex: { $ref: "#/components/schemas/VertexId" }
-        edge: { $ref: "#/components/schemas/EdgeId" }
-        hex: { $ref: "#/components/schemas/HexId" }
-        dice: { type: array, minItems: 2, maxItems: 2, items: { type: integer, minimum: 1, maximum: 6 } }
-        resource: { $ref: "#/components/schemas/Resource" }
-        cards: { $ref: "#/components/schemas/ResourceCounts" }
-        count: { type: integer, minimum: 0 }
-        card: { $ref: "#/components/schemas/DevCard" }
-        reason: { type: string, maxLength: 40 }
+        type: { type: string, enum: [game_started] }
+    GameEndReason: { type: string, enum: [victory, round_limit] }
 
     # ---- app ----
     AppRelease:
@@ -959,6 +1429,13 @@ components:
       type: object
       additionalProperties: false
       required: [type, seq, data]
+      description: |
+        One server -> client WebSocket message (docs/ARCHITECTURE.md §8). `seq` starts at 1 and increases by one
+        per connection. Connect order is guaranteed: `hello`, then `room.state` (if the caller is in a room), then
+        `game.state` (if a game is running), before any live update; a fresh or replacing connection therefore
+        always starts from a complete snapshot. Every `game.state` carries the recipient's **full** GameView, never
+        a diff, so a client just replaces its view with each one. Clients must ignore message types they do not
+        know.
       properties:
         type: { type: string, enum: [hello, room.state, game.state, room.closed] }
         seq: { type: integer, minimum: 1 }
@@ -972,6 +1449,7 @@ components:
       type: object
       additionalProperties: false
       required: [user_id, server_time]
+      description: "`hello`: sent first on every connection."
       properties:
         user_id: { $ref: "#/components/schemas/UserId" }
         server_time: { type: string, format: date-time }
@@ -979,8 +1457,13 @@ components:
       type: object
       additionalProperties: false
       required: [version, server_time, view, events]
+      description: |
+        `game.state` (also the body of GET …/game and of an applied action): sent on connect when a game runs, after
+        every applied action and whenever a clock starts or changes. `view` is complete for its recipient;
+        `events` are the events of the action that produced this version, redacted for the recipient (`[]` on
+        connect, on GET and on a clock-only change).
       properties:
-        version: { type: integer, minimum: 0 }
+        version: { type: integer, minimum: 0, description: "Equals view.version" }
         server_time: { type: string, format: date-time, description: "Clock reference for timer countdowns." }
         view: { $ref: "#/components/schemas/GameView" }
         events: { type: array, maxItems: 64, items: { $ref: "#/components/schemas/GameEvent" } }
@@ -988,6 +1471,18 @@ components:
       type: object
       additionalProperties: false
       required: [number, reason]
+      description: |
+        `room.closed`: the room ended; the client returns to the lobby. `result` is present only with reason
+        `finished` and mirrors the game_over event; the final `game.state` (phase game_over, every hand revealed)
+        precedes it.
       properties:
         number: { $ref: "#/components/schemas/RoomNumber" }
         reason: { type: string, enum: [owner_left, idle, finished, abandoned, quarantined] }
+        result: { $ref: "#/components/schemas/GameResult" }
+    GameResult:
+      type: object
+      additionalProperties: false
+      required: [winner_seat, reason]
+      properties:
+        winner_seat: { $ref: "#/components/schemas/SeatIndex" }
+        reason: { $ref: "#/components/schemas/GameEndReason" }

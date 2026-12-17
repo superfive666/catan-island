@@ -1,0 +1,1 @@
+{ "expected_version": 17, "action": { "type": "respond_trade", "response": "reject" } }

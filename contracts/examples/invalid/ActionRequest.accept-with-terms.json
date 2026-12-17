@@ -1,0 +1,4 @@
+{
+  "expected_version": 17,
+  "action": { "type": "respond_trade", "response": "accept", "give": { "wool": 1 }, "get": { "ore": 1 } }
+}

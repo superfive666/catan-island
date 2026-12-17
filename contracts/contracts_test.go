@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -70,6 +71,18 @@ func TestValidExamples(t *testing.T) {
 	}
 }
 
+// TestKeySchemasHaveExamples: every schema a client parses or sends has at least one valid example, so clients can
+// use examples/ as test fixtures (docs/WORKPACKAGES.md).
+func TestKeySchemasHaveExamples(t *testing.T) {
+	for _, name := range []string{"ActionRequest", "GameView", "GameEvent", "WsMessage", "Error", "Room", "Session",
+		"User", "AuthConfig", "AppRelease", "CreateRoomRequest"} {
+		labelled, _ := filepath.Glob("examples/" + name + ".*.json")
+		if _, err := os.Stat("examples/" + name + ".json"); err != nil && len(labelled) == 0 {
+			t.Errorf("no example for %s", name)
+		}
+	}
+}
+
 func TestInvalidExamplesRejected(t *testing.T) {
 	spec := loadSpec(t)
 	files, _ := filepath.Glob("examples/invalid/*.json")
@@ -116,22 +129,66 @@ func TestReconnectViewIsComplete(t *testing.T) {
 	}
 }
 
-// TestHiddenInformationNeverDeclared keeps secrets out of every client-facing game schema: no deck order, no dice
-// seed, no steal index, and no undeclared fields that could carry them.
+// TestHiddenInformationNeverDeclared keeps secrets out of every server -> client game schema: no deck order, no dice
+// seed, no steal index, and no open object (at any depth, every oneOf variant included) that could carry them.
 func TestHiddenInformationNeverDeclared(t *testing.T) {
 	spec := loadSpec(t)
 	forbidden := []string{"deck", "steal_index", "d1", "d2"}
-	for _, name := range []string{"GameView", "BoardState", "PlayerView", "PendingTrade", "Timer", "LegalAction",
-		"GameEvent", "WsGameState", "PlainAction", "MoveRobberAction"} {
-		s := spec.Components.Schemas[name].Value
-		if s.AdditionalProperties.Has == nil || *s.AdditionalProperties.Has {
-			t.Errorf("%s must set additionalProperties: false", name)
-		}
-		for prop := range s.Properties {
-			p := strings.ToLower(prop)
-			if slices.Contains(forbidden, p) || strings.Contains(p, "seed") || strings.Contains(p, "deck_order") {
-				t.Errorf("%s declares %q", name, prop)
+	for _, name := range []string{"WsGameState", "GameView", "GameEvent", "WsRoomClosed"} {
+		walkSchema(t, name, spec.Components.Schemas[name], func(path string, s *openapi3.Schema) {
+			for prop := range s.Properties {
+				p := strings.ToLower(prop)
+				if slices.Contains(forbidden, p) || strings.Contains(p, "seed") || strings.Contains(p, "deck_order") {
+					t.Errorf("%s declares %q", path, prop)
+				}
 			}
+		})
+	}
+}
+
+// TestActionsCarryNoServerValues pins GAME-RULES §13 on the wire: no action variant has a field for the acting seat,
+// the dice or the steal index, and every variant is closed, so a client cannot supply them. confirm_trade's `seat`
+// names the counterparty, not the actor.
+func TestActionsCarryNoServerValues(t *testing.T) {
+	spec := loadSpec(t)
+	walkSchema(t, "ActionRequest", spec.Components.Schemas["ActionRequest"], func(path string, s *openapi3.Schema) {
+		for prop := range s.Properties {
+			switch {
+			case slices.Contains([]string{"dice", "d1", "d2", "steal_index"}, prop):
+				t.Errorf("%s declares server-drawn %q", path, prop)
+			case prop == "seat" && path != "ConfirmTradeAction":
+				t.Errorf("%s declares the acting seat", path)
+			}
+		}
+	})
+}
+
+// walkSchema calls visit on every object schema reachable from ref (properties, items, oneOf/anyOf/allOf) and fails
+// any object that is not closed with additionalProperties: false. A $ref'd schema's path is its component name.
+func walkSchema(t *testing.T, path string, ref *openapi3.SchemaRef, visit func(string, *openapi3.Schema)) {
+	t.Helper()
+	if ref == nil || ref.Value == nil {
+		return
+	}
+	if ref.Ref != "" {
+		path = ref.Ref[strings.LastIndex(ref.Ref, "/")+1:]
+	}
+	s := ref.Value
+	if s.Type.Is("object") {
+		if s.AdditionalProperties.Has == nil || *s.AdditionalProperties.Has {
+			t.Errorf("%s must set additionalProperties: false", path)
+		}
+		visit(path, s)
+	}
+	for name, p := range s.Properties {
+		walkSchema(t, path+"."+name, p, visit)
+	}
+	if s.Items != nil {
+		walkSchema(t, path+"[]", s.Items, visit)
+	}
+	for _, xs := range [][]*openapi3.SchemaRef{s.OneOf, s.AnyOf, s.AllOf} {
+		for i, x := range xs {
+			walkSchema(t, fmt.Sprintf("%s|%d", path, i), x, visit)
 		}
 	}
 }

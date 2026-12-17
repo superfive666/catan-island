@@ -1,0 +1,114 @@
+{
+  "type": "game.state",
+  "seq": 52,
+  "data": {
+    "version": 22,
+    "server_time": "2026-12-17T08:02:34Z",
+    "view": {
+      "version": 22,
+      "you": 0,
+      "phase": "main",
+      "round": 1,
+      "max_rounds": 60,
+      "current_seat": 3,
+      "turn_order": [3, 2, 1, 0],
+      "board": {
+        "terrain": [
+          "mountains", "mountains", "mountains", "desert", "forest", "pasture", "hills", "pasture", "pasture",
+          "fields", "hills", "forest", "fields", "fields", "pasture", "hills", "fields", "forest", "forest"
+        ],
+        "tokens": [11, 3, 10, 0, 8, 12, 2, 8, 10, 9, 4, 5, 11, 6, 9, 6, 4, 3, 5],
+        "ports": ["generic", "wool", "generic", "generic", "brick", "lumber", "grain", "ore", "generic"],
+        "robber_hex": 3,
+        "buildings": [
+          { "vertex": 8, "seat": 1, "kind": "settlement" },
+          { "vertex": 23, "seat": 2, "kind": "settlement" },
+          { "vertex": 24, "seat": 3, "kind": "settlement" },
+          { "vertex": 28, "seat": 0, "kind": "settlement" },
+          { "vertex": 31, "seat": 0, "kind": "settlement" },
+          { "vertex": 35, "seat": 1, "kind": "settlement" },
+          { "vertex": 39, "seat": 2, "kind": "settlement" },
+          { "vertex": 41, "seat": 3, "kind": "settlement" }
+        ],
+        "roads": [
+          { "edge": 13, "seat": 1 },
+          { "edge": 29, "seat": 3 },
+          { "edge": 35, "seat": 2 },
+          { "edge": 37, "seat": 0 },
+          { "edge": 41, "seat": 0 },
+          { "edge": 51, "seat": 1 },
+          { "edge": 52, "seat": 3 },
+          { "edge": 56, "seat": 2 }
+        ]
+      },
+      "supply": { "brick": 18, "lumber": 16, "wool": 15, "grain": 14, "ore": 17 },
+      "dev_deck_size": 25,
+      "last_dice": [4, 4],
+      "pending_trade": null,
+      "legal_actions": [],
+      "players": [
+        {
+          "seat": 0,
+          "resource_count": 4,
+          "resources": { "brick": 0, "lumber": 0, "wool": 3, "grain": 1, "ore": 0 },
+          "dev_card_count": 0,
+          "dev_cards": [],
+          "knights_played": 0,
+          "public_vp": 2,
+          "vp": 2,
+          "route_length": 1,
+          "pieces_left": { "roads": 13, "settlements": 3, "cities": 4 },
+          "name": "Ada",
+          "kind": "human",
+          "auto_played": false
+        },
+        {
+          "seat": 1,
+          "resource_count": 4,
+          "dev_card_count": 0,
+          "knights_played": 0,
+          "public_vp": 2,
+          "route_length": 1,
+          "pieces_left": { "roads": 13, "settlements": 3, "cities": 4 },
+          "name": "Bot Fern",
+          "kind": "bot",
+          "auto_played": false
+        },
+        {
+          "seat": 2,
+          "resource_count": 4,
+          "dev_card_count": 0,
+          "knights_played": 0,
+          "public_vp": 2,
+          "route_length": 1,
+          "pieces_left": { "roads": 13, "settlements": 3, "cities": 4 },
+          "name": "Lin",
+          "kind": "human",
+          "auto_played": true
+        },
+        {
+          "seat": 3,
+          "resource_count": 3,
+          "dev_card_count": 0,
+          "knights_played": 0,
+          "public_vp": 2,
+          "route_length": 1,
+          "pieces_left": { "roads": 13, "settlements": 3, "cities": 4 },
+          "name": "Bot Moss",
+          "kind": "bot",
+          "auto_played": false
+        }
+      ],
+      "timer": {
+        "kind": "turn",
+        "seats": [3],
+        "deadline_at": "2026-12-17T08:03:35.5Z",
+        "turn_cap_at": "2026-12-17T08:05:34Z"
+      }
+    },
+    "events": [
+      { "type": "trade_confirmed", "seat": 3, "to_seat": 2, "cards": { "brick": 1 } },
+      { "type": "trade_confirmed", "seat": 2, "to_seat": 3, "cards": { "grain": 1 } }
+    ]
+  }
+}
