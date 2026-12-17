@@ -372,7 +372,9 @@ finish far earlier.
 
 **Leaving a running game [Variant].** A human who leaves a running game is replaced by a bot for the rest of the
 game, **permanently**, even if they come back. This differs from monopoly's resign. The engine is not involved:
-the seat simply becomes server-driven. If no human remains, the game is abandoned with no records.
+the seat simply becomes server-driven. The leaver is released from the room at once and may start or join
+another; if they were the room's owner, the role passes to the remaining human who sat down earliest. If no human
+remains, the game is abandoned with no records.
 
 **Record keeping (server, not engine).**
 

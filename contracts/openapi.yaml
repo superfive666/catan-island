@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: CatIsland API
-  version: 1.0.0
+  version: 1.0.1
   description: |
     Contract between the Go server, the Android client, the landing page and e2e tests.
     Semantics: docs/ARCHITECTURE.md (API, lifecycle, server rules, realtime) and docs/GAME-RULES.md (engine).
@@ -144,7 +144,8 @@ paths:
       tags: [rooms]
       operationId: createRoom
       description: |
-        The caller becomes owner in seat 0. 409 `already_in_room` if the caller holds a seat elsewhere. 503
+        The caller becomes owner in seat 0. 409 `already_in_room` if the caller holds a seat elsewhere (exactly when
+        `GET /api/v1/rooms/current` answers 200; a human who left a running game holds nothing there). 503
         `unavailable` means no free room number could be allocated after several random attempts; retry later.
       requestBody:
         required: true
@@ -207,7 +208,12 @@ paths:
       tags: [rooms]
       operationId: leaveRoom
       responses:
-        "204": { description: Left the room. In a running game the seat becomes a bot for good. }
+        "204":
+          description: |
+            Left the room; the caller holds nothing in it any more and may create or join another room at once. In
+            a running game the seat becomes a bot for good, and if the caller owned the room the role passes to the
+            remaining human seated earliest (a `room.state` with the new `owner_id` follows). If no human remains,
+            the game is abandoned. An owner leaving an open room closes it (`room.closed`, reason `owner_left`).
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
@@ -501,6 +507,9 @@ components:
         max_rounds: { type: integer, minimum: 20, maximum: 100, default: 60 }
     Room:
       type: object
+      description: |
+        `owner_id` always names a human with an active seat in the room. It can change while the game runs: when
+        the owner leaves, the remaining human seated earliest becomes owner (ARCHITECTURE §7).
       additionalProperties: false
       required: [number, status, owner_id, has_password, max_players, max_rounds, seats]
       properties:

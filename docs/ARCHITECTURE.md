@@ -67,7 +67,7 @@ sessions(token_hash BLOB PK, user_id FK, created_at, expires_at)          -- SHA
 rooms(id INTEGER PK, number TEXT NOT NULL, owner_id FK, status TEXT,      -- open|playing|finished|closed
       password_hash TEXT NULL, max_players INT CHECK 3..4, max_rounds INT CHECK 20..100, created_at, updated_at)
   UNIQUE(number)   WHERE status IN ('open','playing')
-  UNIQUE(owner_id) WHERE status IN ('open','playing')                     -- one owned active room per user
+  UNIQUE(owner_id) WHERE status IN ('open','playing')                     -- owner always holds an active seat
 room_seats(room_id FK, seat INT 0..3, kind TEXT,                          -- human|bot
            user_id FK NULL, bot_name TEXT NULL, active INT,
            left_game INT NOT NULL DEFAULT 0,                              -- human left a running game: bot for good
@@ -84,7 +84,9 @@ Differences from monopoly, and why:
 
 - `max_players` 3–4 and `max_rounds` 20–100 (GAME-RULES §1). No `mode`/daily tables: v1 has no meta layer.
 - `room_seats.left_game`: a human who leaves a running game keeps their row (so the loss is recorded, GAME-RULES
-  §10) but the seat is bot-played for good; `active` drops to 0 so they can join another room.
+  §10) but the seat is bot-played for good; `active` drops to 0 and, if they owned the room, `rooms.owner_id`
+  moves to the remaining human seated earliest in the same transaction (§7). A leaver therefore holds neither an
+  active seat nor an active room and can create or join another room at once.
 - `games.init_json` stores `NewGame`'s inputs: config, turn order, **island layout** and **development deck order**.
   The deck order is secret until the game ends; it never leaves the server (SECURITY.md §1).
 - `game_actions.action_json` includes the server-drawn dice and steal index, so a replay needs no randomness.
@@ -94,7 +96,10 @@ Differences from monopoly, and why:
 Invariants and rules:
 
 - Only Google `sub` (and the profile name, for the default nickname) is stored from the ID token: no email.
-- Partial unique indexes enforce the one-active-room invariants in the database, not just in code.
+- Partial unique indexes enforce the one-active-room invariants in the database, not just in code. "In a room" has
+  one meaning everywhere: the user holds an active seat there. The owner of an open or playing room always holds
+  an active seat in it (or is its last human, whose leave abandons the game), so the owner index never blocks a
+  user `GET /api/v1/rooms/current` reports as roomless.
 - Room numbers: 6 digits `100000–999999`, `crypto/rand`, unique among active rooms.
 - Room password: optional, exactly 6 ASCII digits, stored as bcrypt; join attempts rate-limited (SECURITY.md).
 
@@ -146,7 +151,7 @@ Full schemas: `contracts/openapi.yaml`, frozen at **1.0.0**: from then on additi
 | `GET /api/v1/rooms/current` | ✓ | caller's active room, 404 if none |
 | `GET /api/v1/rooms/{number}` | ✓ member | room state |
 | `POST /api/v1/rooms/{number}/join` | ✓ | join with optional password |
-| `POST /api/v1/rooms/{number}/leave` | ✓ member | leave (in a running game the seat becomes a bot for good) |
+| `POST /api/v1/rooms/{number}/leave` | ✓ member | leave (running game: seat is a bot for good, owner role moves) |
 | `POST /api/v1/rooms/{number}/bots` | ✓ owner | fill the lowest empty seat with a bot |
 | `DELETE /api/v1/rooms/{number}/seats/{seat}` | ✓ owner | remove a bot seat (lobby only) |
 | `POST /api/v1/rooms/{number}/start` | ✓ owner | fill empty seats with bots, draw randomness, start setup |
@@ -266,8 +271,11 @@ skip what does not fit, and never lock input while animating. Bots get no grace;
 - `start`: the server shuffles the turn order, generates the island layout (terrain shuffle, token shuffle with the
   red-number rejection sampling of GAME-RULES §2.2, independent port shuffle) and shuffles the 25-card deck, all
   with `crypto/rand`, stores them in `games.init_json` and calls `game.NewGame`.
-- `playing`: `leave` turns the seat into a bot for good (`left_game = 1`); the owner leaving does not end the game.
-  If no human remains the game is abandoned → `finished` with no records.
+- `playing`: `leave` turns the seat into a bot for good (`left_game = 1`) and frees the leaver completely: no
+  active seat, not the owner, `rooms/current` is 404 and they may create or join another room at once. The owner
+  leaving does not end the game: the role passes to the remaining human seated earliest (lowest `joined_at`, ties
+  to the lower seat), who then answers owner routes (which are lobby-only, so `409 room_not_open` while playing).
+  If no human remains the game is abandoned → `finished` with no records, which frees the last leaver.
 - On `finished`/`closed` all seats get `active=0`, freeing every member to create or join another room.
 - Records at game end (GAME-RULES §10): the winner, if human, +1 win; every other human seated at start +1 loss
   (including those who left); all of them +1 games played.

@@ -2,6 +2,13 @@
 
 Additive changes only after 1.0.0 (see docs/WORKPACKAGES.md). Newest first.
 
+## 1.0.1
+- Leaving a running game, specified (no schema change). The leaver is released at once: `rooms/current` is 404
+  and `POST /api/v1/rooms` / `join` no longer answer 409 `already_in_room` for that room. When the owner leaves,
+  `Room.owner_id` moves to the remaining human seated earliest, pushed as `room.state`; clients must not cache
+  `owner_id` for the life of a room. `already_in_room` now holds exactly when `rooms/current` answers 200.
+  Descriptions of `createRoom`, `leaveRoom` (204) and `Room` updated.
+
 ## 1.0.0
 - Contract freeze. Every game schema is now the shape the engine (`backend/internal/game`) and the room's wire forms
   (`backend/internal/wire`) actually marshal; nothing was invented for clients.

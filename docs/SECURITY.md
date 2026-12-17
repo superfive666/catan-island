@@ -40,7 +40,9 @@ the APK on a user's device. Trusted: the server process, its DB, Google's JWKS f
 **AuthZ / room isolation**
 - [ ] Caller identity comes only from the auth middleware context, never from body/path/headers.
 - [ ] Every room-scoped handler loads the room **and** checks the caller holds an active seat in it; failure ⇒ 404.
-- [ ] Owner-only routes (`bots`, `seats/{seat}`, `start`) check `room.owner_id == caller`.
+- [ ] Owner-only routes (`bots`, `seats/{seat}`, `start`) check `room.owner_id == caller`. An owner who leaves a
+      running game loses the role in the same transaction (it passes to a remaining human), so a leaver never
+      keeps owner rights over a room they are not seated in.
 - [ ] Game actions: the acting seat is derived from the caller ↔ seat mapping; the contract has no seat field and
       the decoder rejects unknown fields. `confirm_trade{seat}` names the *counterparty*, validated by the engine.
 - [ ] A seat with `left_game = 1` can never act again as a human, even if that user rejoins.
