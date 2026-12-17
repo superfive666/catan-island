@@ -72,7 +72,7 @@ check:
 # Live contract smoke: the real client stack (REST, WebSocket, repository) against a running dev server, decoding
 # responses strictly so backend fields the 1.0.0 models lack fail loudly. Not part of check (needs a server).
 live-smoke:
-	@$(GUARD); $(GRADLEW) testDebugUnitTest --tests '*LiveServerSmokeTest*' '-Pcatan.liveUrl=$(LIVE_URL)'
+	@$(GUARD); $(GRADLEW) testDebugUnitTest --tests 'io.github.superfive666.catanisland.live.*' '-Pcatan.liveUrl=$(LIVE_URL)'
 
 apk:
 	@set -euo pipefail; $(GUARD); \
