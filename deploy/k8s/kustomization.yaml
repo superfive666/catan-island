@@ -1,0 +1,7 @@
+# Default variant: SQLite on a PVC.  kubectl apply -k deploy/k8s
+# PostgreSQL variant:                 kubectl apply -k deploy/k8s/postgres
+# Image tag, Ingress host and namespace live in base/.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - base

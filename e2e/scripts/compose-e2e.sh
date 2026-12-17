@@ -12,6 +12,9 @@ project=catan-e2e-$variant
 secrets=$(mktemp -d -t catan-e2e-secrets)
 port=${E2E_PORT:-$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')}
 
+# Behind a TLS-intercepting proxy the image build needs its CA (E2E_BUILD_CA, else the host's SSL_CERT_FILE).
+export E2E_BUILD_CA=${E2E_BUILD_CA:-${SSL_CERT_FILE:-/dev/null}}
+
 # Shell env wins over any deploy/compose/.env a developer may have, so the run is reproducible.
 export COMPOSE_PROFILES=$variant CATAN_PORT=$port E2E_SECRETS_DIR=$secrets
 compose=(docker compose -p "$project" -f "$root/deploy/compose/docker-compose.yml"

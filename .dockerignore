@@ -1,0 +1,24 @@
+# Build context is the repo root, but the image only needs backend/, web/ and dist/apk/ (deploy/docker/Dockerfile).
+# Keep secrets, local config and large unrelated trees out of the context sent to the daemon.
+.git
+.github
+.worktrees
+android
+e2e
+docs
+research
+dist/*
+!dist/apk
+web/dist
+**/node_modules
+**/.gradle
+**/build
+data
+**/*.db
+**/*.db-*
+**/.env
+**/.env.*
+deploy/compose/secrets
+**/*.jks
+**/*.keystore
+**/local.properties

@@ -1,0 +1,82 @@
+# Two variants, selected with profiles (COMPOSE_PROFILES in .env, or --profile):
+#   sqlite   (default) one container, data on the catan-data volume
+#   postgres            server + PostgreSQL 18, data on the catan-pg volume; Postgres is not published to the host;
+#                       credentials come from ./secrets (git-ignored)
+# See docs/DEPLOYMENT.md §3.
+name: catan-island
+
+x-server: &server
+  build:
+    context: ../..
+    dockerfile: deploy/docker/Dockerfile
+  image: catan-server:local
+  # Optional so `--profile` / COMPOSE_PROFILES runs work before .env exists (all settings have safe defaults).
+  env_file:
+    - path: .env
+      required: false
+  environment: &server-env
+    # CHANGE ME if your proxy connects from elsewhere (docs/DEPLOYMENT.md §1.1). Set it empty in .env to disable.
+    CATAN_TRUSTED_PROXIES: ${CATAN_TRUSTED_PROXIES-172.16.0.0/12}
+  ports:
+    - "${CATAN_PORT:-8080}:8080"
+  read_only: true
+  restart: unless-stopped
+  # distroless has no shell/curl: the binary probes itself.
+  healthcheck:
+    test: ["CMD", "/app/catan-server", "-healthcheck"]
+    interval: 30s
+    timeout: 3s
+    start_period: 30s
+    start_interval: 2s
+    retries: 3
+
+services:
+  server:
+    <<: *server
+    profiles: [sqlite]
+    volumes:
+      - catan-data:/data
+
+  server-pg:
+    <<: *server
+    profiles: [postgres]
+    environment:
+      <<: *server-env
+      CATAN_DB_DRIVER: postgres
+      # The DSN (with password) is a file secret, so it never shows in `docker inspect` or the process env.
+      CATAN_DB_DSN_FILE: /run/secrets/db_dsn
+    secrets: [db_dsn]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:18-alpine
+    profiles: [postgres]
+    environment:
+      POSTGRES_USER: catan
+      POSTGRES_DB: catan
+      POSTGRES_PASSWORD_FILE: /run/secrets/pg_password
+    secrets: [pg_password]
+    volumes:
+      - catan-pg:/var/lib/postgresql
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U catan -d catan"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  catan-data:
+  catan-pg:
+
+# postgres profile only. Create once (docs/DEPLOYMENT.md §3):
+#   secrets/pg_password  the database password (URL-safe)
+#   secrets/db_dsn       postgres://catan:<password>@postgres:5432/catan?sslmode=disable
+# sslmode=disable is acceptable only because traffic stays on the private compose network.
+secrets:
+  pg_password:
+    file: ./secrets/pg_password
+  db_dsn:
+    file: ./secrets/db_dsn

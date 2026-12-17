@@ -1,0 +1,18 @@
+# PostgreSQL variant: kubectl apply -k deploy/k8s/postgres
+# Expects Secret `catan-db` with key `dsn`, e.g.
+#   kubectl -n catan-island create secret generic catan-db \
+#     --from-literal=dsn='postgres://catan:<pw>@<host>:5432/catan?sslmode=verify-full'
+# The DSN is mounted as a file (CATAN_DB_DSN_FILE), never an env var, so it does not show in `kubectl describe`.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+patches:
+  # No local state in this mode: drop the SQLite volume and its PVC template.
+  - target: { kind: StatefulSet, name: catan-island }
+    patch: |-
+      - op: remove
+        path: /spec/volumeClaimTemplates
+      - op: remove
+        path: /spec/template/spec/containers/0/volumeMounts/0
+  - path: statefulset-postgres.yaml # after the removal above, so index 0 is still the /data mount

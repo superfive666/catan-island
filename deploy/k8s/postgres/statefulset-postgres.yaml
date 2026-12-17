@@ -1,0 +1,21 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: catan-island
+spec:
+  template:
+    spec:
+      containers:
+        - name: server
+          env:
+            - { name: CATAN_DB_DRIVER, value: postgres }
+            - { name: CATAN_DB_DSN_FILE, value: /run/secrets/catan-db/dsn }
+            - { name: CATAN_DB_MAX_CONNS, value: "10" }
+          volumeMounts:
+            - { name: db-secret, mountPath: /run/secrets/catan-db, readOnly: true }
+      volumes:
+        - name: db-secret
+          secret:
+            secretName: catan-db
+            defaultMode: 0400
+            items: [{ key: dsn, path: dsn }]

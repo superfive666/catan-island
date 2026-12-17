@@ -1,0 +1,22 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: catan-island
+labels:
+  - pairs:
+      app.kubernetes.io/name: catan-island
+    includeSelectors: true
+resources:
+  - statefulset.yaml
+  - service.yaml
+  - ingress.yaml
+images:
+  - name: catan-server
+    newName: ghcr.io/superfive666/catan-server # CHANGE ME: there is no published image; push your own
+    newTag: latest
+# Plain (non-secret) settings, injected with envFrom. Edit here; the hash suffix rolls the pod on change.
+configMapGenerator:
+  - name: catan-config
+    literals:
+      # CHANGE ME to your cluster's pod CIDR (where the ingress controller pods connect from); without it every client
+      # shares one login rate-limit bucket. Never 0.0.0.0/0 (rejected at startup). docs/DEPLOYMENT.md §1.1.
+      - CATAN_TRUSTED_PROXIES=10.244.0.0/16

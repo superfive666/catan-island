@@ -1,0 +1,23 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: catan-island
+  annotations:
+    # Long-lived WebSockets (ingress-nginx).
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    # With cert-manager installed, uncomment to have it issue and renew the catan-island-tls Secret:
+    # cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  # HTTPS is required (session tokens, Google sign-in). docs/DEPLOYMENT.md §3 (Kubernetes).
+  tls:
+    - hosts: [catan-island.example.com] # CHANGE ME: same host as the rule below
+      secretName: catan-island-tls
+  rules:
+    - host: catan-island.example.com # CHANGE ME
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: catan-island, port: { name: http } }

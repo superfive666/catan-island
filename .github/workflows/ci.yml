@@ -1,0 +1,205 @@
+# CI gate. Mirrors the local `make check` (AGENTS.md) and adds what the local gate can skip:
+#   check         - `make check` on ubuntu: contracts + backend (lint/race tests/build) + web + e2e (SQLite).
+#   e2e-postgres  - the e2e suite against a server backed by a real PostgreSQL 18.
+#   android       - `make -C android check STRICT=1`, so a missing JDK/SDK/wrapper fails instead of skipping.
+#   deploy        - both Kustomize variants render; full e2e against both docker compose variants (built image,
+#                   healthchecks, file secrets, SQLite volume / PostgreSQL 18, container restart recovery).
+#   vuln          - `make check-vuln`: govulncheck over every Go module against the live vuln.go.dev database. Its own
+#                   job because its verdict changes as advisories are published, independent of our code.
+#
+# Actions are pinned to full commit SHAs (version in the trailing comment); bump them together with the comment.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Least privilege: no job writes to the repository, packages, PRs or checks.
+permissions:
+  contents: read
+
+env:
+  GOLANGCI_LINT_VERSION: v2.16.0
+
+jobs:
+  check:
+    name: make check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          # backend/, contracts/ and e2e/ are separate modules; one cache covers all of them.
+          cache-dependency-path: "*/go.sum"
+
+      - name: Install golangci-lint
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: ${{ env.GOLANGCI_LINT_VERSION }}
+          install-only: true
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          # pnpm version comes from the packageManager field.
+          package_json_file: web/package.json
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: make setup
+        run: make setup
+
+      # The Android leg of `make check` is skipped here on purpose (it prints "SKIP android"): the `android` job
+      # below runs it with STRICT=1 on a pinned JDK/SDK. Blanking the SDK vars keeps this job from running a second,
+      # unpinned Gradle build should the runner image's preinstalled SDK ever satisfy android/Makefile.
+      - name: make check
+        run: make check
+        env:
+          ANDROID_HOME: ""
+          ANDROID_SDK_ROOT: ""
+
+  e2e-postgres:
+    name: e2e (PostgreSQL 18)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: catan
+          POSTGRES_PASSWORD: catan-ci # throwaway CI-only database, not a secret
+          POSTGRES_DB: catan_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U catan -d catan_e2e"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    env:
+      CATAN_E2E_DB_DSN: postgres://catan:catan-ci@127.0.0.1:5432/catan_e2e?sslmode=disable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: "*/go.sum"
+
+      - name: make -C e2e check (server on PostgreSQL)
+        run: make -C e2e check
+
+      # Proves the suite really exercised PostgreSQL rather than silently falling back to SQLite. pg_stat_database
+      # counters survive table/schema drops, so this holds however the harness isolates or cleans up its data.
+      - name: Assert the e2e server wrote to PostgreSQL
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          inserted=$(docker exec "$PG_CONTAINER" psql -U catan -d catan_e2e -tAc \
+            "SELECT tup_inserted FROM pg_stat_database WHERE datname = 'catan_e2e'")
+          echo "rows inserted into catan_e2e: ${inserted}"
+          if [ -z "$inserted" ] || [ "$inserted" -eq 0 ]; then
+            echo "::error::e2e suite did not write to PostgreSQL; CATAN_E2E_DB_DSN was not honoured" >&2
+            exit 1
+          fi
+
+  android:
+    name: android (STRICT)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # Gradle User Home caching (deps, wrapper dists, compiled scripts) plus wrapper-jar checksum validation.
+      # cache-provider: basic is the MIT-licensed provider built on actions/cache (the default "enhanced" one is
+      # proprietary and only a free preview for private repositories).
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: basic
+
+      # Same packages as scripts/setup-android.sh (that script is macOS/Homebrew-only). The runner image already
+      # ships an SDK at $ANDROID_HOME; this pins the exact platform/build-tools and accepts licenses.
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: platform-tools platforms;android-35 build-tools;35.0.0
+
+      # No wrapper bootstrap here on purpose: android/gradlew + gradle-wrapper.jar are committed by the android
+      # workpackage, and if they are missing STRICT=1 must fail rather than CI papering over it.
+      - name: make -C android check STRICT=1
+        run: make -C android check STRICT=1
+
+      - name: Upload Android lint/test reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-reports
+          path: |
+            android/app/build/reports/
+            android/app/build/test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  vuln:
+    name: govulncheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: "*/go.sum"
+
+      # The scanner version is pinned in the Makefile (GOVULNCHECK); the vulnerability database is always fresh.
+      - name: make check-vuln
+        run: make check-vuln
+
+  deploy:
+    name: deploy (kustomize + compose e2e)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: "*/go.sum"
+
+      - name: Render Kustomize variants
+        run: |
+          kubectl version --client
+          kubectl kustomize deploy/k8s > /dev/null
+          kubectl kustomize deploy/k8s/postgres > /dev/null
+
+      - name: e2e against docker compose (SQLite)
+        run: make -C e2e compose-sqlite
+
+      - name: e2e against docker compose (PostgreSQL)
+        run: make -C e2e compose-postgres

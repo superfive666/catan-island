@@ -1,0 +1,54 @@
+# Exactly one replica: live games are in memory (and SQLite has a single writer), so this holds for PostgreSQL too
+# (docs/DEPLOYMENT.md). Base = SQLite on a PVC; deploy/k8s/postgres switches to an external PostgreSQL.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: catan-island
+spec:
+  serviceName: catan-island
+  replicas: 1
+  template:
+    spec:
+      # preStop (5s) + server drain (10s) fit comfortably.
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        fsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: server
+          image: catan-server
+          ports:
+            - { name: http, containerPort: 8080 }
+          env:
+            - { name: CATAN_ENV, value: production }
+          envFrom:
+            # CATAN_TRUSTED_PROXIES comes from catan-config: CHANGE ME in base/kustomization.yaml.
+            - configMapRef: { name: catan-config }
+            - secretRef: { name: catan-oidc }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 20
+          lifecycle:
+            # Let endpoint removal propagate before the server starts refusing connections (needs k8s >= 1.30).
+            preStop:
+              sleep: { seconds: 5 }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests: { storage: 1Gi }
