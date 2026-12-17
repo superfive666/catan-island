@@ -20,6 +20,9 @@ sealed interface Screen {
     /** The results of room [number]'s finished game (the room itself is gone). */
     data class Results(val number: String) : Screen
     data object Profile : Screen
+
+    /** Who made the art and type, and their licences. */
+    data object Credits : Screen
 }
 
 /** The back stack; [top] is shown. Never empty. */
@@ -76,10 +79,11 @@ object Navigation {
         return NavState(if (entered && kept.last() != target) kept + target!! else kept)
     }
 
-    /** Opens [screen] on top (Profile from Home, or the held room's screen from its card). */
+    /** Opens [screen] on top (Profile or Credits from anywhere signed in, a held room's screen only from Home). */
     fun open(nav: NavState, screen: Screen): NavState = if (nav.top == screen ||
         nav.top !is Screen.Home &&
-        screen !is Screen.Profile
+        screen !is Screen.Profile &&
+        screen !is Screen.Credits
     ) {
         nav
     } else {

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -20,20 +19,27 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.superfive666.catanisland.R
 import io.github.superfive666.catanisland.data.net.Gender
 import io.github.superfive666.catanisland.data.net.User
 import io.github.superfive666.catanisland.data.net.UserStats
+import io.github.superfive666.catanisland.ui.art.BrandTitle
+import io.github.superfive666.catanisland.ui.art.Material
+import io.github.superfive666.catanisland.ui.art.MaterialInk
+import io.github.superfive666.catanisland.ui.art.MaterialPanel
+import io.github.superfive666.catanisland.ui.art.raised
 import io.github.superfive666.catanisland.ui.common.CommandState
 import io.github.superfive666.catanisland.ui.common.DockButton
 import io.github.superfive666.catanisland.ui.common.ErrorLine
 import io.github.superfive666.catanisland.ui.common.LandscapeFrame
+import io.github.superfive666.catanisland.ui.common.walnutFieldColors
 import io.github.superfive666.catanisland.ui.theme.CatIslandTheme
 
 /** The profile screen, wired to [vm]. */
 @Composable
-fun ProfileScreen(vm: ProfileViewModel, user: User, onBack: () -> Unit) {
+fun ProfileScreen(vm: ProfileViewModel, user: User, onBack: () -> Unit, onCredits: () -> Unit = {}) {
     val nickname by vm.nickname.collectAsStateWithLifecycle()
     val saved by vm.saved.collectAsStateWithLifecycle()
     val command by vm.command.collectAsStateWithLifecycle()
@@ -47,6 +53,7 @@ fun ProfileScreen(vm: ProfileViewModel, user: User, onBack: () -> Unit) {
         onSave = vm::save,
         onSignOut = vm::signOut,
         onBack = onBack,
+        onCredits = onCredits,
     )
 }
 
@@ -62,6 +69,7 @@ fun ProfileContent(
     onSave: () -> Unit,
     onSignOut: () -> Unit,
     onBack: () -> Unit,
+    onCredits: () -> Unit = {},
 ) {
     LandscapeFrame(
         stage = {
@@ -69,11 +77,7 @@ fun ProfileContent(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Text(
-                    stringResource(R.string.profile_title),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
+                BrandTitle(stringResource(R.string.profile_title), fontSize = 34.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     StatTile(stringResource(R.string.profile_games), user.stats.gamesPlayed, "stat_games")
                     StatTile(stringResource(R.string.profile_wins), user.stats.wins, "stat_wins")
@@ -92,6 +96,7 @@ fun ProfileContent(
                     Text(stringResource(if (saved) R.string.profile_saved else R.string.profile_nickname_rule))
                 },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                colors = walnutFieldColors(),
                 modifier = Modifier.fillMaxWidth().testTag("profile_nickname"),
             )
             DockButton(
@@ -101,6 +106,7 @@ fun ProfileContent(
                 enabled = nicknameValid && nickname.trim() != user.nickname && !command.busy,
             )
             DockButton(stringResource(R.string.back), onBack, "profile_back", primary = false)
+            DockButton(stringResource(R.string.credits_open), onCredits, "profile_credits", primary = false)
             DockButton(stringResource(R.string.sign_out), onSignOut, "profile_sign_out", !command.busy, primary = false)
             ErrorLine(command.error, tag = "profile_error")
         },
@@ -109,9 +115,13 @@ fun ProfileContent(
 
 @Composable
 private fun StatTile(label: String, value: Int, tag: String) {
-    Card(Modifier.widthIn(min = 96.dp)) {
+    MaterialPanel(Material.LEATHER, Modifier.widthIn(min = 96.dp), rim = true, shadow = 8.dp) {
         Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("$value", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.testTag(tag))
+            Text(
+                "$value",
+                style = MaterialTheme.typography.headlineMedium.merge(raised(MaterialInk.BrassLight)),
+                modifier = Modifier.testTag(tag),
+            )
             Text(label, style = MaterialTheme.typography.labelMedium)
         }
     }

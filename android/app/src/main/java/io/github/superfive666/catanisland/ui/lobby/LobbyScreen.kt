@@ -14,8 +14,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -24,23 +22,31 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.superfive666.catanisland.R
 import io.github.superfive666.catanisland.data.net.Room
 import io.github.superfive666.catanisland.data.net.RoomStatus
 import io.github.superfive666.catanisland.data.net.Seat
 import io.github.superfive666.catanisland.data.net.SeatKind
+import io.github.superfive666.catanisland.ui.art.BrandTitle
+import io.github.superfive666.catanisland.ui.art.Material
+import io.github.superfive666.catanisland.ui.art.MaterialInk
+import io.github.superfive666.catanisland.ui.art.MaterialPanel
+import io.github.superfive666.catanisland.ui.art.raised
 import io.github.superfive666.catanisland.ui.common.CommandState
 import io.github.superfive666.catanisland.ui.common.DockButton
 import io.github.superfive666.catanisland.ui.common.ErrorLine
 import io.github.superfive666.catanisland.ui.common.LandscapeFrame
+import io.github.superfive666.catanisland.ui.game.SeatToken
 import io.github.superfive666.catanisland.ui.theme.CatIslandTheme
 import io.github.superfive666.catanisland.ui.theme.IslandColors
 
@@ -91,23 +97,22 @@ fun LobbyContent(room: Room, myUserId: Long, command: CommandState, actions: Lob
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(
+                    BrandTitle(
                         stringResource(R.string.lobby_title, room.number),
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.testTag("lobby_title"),
+                        Modifier.testTag("lobby_title"),
+                        fontSize = 30.sp,
                     )
                     if (room.hasPassword) {
                         Icon(
                             Icons.Filled.Lock,
                             contentDescription = stringResource(R.string.lobby_private),
-                            tint = MaterialTheme.colorScheme.onBackground,
+                            tint = MaterialInk.BrassLight,
                         )
                     }
                 }
                 Text(
                     stringResource(R.string.lobby_rules, room.maxPlayers, room.maxRounds),
-                    color = MaterialTheme.colorScheme.onBackground,
+                    style = MaterialTheme.typography.bodyLarge.merge(raised(MaterialInk.Cream)),
                 )
                 // Two columns: four seats fit a landscape phone's height in two rows.
                 room.seats.chunked(2).forEach { pair ->
@@ -162,16 +167,25 @@ fun LobbyContent(room: Room, myUserId: Long, command: CommandState, actions: Lob
 @Composable
 private fun SeatCard(seat: Seat, room: Room, myUserId: Long, canRemove: Boolean, onRemove: (Int) -> Unit) {
     val empty = seat.kind == SeatKind.EMPTY
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = if (empty) IslandColors.Sea else MaterialTheme.colorScheme.surface,
-            contentColor = if (empty) Color.White else MaterialTheme.colorScheme.onSurface,
-        ),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).testTag("seat_${seat.seat}"),
+    MaterialPanel(
+        if (empty) Material.PARCHMENT else Material.LEATHER,
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).alpha(if (empty) EMPTY_SEAT_ALPHA else 1f)
+            .testTag("seat_${seat.seat}"),
+        rim = !empty,
+        shadow = if (empty) 3.dp else 8.dp,
     ) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(stringResource(R.string.lobby_seat, seat.seat + 1), style = MaterialTheme.typography.labelSmall)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (!empty) SeatToken(seat.seat, 12.dp)
+                    Text(
+                        stringResource(R.string.lobby_seat, seat.seat + 1),
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
                 // Nicknames are user content: plain text only, never markup.
                 Text(
                     if (empty) stringResource(R.string.lobby_seat_open) else seat.nickname.orEmpty(),
@@ -197,6 +211,8 @@ private fun SeatCard(seat: Seat, room: Room, myUserId: Long, canRemove: Boolean,
         }
     }
 }
+
+private const val EMPTY_SEAT_ALPHA = 0.82f
 
 @Composable
 private fun seatBadges(seat: Seat, room: Room, myUserId: Long): String = buildList {

@@ -1,18 +1,16 @@
 package io.github.superfive666.catanisland.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,6 +25,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.superfive666.catanisland.AppContainer
@@ -35,8 +34,13 @@ import io.github.superfive666.catanisland.data.AuthState
 import io.github.superfive666.catanisland.data.Notice
 import io.github.superfive666.catanisland.data.net.CloseReason
 import io.github.superfive666.catanisland.data.net.ConnectionState
+import io.github.superfive666.catanisland.ui.art.Material
+import io.github.superfive666.catanisland.ui.art.MaterialButton
+import io.github.superfive666.catanisland.ui.art.MaterialInk
+import io.github.superfive666.catanisland.ui.art.MaterialPanel
 import io.github.superfive666.catanisland.ui.common.DockButton
 import io.github.superfive666.catanisland.ui.common.LandscapeFrame
+import io.github.superfive666.catanisland.ui.credits.CreditsScreen
 import io.github.superfive666.catanisland.ui.game.GameOverContent
 import io.github.superfive666.catanisland.ui.game.GameScreen
 import io.github.superfive666.catanisland.ui.game.GameViewModel
@@ -70,7 +74,11 @@ fun AppRoot(container: AppContainer) {
     Box(Modifier.fillMaxSize()) {
         ScreenContent(nav.top, container, auth, app)
         if (auth is AuthState.SignedIn) ConnectionBanner(container, Modifier.align(Alignment.TopCenter))
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomStart).safeDrawingPadding())
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomStart).safeDrawingPadding()) { data ->
+            MaterialPanel(Material.PARCHMENT, Modifier.padding(12.dp), rim = true) {
+                Text(data.visuals.message, Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
+            }
+        }
     }
 }
 
@@ -82,7 +90,7 @@ private fun ScreenContent(screen: Screen, container: AppContainer, auth: AuthSta
     when (screen) {
         Screen.Restoring -> LandscapeFrame(
             stage = { TitleStage(stringResource(R.string.restoring)) },
-            dock = { CircularProgressIndicator() },
+            dock = { CircularProgressIndicator(color = MaterialInk.BrassLight) },
         )
         Screen.Offline -> LandscapeFrame(
             stage = { TitleStage(stringResource(R.string.offline_title)) },
@@ -101,6 +109,7 @@ private fun ScreenContent(screen: Screen, container: AppContainer, auth: AuthSta
                 room = roomGame.room,
                 openRoom = { roomGame.room?.let { app.open(Navigation.roomScreen(it)) } },
                 openProfile = { app.open(Screen.Profile) },
+                openCredits = { app.open(Screen.Credits) },
             )
         }
         is Screen.Lobby -> {
@@ -127,8 +136,10 @@ private fun ScreenContent(screen: Screen, container: AppContainer, auth: AuthSta
                 },
                 user,
                 app::back,
+                onCredits = { app.open(Screen.Credits) },
             )
         }
+        Screen.Credits -> CreditsScreen(app::back)
     }
 }
 
@@ -149,20 +160,26 @@ private fun ConnectionBanner(container: AppContainer, modifier: Modifier) {
         else -> false
     }
     if (!down) return
-    Surface(
-        color = MaterialTheme.colorScheme.secondary,
-        shape = MaterialTheme.shapes.small,
-        modifier = modifier
+    MaterialPanel(
+        Material.WALNUT,
+        modifier
             .safeDrawingPadding()
             .padding(top = 4.dp)
             .testTag("connection_banner")
             .semantics { liveRegion = LiveRegionMode.Polite },
+        rim = true,
     ) {
-        Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             Text(stringResource(R.string.conn_reconnecting))
-            TextButton(onClick = container.repository::reconnectNow) {
-                Text(stringResource(R.string.conn_retry_now), color = MaterialTheme.colorScheme.onSecondary)
-            }
+            MaterialButton(
+                stringResource(R.string.conn_retry_now),
+                container.repository::reconnectNow,
+                fontSize = 12.sp,
+            )
         }
     }
 }

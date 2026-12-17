@@ -4,7 +4,10 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.CompositionLocalProvider
 import io.github.superfive666.catanisland.ui.AppRoot
+import io.github.superfive666.catanisland.ui.art.ArtQuality
+import io.github.superfive666.catanisland.ui.art.LocalArtQuality
 import io.github.superfive666.catanisland.ui.theme.CatIslandTheme
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -23,9 +26,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val quality = ArtQuality.detect(this)
         setContent {
-            CatIslandTheme {
-                AppRoot(container)
+            CompositionLocalProvider(LocalArtQuality provides quality) {
+                CatIslandTheme {
+                    AppRoot(container)
+                }
             }
         }
     }

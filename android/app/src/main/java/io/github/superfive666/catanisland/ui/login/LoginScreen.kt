@@ -21,15 +21,20 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.superfive666.catanisland.R
 import io.github.superfive666.catanisland.data.net.AuthConfig
 import io.github.superfive666.catanisland.domain.ProfileInput
+import io.github.superfive666.catanisland.ui.art.BrandTitle
+import io.github.superfive666.catanisland.ui.art.MaterialInk
+import io.github.superfive666.catanisland.ui.art.raised
 import io.github.superfive666.catanisland.ui.common.CommandState
 import io.github.superfive666.catanisland.ui.common.DockButton
 import io.github.superfive666.catanisland.ui.common.ErrorLine
 import io.github.superfive666.catanisland.ui.common.LandscapeFrame
 import io.github.superfive666.catanisland.ui.common.UiText
+import io.github.superfive666.catanisland.ui.common.walnutFieldColors
 import io.github.superfive666.catanisland.ui.theme.CatIslandTheme
 
 /** The sign-in screen, wired to [vm]. */
@@ -68,7 +73,10 @@ fun LoginContent(
         dock = {
             if (expired) Text(stringResource(R.string.login_expired), style = MaterialTheme.typography.bodySmall)
             when (options) {
-                LoginOptions.Loading -> CircularProgressIndicator(Modifier.testTag("login_loading"))
+                LoginOptions.Loading -> CircularProgressIndicator(
+                    Modifier.testTag("login_loading"),
+                    color = MaterialInk.BrassLight,
+                )
                 LoginOptions.Failed -> {
                     Text(stringResource(R.string.login_options_failed))
                     DockButton(stringResource(R.string.retry), onRetry, tag = "login_retry")
@@ -93,7 +101,7 @@ private fun ReadyOptions(
         DockButton(stringResource(R.string.login_google), onGoogle, tag = "login_google", enabled = !command.busy)
     }
     if (options.config.devLoginEnabled) {
-        if (options.google) HorizontalDivider()
+        if (options.google) HorizontalDivider(color = MaterialInk.BrassMid.copy(alpha = 0.6f))
         Text(stringResource(R.string.login_dev_title), style = MaterialTheme.typography.titleSmall)
         val valid = username.isEmpty() || ProfileInput.isValidUsername(username)
         OutlinedTextField(
@@ -105,6 +113,7 @@ private fun ReadyOptions(
             supportingText = if (valid) null else ({ Text(stringResource(R.string.login_username_rule)) }),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Go),
             keyboardActions = KeyboardActions(onGo = { onDevLogin() }),
+            colors = walnutFieldColors(),
             modifier = Modifier.fillMaxWidth().testTag("login_username"),
         )
         DockButton(
@@ -121,12 +130,8 @@ private fun ReadyOptions(
 @Composable
 fun TitleStage(subtitle: String = stringResource(R.string.tagline)) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            stringResource(R.string.app_name),
-            style = MaterialTheme.typography.displayMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        Text(subtitle, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+        BrandTitle(stringResource(R.string.app_name), fontSize = 52.sp)
+        Text(subtitle, style = MaterialTheme.typography.titleMedium.merge(raised(MaterialInk.Cream)))
     }
 }
 

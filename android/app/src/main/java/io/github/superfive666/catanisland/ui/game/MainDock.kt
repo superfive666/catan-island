@@ -1,11 +1,8 @@
 package io.github.superfive666.catanisland.ui.game
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -13,15 +10,19 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -30,7 +31,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.superfive666.catanisland.R
@@ -38,9 +39,18 @@ import io.github.superfive666.catanisland.data.net.ActionType
 import io.github.superfive666.catanisland.data.net.Costs
 import io.github.superfive666.catanisland.data.net.GameView
 import io.github.superfive666.catanisland.data.net.Resource
+import io.github.superfive666.catanisland.ui.art.Material
+import io.github.superfive666.catanisland.ui.art.MaterialButton
+import io.github.superfive666.catanisland.ui.art.MaterialInk
+import io.github.superfive666.catanisland.ui.art.ResourceCard
+import io.github.superfive666.catanisland.ui.art.castShadow
+import io.github.superfive666.catanisland.ui.art.drawBevel
+import io.github.superfive666.catanisland.ui.art.drawMaterial
+import io.github.superfive666.catanisland.ui.art.raised
+import io.github.superfive666.catanisland.ui.art.rememberMaterial
 import io.github.superfive666.catanisland.ui.common.DockButton
 import io.github.superfive666.catanisland.ui.game.board.IslandPalette
-import io.github.superfive666.catanisland.ui.theme.IslandColors
+import io.github.superfive666.catanisland.ui.theme.CinzelFamily
 
 /**
  * My main phase: the build menu (a 2 x 2 grid with costs; greyed with the reason when `legal_actions` does not
@@ -149,18 +159,25 @@ private fun BuildTile(option: BuildOption, idle: Boolean, modifier: Modifier, on
         modifier
             .heightIn(min = 56.dp)
             .alpha(if (option.enabled) 1f else DISABLED_ALPHA)
-            .background(IslandPalette.Cream, RoundedCornerShape(8.dp))
-            .border(1.dp, IslandPalette.Ink.copy(alpha = 0.4f), RoundedCornerShape(8.dp))
+            .parchmentTile()
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { if (reason != null) stateDescription = reason }
             .padding(horizontal = 4.dp, vertical = 3.dp)
             .testTag("build_${option.kind.tag}"),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(name, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(
+            name,
+            color = MaterialInk.Ink,
+            fontFamily = CinzelFamily,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+        )
         CostChips(option.cost)
         Text(
             reason ?: pluralStringResource(R.plurals.build_left, option.left, option.left),
+            color = MaterialInk.Ink,
             fontSize = 9.sp,
             lineHeight = 10.sp,
             maxLines = 1,
@@ -196,21 +213,24 @@ private val Blocker.label: Int
         Blocker.NO_SPOT -> R.string.blocker_no_spot
     }
 
-/** Small resource-coloured squares with counts: a cost or one side of a trade. */
+/** Small resource cards with counts: a cost or one side of a trade. */
 @Composable
-fun CostChips(cards: List<Pair<Resource, Int>>, modifier: Modifier = Modifier) {
+fun CostChips(cards: List<Pair<Resource, Int>>, modifier: Modifier = Modifier, width: Dp = 16.dp) {
     val names = cards.map { (r, n) -> stringResource(R.string.flash_cards, n, stringResource(resourceName(r))) }
     Row(
         modifier.semantics(mergeDescendants = true) { contentDescription = names.joinToString(", ") },
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         cards.forEach { (r, n) ->
-            Box(
-                Modifier.size(18.dp).background(IslandPalette.resource(r), RoundedCornerShape(3.dp))
-                    .border(0.5.dp, IslandPalette.Ink.copy(alpha = 0.5f), RoundedCornerShape(3.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(n.toString(), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = chipInk(r))
+            ResourceCard(r, width) {
+                Text(
+                    n.toString(),
+                    style = raised(Color.White),
+                    fontSize = 10.sp,
+                    lineHeight = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.align(Alignment.Center),
+                )
             }
         }
     }
@@ -231,25 +251,40 @@ private fun RowScope.CardsButton(view: GameView, idle: Boolean, actions: GameAct
 /** A dock button sharing its row with others (equal widths); 48 dp tall. */
 @Composable
 fun RowScope.HalfButton(text: String, onClick: () -> Unit, tag: String, enabled: Boolean, primary: Boolean = false) {
-    val modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag(tag)
-    val padding = ButtonDefaults.TextButtonContentPadding
-    if (primary) {
-        Button(onClick = onClick, enabled = enabled, modifier = modifier, contentPadding = padding) {
-            Text(text, textAlign = TextAlign.Center, maxLines = 2, fontSize = 13.sp)
-        }
-    } else {
-        OutlinedButton(
-            onClick = onClick,
-            enabled = enabled,
-            modifier = modifier,
-            contentPadding = padding,
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-        ) { Text(text, textAlign = TextAlign.Center, maxLines = 2, fontSize = 13.sp) }
-    }
+    MaterialButton(
+        text,
+        onClick,
+        Modifier.weight(1f),
+        enabled = enabled,
+        primary = primary,
+        tag = tag,
+        fontSize = 11.sp,
+        maxLines = 2,
+    )
 }
 
 /** A short line of guidance in the dock. */
 @Composable
 fun Hint(text: String, tag: String = "dock_hint") {
-    Text(text, style = MaterialTheme.typography.bodySmall, color = IslandColors.Ink, modifier = Modifier.testTag(tag))
+    Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag(tag))
+}
+
+/** A small parchment plate with a bevel: build tiles and card lines in the dock and the sheets. */
+fun Modifier.parchmentTile(selected: Boolean = false): Modifier = composed {
+    val texture = rememberMaterial(Material.PARCHMENT)
+    drawWithCache {
+        val outline = RoundedCornerShape(7.dp).createOutline(size, layoutDirection, this)
+        val path = Path().apply { addOutline(outline) }
+        val px = 1.dp.toPx()
+        onDrawBehind {
+            castShadow(path, Offset(px * 1.5f, px * 2f), px * 3f, 0.35f)
+            drawMaterial(Material.PARCHMENT, texture, outline)
+            drawBevel(path, px * 2.5f)
+            if (selected) {
+                drawPath(path, IslandPalette.Highlight, style = Stroke(px * 5f))
+            } else {
+                drawPath(path, MaterialInk.BrassDark.copy(alpha = 0.6f), style = Stroke(px))
+            }
+        }
+    }
 }

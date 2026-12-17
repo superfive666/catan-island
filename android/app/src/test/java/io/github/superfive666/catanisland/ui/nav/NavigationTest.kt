@@ -99,6 +99,16 @@ class NavigationTest {
     }
 
     @Test
+    fun credits_openFromHomeOrProfile_andBackReturns() {
+        val credits = Navigation.open(home, Screen.Credits)
+        assertEquals(listOf(Screen.Home, Screen.Credits), credits.stack)
+        assertEquals(credits, Navigation.open(credits, Screen.Credits))
+        val fromProfile = Navigation.open(Navigation.open(home, Screen.Profile), Screen.Credits)
+        assertEquals(listOf(Screen.Home, Screen.Profile, Screen.Credits), fromProfile.stack)
+        assertEquals(home, Navigation.back(credits))
+    }
+
+    @Test
     fun enteringARoomFromProfile_stacksTheLobbyOnTop() {
         val profile = Navigation.open(home, Screen.Profile)
         val nav = Navigation.reconcile(profile, signedIn, null, room())

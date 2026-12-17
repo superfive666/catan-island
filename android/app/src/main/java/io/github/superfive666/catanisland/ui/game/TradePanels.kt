@@ -1,7 +1,6 @@
 package io.github.superfive666.catanisland.ui.game
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,10 +15,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -38,6 +34,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.superfive666.catanisland.R
@@ -45,9 +42,14 @@ import io.github.superfive666.catanisland.data.net.GameView
 import io.github.superfive666.catanisland.data.net.ReplyState
 import io.github.superfive666.catanisland.data.net.Resource
 import io.github.superfive666.catanisland.data.net.TradeReply
+import io.github.superfive666.catanisland.ui.art.KnobButton
+import io.github.superfive666.catanisland.ui.art.Material
+import io.github.superfive666.catanisland.ui.art.MaterialInk
+import io.github.superfive666.catanisland.ui.art.MaterialPanel
+import io.github.superfive666.catanisland.ui.art.ResourceCard
+import io.github.superfive666.catanisland.ui.art.engraved
+import io.github.superfive666.catanisland.ui.art.raised
 import io.github.superfive666.catanisland.ui.common.DockButton
-import io.github.superfive666.catanisland.ui.game.board.IslandPalette
-import io.github.superfive666.catanisland.ui.theme.IslandColors
 
 // ---- sheets over the island ----
 
@@ -60,26 +62,28 @@ fun SheetFrame(
     footer: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Surface(
-        color = IslandColors.Sand,
-        shape = RoundedCornerShape(14.dp),
-        shadowElevation = 6.dp,
-        modifier = Modifier.widthIn(max = 420.dp).testTag(tag),
+    MaterialPanel(
+        Material.PARCHMENT,
+        Modifier.widthIn(max = 420.dp).testTag(tag),
+        shape = RoundedCornerShape(12.dp),
+        rim = true,
+        shadow = 10.dp,
     ) {
         // The header and [footer] (the sheet's submit) stay put; only the body scrolls on a short phone.
         Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium.merge(engraved(MaterialInk.Ink)),
                     modifier = Modifier.weight(1f),
                 )
                 val close = stringResource(R.string.close)
-                IconButton(
-                    onClick = onClose,
+                KnobButton(
+                    "✕",
+                    onClose,
+                    enabled = true,
                     modifier = Modifier.size(44.dp).testTag("sheet_close").semantics { contentDescription = close },
-                ) { Text("✕", fontWeight = FontWeight.Bold) }
+                )
             }
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), content = content)
             footer?.invoke()
@@ -105,7 +109,7 @@ fun BankSheet(view: GameView, rates: Map<Resource, Rate>, draft: BankDraft, idle
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Resources.forEach { r ->
                 val rate = rates.getValue(r)
-                ChoiceChip(
+                ChoiceCard(
                     resource = r,
                     top = stringResource(R.string.bank_rate, rate.cards),
                     bottom = stringResource(rate.source.label),
@@ -118,7 +122,7 @@ fun BankSheet(view: GameView, rates: Map<Resource, Rate>, draft: BankDraft, idle
         Text(stringResource(R.string.bank_get), style = MaterialTheme.typography.labelMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Resources.forEach { r ->
-                ChoiceChip(
+                ChoiceCard(
                     resource = r,
                     top = stringResource(resourceName(r)),
                     bottom = stringResource(R.string.bank_supply, view.supply.count(r)),
@@ -154,36 +158,38 @@ private val RateSource.label: Int
         RateSource.RESOURCE_PORT -> R.string.rate_port
     }
 
-/** A selectable resource tile with two short lines (≥ 48 dp tall). */
+/** A selectable resource card: [top] over the photo, [bottom] on the parchment strip (≥ 48 dp tall). */
 @Composable
-private fun ChoiceChip(
+fun ChoiceCard(
     resource: Resource,
     top: String,
     bottom: String,
     selected: Boolean,
     enabled: Boolean,
     tag: String,
+    role: Role = Role.RadioButton,
+    width: Dp = 50.dp,
     onClick: () -> Unit,
 ) {
-    val ink = chipInk(resource)
-    Column(
+    ResourceCard(
+        resource,
+        width,
         Modifier
-            .width(58.dp)
             .alpha(if (enabled) 1f else DIM)
-            .background(IslandPalette.resource(resource), RoundedCornerShape(8.dp))
-            .border(
-                if (selected) 3.dp else 1.dp,
-                if (selected) IslandPalette.Highlight else IslandPalette.Ink.copy(alpha = 0.5f),
-                RoundedCornerShape(8.dp),
-            )
-            .clickable(enabled = enabled, role = Role.RadioButton, onClick = onClick)
+            .clickable(enabled = enabled, role = role, onClick = onClick)
             .semantics { this.selected = selected }
-            .padding(vertical = 6.dp)
             .testTag(tag),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        highlight = selected,
     ) {
-        Text(top, color = ink, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
-        Text(bottom, color = ink, fontSize = 9.sp, lineHeight = 10.sp, maxLines = 1, textAlign = TextAlign.Center)
+        Text(
+            top,
+            style = raised(Color.White),
+            fontWeight = FontWeight.Bold,
+            fontSize = 12.sp,
+            maxLines = 1,
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = width * 0.42f),
+        )
+        CardName(bottom, Modifier.align(Alignment.BottomCenter))
     }
 }
 
@@ -224,9 +230,9 @@ private fun TradeRow(r: Resource, held: Int, draft: TradeDraft, actions: GameAct
     val give = draft.give[r] ?: 0
     val get = draft.get[r] ?: 0
     val name = stringResource(resourceName(r))
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.width(RESOURCE_COLUMN), verticalAlignment = Alignment.CenterVertically) {
-            ResourceChip(r, held, "trade_held_${r.wire}")
+            ResourceChip(r, held, "trade_held_${r.wire}", width = 30.dp)
         }
         Counter(give, "trade_give_${r.wire}", Modifier.weight(1f), stringResource(R.string.trade_give_more, name)) {
             actions.adjustTrade(Side.GIVE, r, it)
@@ -241,21 +247,19 @@ private fun TradeRow(r: Resource, held: Int, draft: TradeDraft, actions: GameAct
 @Composable
 private fun Counter(n: Int, tag: String, modifier: Modifier, moreLabel: String, onDelta: (Int) -> Unit) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-        FilledTonalIconButton(onClick = {
-            onDelta(-1)
-        }, enabled = n > 0, modifier = Modifier.size(40.dp).testTag("${tag}_minus")) {
-            Text("−", fontWeight = FontWeight.Bold)
-        }
+        KnobButton("−", { onDelta(-1) }, enabled = n > 0, modifier = Modifier.size(40.dp).testTag("${tag}_minus"))
         Text(
             n.toString(),
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
             modifier = Modifier.width(26.dp).testTag(tag),
         )
-        FilledTonalIconButton(
-            onClick = { onDelta(1) },
+        KnobButton(
+            "+",
+            { onDelta(1) },
+            enabled = true,
             modifier = Modifier.size(40.dp).testTag("${tag}_plus").semantics { contentDescription = moreLabel },
-        ) { Text("+", fontWeight = FontWeight.Bold) }
+        )
     }
 }
 
@@ -268,36 +272,37 @@ fun OfferingPanel(view: GameView, table: Table, idle: Boolean, actions: GameActi
     Text(stringResource(R.string.offer_yours), style = MaterialTheme.typography.labelMedium)
     Terms(offer.give.entries(), offer.get.entries())
     offer.responses.forEach { reply ->
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .background(IslandPalette.Cream, RoundedCornerShape(8.dp))
-                .padding(horizontal = 6.dp, vertical = 3.dp)
-                .testTag("offer_reply_${reply.seat}"),
+        MaterialPanel(
+            Material.PARCHMENT,
+            Modifier.fillMaxWidth().testTag("offer_reply_${reply.seat}"),
+            shape = RoundedCornerShape(7.dp),
+            shadow = 3.dp,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    nameOf(view, reply.seat),
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                ReplyBadge(reply.response, "offer_reply_${reply.seat}_state")
-            }
-            if (reply.response == ReplyState.COUNTER) {
-                offer.termsOf(reply)?.let { (give, get) ->
-                    // Counter terms are the proposer's side: what I would give and get.
-                    Terms(give.entries(), get.entries())
+            Column(Modifier.padding(horizontal = 6.dp, vertical = 3.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        nameOf(view, reply.seat),
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    ReplyBadge(reply.response, "offer_reply_${reply.seat}_state")
                 }
-            }
-            if (reply.seat in table.confirmable) {
-                DockButton(
-                    stringResource(R.string.offer_confirm, nameOf(view, reply.seat)),
-                    { actions.confirmTrade(reply.seat) },
-                    "offer_confirm_${reply.seat}",
-                    enabled = idle,
-                )
+                if (reply.response == ReplyState.COUNTER) {
+                    offer.termsOf(reply)?.let { (give, get) ->
+                        // Counter terms are the proposer's side: what I would give and get.
+                        Terms(give.entries(), get.entries())
+                    }
+                }
+                if (reply.seat in table.confirmable) {
+                    DockButton(
+                        stringResource(R.string.offer_confirm, nameOf(view, reply.seat)),
+                        { actions.confirmTrade(reply.seat) },
+                        "offer_confirm_${reply.seat}",
+                        enabled = idle,
+                    )
+                }
             }
         }
     }
@@ -398,7 +403,7 @@ fun ReplyBadge(state: ReplyState, tag: String) {
         ReplyState.ACCEPT -> R.string.reply_accept to Color(0xFF2E7D32)
         ReplyState.REJECT -> R.string.reply_reject to Color(0xFF8E2A2A)
         ReplyState.COUNTER -> R.string.reply_counter to Color(0xFF6A4C93)
-        ReplyState.PENDING, ReplyState.UNKNOWN -> R.string.reply_pending to IslandColors.Sea
+        ReplyState.PENDING, ReplyState.UNKNOWN -> R.string.reply_pending to Color(0xFF5C6B73)
     }
     Text(
         stringResource(text),
@@ -416,11 +421,11 @@ fun ReplyBadge(state: ReplyState, tag: String) {
 fun OfferBanner(view: GameView, modifier: Modifier = Modifier) {
     val offer = view.pendingTrade ?: return
     val proposer = nameOf(view, offer.fromSeat)
-    Surface(
-        color = IslandColors.SeaDeep.copy(alpha = 0.9f),
-        contentColor = Color.White,
-        shape = RoundedCornerShape(12.dp),
-        modifier = modifier.testTag("offer_banner").semantics { liveRegion = LiveRegionMode.Polite },
+    MaterialPanel(
+        Material.WALNUT,
+        modifier.testTag("offer_banner").semantics { liveRegion = LiveRegionMode.Polite },
+        shape = RoundedCornerShape(10.dp),
+        rim = true,
     ) {
         Row(
             Modifier.padding(horizontal = 10.dp, vertical = 4.dp),

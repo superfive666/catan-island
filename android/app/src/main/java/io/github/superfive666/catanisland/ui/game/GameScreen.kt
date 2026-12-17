@@ -1,6 +1,5 @@
 package io.github.superfive666.catanisland.ui.game
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,14 +13,11 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,7 +25,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -43,12 +38,19 @@ import io.github.superfive666.catanisland.R
 import io.github.superfive666.catanisland.data.net.GameView
 import io.github.superfive666.catanisland.data.net.Phase
 import io.github.superfive666.catanisland.data.net.Resource
+import io.github.superfive666.catanisland.ui.art.KnobButton
+import io.github.superfive666.catanisland.ui.art.Material
+import io.github.superfive666.catanisland.ui.art.MaterialButton
+import io.github.superfive666.catanisland.ui.art.MaterialInk
+import io.github.superfive666.catanisland.ui.art.MaterialPanel
+import io.github.superfive666.catanisland.ui.art.SeaTray
+import io.github.superfive666.catanisland.ui.art.TableBackdrop
+import io.github.superfive666.catanisland.ui.art.raised
 import io.github.superfive666.catanisland.ui.common.CommandState
 import io.github.superfive666.catanisland.ui.common.DockButton
 import io.github.superfive666.catanisland.ui.common.ErrorLine
+import io.github.superfive666.catanisland.ui.common.MaterialDialog
 import io.github.superfive666.catanisland.ui.game.board.IslandBoard
-import io.github.superfive666.catanisland.ui.game.board.IslandPalette
-import io.github.superfive666.catanisland.ui.theme.IslandColors
 
 /** The island table, bound to its ViewModel. Home keeps the seat; Leave gives it to a bot for good. */
 @Composable
@@ -140,41 +142,47 @@ fun GameContent(state: GameUiState, command: CommandState, actions: GameActions)
         GameOverContent(view, view.winnerSeat, reason = null, onHome = actions.home)
         return
     }
-    Row(
-        Modifier
-            .fillMaxSize()
-            .background(IslandPalette.Sea)
-            .safeDrawingPadding(),
-    ) {
-        if (view != null) {
-            PlayersRail(
-                view,
-                Modifier.width(RAIL_WIDTH).fillMaxHeight().verticalScroll(rememberScrollState()).padding(6.dp),
-            )
-        }
-        Box(Modifier.weight(1f).fillMaxHeight()) {
-            Stage(state, !command.busy, actions)
-        }
-        Column(
-            Modifier
-                .width(DOCK_WIDTH)
-                .fillMaxHeight()
-                .background(IslandColors.Sand)
-                .verticalScroll(rememberScrollState())
-                .padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Dock(state, command, actions)
-            Spacer(Modifier.heightIn(min = 4.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                TextButton(onClick = actions.home, modifier = Modifier.testTag("game_home")) {
-                    Text(stringResource(R.string.lobby_home), color = IslandColors.Ink)
+    TableBackdrop(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxSize().safeDrawingPadding().padding(6.dp)) {
+            if (view != null) {
+                PlayersRail(
+                    view,
+                    Modifier.width(RAIL_WIDTH).fillMaxHeight().verticalScroll(rememberScrollState()).padding(
+                        end = 6.dp,
+                        top = 2.dp,
+                        bottom = 2.dp,
+                    ),
+                )
+            }
+            SeaTray(Modifier.weight(1f).fillMaxHeight()) {
+                Stage(state, !command.busy, actions)
+            }
+            Spacer(Modifier.width(6.dp))
+            MaterialPanel(
+                Material.WALNUT,
+                Modifier.width(DOCK_WIDTH).fillMaxHeight(),
+                shape = RoundedCornerShape(12.dp),
+                rim = true,
+            ) {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Dock(state, command, actions)
+                    Spacer(Modifier.heightIn(min = 4.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        HalfButton(stringResource(R.string.lobby_home), actions.home, "game_home", enabled = true)
+                        HalfButton(
+                            stringResource(R.string.game_leave),
+                            { confirmLeave = true },
+                            "game_leave",
+                            enabled = !command.busy,
+                        )
+                    }
                 }
-                TextButton(
-                    onClick = { confirmLeave = true },
-                    enabled = !command.busy,
-                    modifier = Modifier.testTag("game_leave"),
-                ) { Text(stringResource(R.string.game_leave), color = MaterialTheme.colorScheme.error) }
             }
         }
     }
@@ -190,7 +198,7 @@ fun GameContent(state: GameUiState, command: CommandState, actions: GameActions)
 }
 
 private val RAIL_WIDTH = 116.dp
-private val DOCK_WIDTH = 212.dp
+private val DOCK_WIDTH = 206.dp
 private val BANNER_SPACE = 46.dp
 
 /** GAME-RULES §6.2, used until the island's rules have loaded. */
@@ -248,15 +256,13 @@ private fun Placeholder(state: GameUiState, actions: GameActions) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (state.islandFailed) {
-            Text(stringResource(R.string.game_island_failed), color = Color.White)
-            TextButton(onClick = actions.retry, modifier = Modifier.testTag("game_island_retry")) {
-                Text(stringResource(R.string.retry), color = IslandPalette.Highlight)
-            }
+            Text(stringResource(R.string.game_island_failed), style = raised(MaterialInk.Cream))
+            MaterialButton(stringResource(R.string.retry), actions.retry, tag = "game_island_retry")
         } else {
-            CircularProgressIndicator(color = IslandPalette.Highlight)
+            CircularProgressIndicator(color = MaterialInk.BrassLight)
             Text(
                 stringResource(R.string.game_loading),
-                color = Color.White,
+                style = raised(MaterialInk.Cream),
                 modifier = Modifier.testTag("game_loading"),
             )
         }
@@ -266,11 +272,7 @@ private fun Placeholder(state: GameUiState, actions: GameActions) {
 /** WORKPACKAGES wp/android: no `game.state` for 10 s -> Retry or Home (Home keeps the seat). */
 @Composable
 private fun StallPrompt(actions: GameActions, modifier: Modifier) {
-    Surface(
-        color = IslandColors.Sand,
-        shape = MaterialTheme.shapes.medium,
-        modifier = modifier.testTag("game_stalled"),
-    ) {
+    MaterialPanel(Material.PARCHMENT, modifier.testTag("game_stalled"), rim = true, shadow = 10.dp) {
         Column(
             Modifier.padding(16.dp).width(280.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -383,11 +385,14 @@ private fun DiscardPanel(
 
 @Composable
 private fun Stepper(symbol: String, description: String, tag: String, enabled: Boolean, onClick: () -> Unit) {
-    FilledTonalIconButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier.size(44.dp).testTag(tag).semantics { contentDescription = description },
-    ) { Text(symbol, fontWeight = FontWeight.Bold) }
+    KnobButton(
+        symbol,
+        onClick,
+        enabled,
+        Modifier.size(44.dp).testTag(tag).semantics {
+            contentDescription = description
+        },
+    )
 }
 
 /** After a tile is picked: steal from one of its victims, or just move there when it has none. */
@@ -414,15 +419,13 @@ private fun RobberPanel(view: GameView, table: Table, idle: Boolean, actions: Ga
 
 @Composable
 private fun LeaveDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.game_leave_confirm_title)) },
-        text = { Text(stringResource(R.string.game_leave_confirm_body)) },
-        confirmButton = {
-            TextButton(onClick = onConfirm, modifier = Modifier.testTag("game_leave_confirm")) {
-                Text(stringResource(R.string.game_leave))
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    MaterialDialog(
+        title = stringResource(R.string.game_leave_confirm_title),
+        body = stringResource(R.string.game_leave_confirm_body),
+        confirm = stringResource(R.string.game_leave),
+        confirmTag = "game_leave_confirm",
+        dismiss = stringResource(R.string.cancel),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
     )
 }

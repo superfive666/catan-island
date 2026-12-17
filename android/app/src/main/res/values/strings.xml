@@ -358,4 +358,14 @@
         <item quantity="one">%1$d VP card</item>
         <item quantity="other">%1$d VP cards</item>
     </plurals>
+    <!-- Credits (licence notices for the bundled art and font) -->
+    <string name="credits_open">Art credits</string>
+    <string name="credits_title">Art &amp; type credits</string>
+    <string name="credits_intro">CatIsland is painted with photographs and textures their authors shared freely. Every file below was cropped, scaled or relit for the table; the licence links give the full terms.</string>
+    <string name="credits_dock_note">Photos and textures from Wikimedia Commons, Poly Haven and ambientCG. Highlighted entries require attribution.</string>
+    <string name="credits_work">“%1$s” by %2$s</string>
+    <string name="credits_license">Licence: %1$s — %2$s</string>
+    <string name="credits_changes">Changes: %1$s</string>
+    <string name="credits_font_license_show">Show font licence</string>
+    <string name="credits_font_license_hide">Hide font licence</string>
 </resources>

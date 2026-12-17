@@ -5,20 +5,21 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.Card
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -33,11 +34,18 @@ import io.github.superfive666.catanisland.data.net.RoomStatus
 import io.github.superfive666.catanisland.data.net.SeatKind
 import io.github.superfive666.catanisland.data.net.User
 import io.github.superfive666.catanisland.data.net.UserStats
+import io.github.superfive666.catanisland.ui.art.BrandTitle
+import io.github.superfive666.catanisland.ui.art.IslandVignette
+import io.github.superfive666.catanisland.ui.art.MaterialButton
+import io.github.superfive666.catanisland.ui.art.MaterialInk
+import io.github.superfive666.catanisland.ui.art.engraved
+import io.github.superfive666.catanisland.ui.art.raised
 import io.github.superfive666.catanisland.ui.common.CommandState
 import io.github.superfive666.catanisland.ui.common.DigitField
 import io.github.superfive666.catanisland.ui.common.DockButton
 import io.github.superfive666.catanisland.ui.common.ErrorLine
 import io.github.superfive666.catanisland.ui.common.LandscapeFrame
+import io.github.superfive666.catanisland.ui.common.ParchmentCard
 import io.github.superfive666.catanisland.ui.theme.CatIslandTheme
 
 /** What the home screen can ask for. */
@@ -53,11 +61,19 @@ class HomeActions(
     val submitJoin: () -> Unit = {},
     val openRoom: () -> Unit = {},
     val openProfile: () -> Unit = {},
+    val openCredits: () -> Unit = {},
 )
 
 /** The home screen, wired to [vm]; [room] is the caller's current room, if any. */
 @Composable
-fun HomeScreen(vm: HomeViewModel, user: User, room: Room?, openRoom: () -> Unit, openProfile: () -> Unit) {
+fun HomeScreen(
+    vm: HomeViewModel,
+    user: User,
+    room: Room?,
+    openRoom: () -> Unit,
+    openProfile: () -> Unit,
+    openCredits: () -> Unit,
+) {
     val panel by vm.panel.collectAsStateWithLifecycle()
     val create by vm.create.collectAsStateWithLifecycle()
     val join by vm.join.collectAsStateWithLifecycle()
@@ -82,6 +98,7 @@ fun HomeScreen(vm: HomeViewModel, user: User, room: Room?, openRoom: () -> Unit,
             submitJoin = vm::submitJoin,
             openRoom = openRoom,
             openProfile = openProfile,
+            openCredits = openCredits,
         ),
     )
 }
@@ -138,6 +155,7 @@ fun HomeContent(
                 )
                 if (!free) Text(stringResource(R.string.home_in_room_hint), style = MaterialTheme.typography.bodySmall)
                 DockButton(stringResource(R.string.home_profile), actions.openProfile, "home_profile", primary = false)
+                DockButton(stringResource(R.string.credits_open), actions.openCredits, "home_credits", primary = false)
             },
         )
     }
@@ -145,25 +163,29 @@ fun HomeContent(
 
 @Composable
 private fun Overview(user: User, room: Room?, openRoom: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        BrandTitle(stringResource(R.string.app_name))
         Text(
             stringResource(R.string.home_greeting, user.nickname),
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground,
+            style = MaterialTheme.typography.headlineSmall.merge(raised(MaterialInk.Cream)),
             modifier = Modifier.testTag("home_greeting"),
         )
         Text(
             stringResource(R.string.home_stats, user.stats.gamesPlayed, user.stats.wins, user.stats.losses),
-            color = MaterialTheme.colorScheme.onBackground,
+            style = MaterialTheme.typography.bodyLarge.merge(raised(MaterialInk.Cream)),
         )
-        if (room != null) CurrentRoomCard(room, openRoom)
+        if (room != null) {
+            CurrentRoomCard(room, openRoom)
+        } else {
+            IslandVignette(Modifier.width(380.dp).height(128.dp))
+        }
     }
 }
 
 @Composable
 private fun CurrentRoomCard(room: Room, onOpen: () -> Unit) {
-    Card(Modifier.widthIn(max = 360.dp).testTag("home_room_card")) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    ParchmentCard(Modifier.widthIn(max = 360.dp).testTag("home_room_card")) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(stringResource(R.string.home_current_room, room.number), style = MaterialTheme.typography.titleMedium)
             val taken = room.seats.count { it.kind != SeatKind.EMPTY }
             Text(
@@ -173,9 +195,7 @@ private fun CurrentRoomCard(room: Room, onOpen: () -> Unit) {
                     stringResource(R.string.home_room_waiting, taken, room.maxPlayers)
                 },
             )
-            TextButton(onClick = onOpen, modifier = Modifier.testTag("home_room_return")) {
-                Text(stringResource(R.string.home_room_return))
-            }
+            MaterialButton(stringResource(R.string.home_room_return), onOpen, tag = "home_room_return")
         }
     }
 }
@@ -192,7 +212,7 @@ private fun FormFrame(
     onCancel: () -> Unit,
 ) {
     LandscapeFrame(
-        stage = { Card(Modifier.widthIn(max = 480.dp)) { Column(Modifier.padding(16.dp)) { form() } } },
+        stage = { ParchmentCard(Modifier.widthIn(max = 480.dp)) { Column { form() } } },
         dock = {
             DockButton(confirm, onConfirm, confirmTag, enabled = canConfirm)
             DockButton(stringResource(R.string.cancel), onCancel, "form_cancel", primary = false)
@@ -204,15 +224,19 @@ private fun FormFrame(
 @Composable
 private fun CreateFields(form: CreateForm, actions: HomeActions) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.create_title), style = MaterialTheme.typography.titleLarge)
+        Text(
+            stringResource(R.string.create_title),
+            style = MaterialTheme.typography.titleLarge.merge(engraved(MaterialInk.Ink)),
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.create_players))
             for (n in MIN_PLAYERS..MAX_PLAYERS) {
-                FilterChip(
-                    selected = form.maxPlayers == n,
-                    onClick = { actions.onMaxPlayers(n) },
-                    label = { Text("$n") },
-                    modifier = Modifier.testTag("create_players_$n"),
+                MaterialButton(
+                    "$n",
+                    { actions.onMaxPlayers(n) },
+                    Modifier.width(56.dp).semantics { selected = form.maxPlayers == n },
+                    primary = form.maxPlayers == n,
+                    tag = "create_players_$n",
                 )
             }
         }
@@ -222,6 +246,13 @@ private fun CreateFields(form: CreateForm, actions: HomeActions) {
             onValueChange = { actions.onMaxRounds(Math.round(it / ROUND_STEP) * ROUND_STEP) },
             valueRange = MIN_ROUNDS.toFloat()..MAX_ROUNDS.toFloat(),
             steps = (MAX_ROUNDS - MIN_ROUNDS) / ROUND_STEP - 1,
+            colors = SliderDefaults.colors(
+                thumbColor = MaterialInk.BrassMid,
+                activeTrackColor = MaterialInk.BrassDark,
+                inactiveTrackColor = MaterialInk.Ink.copy(alpha = 0.25f),
+                activeTickColor = MaterialInk.BrassLight,
+                inactiveTickColor = MaterialInk.Ink.copy(alpha = 0.4f),
+            ),
             modifier = Modifier.fillMaxWidth().testTag("create_rounds"),
         )
         DigitField(
@@ -239,7 +270,10 @@ private fun CreateFields(form: CreateForm, actions: HomeActions) {
 @Composable
 private fun JoinFields(form: JoinForm, actions: HomeActions) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.join_title), style = MaterialTheme.typography.titleLarge)
+        Text(
+            stringResource(R.string.join_title),
+            style = MaterialTheme.typography.titleLarge.merge(engraved(MaterialInk.Ink)),
+        )
         // Side by side: the stage has width to spare and, with the keyboard up, little height.
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {

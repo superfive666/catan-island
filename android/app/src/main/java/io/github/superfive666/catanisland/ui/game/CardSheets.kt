@@ -1,8 +1,6 @@
 package io.github.superfive666.catanisland.ui.game
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,14 +16,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -33,9 +29,11 @@ import io.github.superfive666.catanisland.R
 import io.github.superfive666.catanisland.data.net.DevCard
 import io.github.superfive666.catanisland.data.net.GameView
 import io.github.superfive666.catanisland.data.net.Resource
+import io.github.superfive666.catanisland.ui.art.Material
+import io.github.superfive666.catanisland.ui.art.MaterialInk
+import io.github.superfive666.catanisland.ui.art.MaterialPanel
 import io.github.superfive666.catanisland.ui.common.DockButton
-import io.github.superfive666.catanisland.ui.game.board.IslandPalette
-import io.github.superfive666.catanisland.ui.theme.IslandColors
+import io.github.superfive666.catanisland.ui.theme.CinzelFamily
 
 /**
  * My development cards, one row per type: count, how many were bought this turn, and Play when `legal_actions`
@@ -55,45 +53,50 @@ fun CardsSheet(view: GameView, idle: Boolean, actions: GameActions) {
 @Composable
 private fun CardLine(row: CardRow, idle: Boolean, actions: GameActions) {
     val tag = "card_${row.card.wire}"
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .background(IslandPalette.Cream, RoundedCornerShape(8.dp))
-            .padding(horizontal = 8.dp, vertical = 2.dp)
-            .testTag(tag),
-        verticalAlignment = Alignment.CenterVertically,
+    MaterialPanel(
+        Material.PARCHMENT,
+        Modifier.fillMaxWidth().testTag(tag),
+        shape = RoundedCornerShape(7.dp),
+        shadow = 3.dp,
     ) {
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(row.card.label), fontWeight = FontWeight.SemiBold)
-                Text(" ×${row.count}", modifier = Modifier.testTag("${tag}_count"))
-                if (row.fresh > 0) {
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        stringResource(R.string.cards_new, row.fresh),
-                        color = Color.White,
-                        fontSize = 10.sp,
-                        modifier = Modifier.background(IslandColors.Sea, RoundedCornerShape(4.dp))
-                            .padding(horizontal = 4.dp).testTag("${tag}_new"),
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .padding(horizontal = 8.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(row.card.label), fontFamily = CinzelFamily, fontWeight = FontWeight.Bold)
+                    Text(" ×${row.count}", modifier = Modifier.testTag("${tag}_count"))
+                    if (row.fresh > 0) {
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            stringResource(R.string.cards_new, row.fresh),
+                            color = MaterialInk.Cream,
+                            fontSize = 10.sp,
+                            modifier = Modifier.background(Color(0xFF6B4524), RoundedCornerShape(4.dp))
+                                .padding(horizontal = 4.dp).testTag("${tag}_new"),
+                        )
+                    }
+                }
+                Text(
+                    stringResource(row.blocker?.label ?: row.card.effect),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.testTag("${tag}_note"),
+                )
+            }
+            if (row.card != DevCard.VICTORY_POINT) {
+                Row(Modifier.width(96.dp)) {
+                    HalfButton(
+                        stringResource(R.string.cards_play),
+                        { actions.playCard(row.card) },
+                        "${tag}_play",
+                        enabled = idle && row.playable,
+                        primary = true,
                     )
                 }
-            }
-            Text(
-                stringResource(row.blocker?.label ?: row.card.effect),
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.testTag("${tag}_note"),
-            )
-        }
-        if (row.card != DevCard.VICTORY_POINT) {
-            Row(Modifier.width(96.dp)) {
-                HalfButton(
-                    stringResource(R.string.cards_play),
-                    { actions.playCard(row.card) },
-                    "${tag}_play",
-                    enabled = idle && row.playable,
-                    primary = true,
-                )
             }
         }
     }
@@ -163,31 +166,17 @@ private fun ResourcePicker(
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Resources.forEach { r ->
-            val on = r in selected
-            val can = enabled(r)
-            Column(
-                Modifier
-                    .size(width = 56.dp, height = 48.dp)
-                    .alpha(if (can) 1f else 0.4f)
-                    .background(IslandPalette.resource(r), RoundedCornerShape(8.dp))
-                    .border(
-                        if (on) 3.dp else 1.dp,
-                        if (on) IslandPalette.Highlight else IslandPalette.Ink.copy(alpha = 0.5f),
-                        RoundedCornerShape(8.dp),
-                    )
-                    .clickable(enabled = can, role = Role.Button) { onPick(r) }
-                    .semantics { this.selected = on }
-                    .testTag("${tagPrefix}_${r.wire}"),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Text(
-                    stringResource(resourceName(r)),
-                    color = chipInk(r),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 12.sp,
-                )
-            }
+            val name = stringResource(resourceName(r))
+            ChoiceCard(
+                resource = r,
+                top = "",
+                bottom = name,
+                selected = r in selected,
+                enabled = enabled(r),
+                tag = "${tagPrefix}_${r.wire}",
+                role = Role.Button,
+                width = 46.dp,
+            ) { onPick(r) }
         }
     }
 }
