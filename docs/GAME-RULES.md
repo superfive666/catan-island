@@ -2,7 +2,7 @@
 
 The normative ruleset for the catan-island engine (`backend/internal/game`). Every rule here must have a unit test;
 when this file and the code disagree, the code is wrong. Machine-readable island topology and constants:
-`contracts/island.json` (to be written; §2 fixes what it must contain).
+`contracts/island.json` (generated from the geometry by `contracts/island_test.go`; §2 fixes what it must contain).
 
 catan-island is a CATAN-style island-trading game for **3–4 players**, played online in rooms, with AI bots filling
 empty seats. **The client is landscape-only on phones; that is a hard product requirement.** Portrait is never
@@ -127,7 +127,8 @@ codes (§14). Development card plays are also limited by §8.
 end of turn order, `round` +1. If `round` would exceed `max_rounds`, the game ends instead (§10). If the new
 current player already has ≥10 VP, they win immediately (§10).
 
-**Server rules (not engine).** These live in ARCHITECTURE.md, which is to be written.
+**Server rules (not engine).** These are summarized here and specified in ARCHITECTURE.md §6, which adds the
+turn hard cap, the animation grace and the bot watchdog on top of them.
 
 - **Turn timer.** A human current player who does not finish their turn within `CATAN_TURN_TIMEOUT` (default
   60 s, as in monopoly and Colonist) is auto-played by `bot.Decide` until the turn ends. The timer runs from turn
