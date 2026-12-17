@@ -362,7 +362,12 @@
     <string name="credits_open">Art credits</string>
     <string name="credits_title">Art &amp; type credits</string>
     <string name="credits_intro">CatIsland is painted with photographs and textures their authors shared freely. Every file below was cropped, scaled or relit for the table; the licence links give the full terms.</string>
-    <string name="credits_dock_note">Photos and textures from Wikimedia Commons, Poly Haven and ambientCG. Highlighted entries require attribution.</string>
+    <string name="credits_dock_note">Highlighted entries require attribution; the rest are public domain or CC0 and credited anyway.</string>
+    <string name="credits_sources_title">Where the art comes from</string>
+    <plurals name="credits_source_files">
+        <item quantity="one">%1$d file · %2$s</item>
+        <item quantity="other">%1$d files · %2$s</item>
+    </plurals>
     <string name="credits_work">“%1$s” by %2$s</string>
     <string name="credits_license">Licence: %1$s — %2$s</string>
     <string name="credits_changes">Changes: %1$s</string>

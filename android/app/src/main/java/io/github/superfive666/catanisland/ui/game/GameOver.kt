@@ -66,6 +66,7 @@ import io.github.superfive666.catanisland.ui.art.MaterialInk
 import io.github.superfive666.catanisland.ui.art.MaterialPanel
 import io.github.superfive666.catanisland.ui.art.Scene
 import io.github.superfive666.catanisland.ui.art.SceneBackdrop
+import io.github.superfive666.catanisland.ui.art.captionShade
 import io.github.superfive666.catanisland.ui.art.castShadow
 import io.github.superfive666.catanisland.ui.art.engraved
 import io.github.superfive666.catanisland.ui.art.raised
@@ -120,6 +121,7 @@ fun GameOverContent(view: GameView, winner: Int?, reason: GameEndReason?, onHome
                         stringResource(R.string.results_round_limit),
                         style = MaterialTheme.typography.bodySmall.merge(raised(MaterialInk.Cream)),
                         textAlign = TextAlign.Center,
+                        modifier = Modifier.captionShade(),
                     )
                 }
                 Box(Modifier.width(220.dp)) {
@@ -170,7 +172,7 @@ private fun WinnerBadge(view: GameView, winner: Int?) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.testTag("results_winner_name"),
+                modifier = Modifier.captionShade(0.6f).testTag("results_winner_name"),
             )
         }
         Text(
@@ -181,7 +183,7 @@ private fun WinnerBadge(view: GameView, winner: Int?) {
             fontSize = 20.sp,
             lineHeight = 26.sp,
             textAlign = TextAlign.Center,
-            modifier = Modifier.testTag("results_winner"),
+            modifier = Modifier.padding(top = 4.dp).captionShade().testTag("results_winner"),
         )
     }
 }
@@ -221,17 +223,20 @@ private fun StandingRow(view: GameView, s: Standing) {
                     breakdown(s),
                     fontSize = 11.sp,
                     lineHeight = 13.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.testTag("results_seat_${s.seat}_points"),
                 )
-                s.hand?.let { hand ->
-                    CostChips(
-                        Resources.map {
-                            it to hand.count(it)
-                        },
-                        Modifier.testTag("results_seat_${s.seat}_hand"),
-                        width = 26.dp,
-                    )
-                }
+            }
+            // The hand beside the name rather than under it: four rows fit a landscape phone without scrolling.
+            s.hand?.let { hand ->
+                CostChips(
+                    Resources.map {
+                        it to hand.count(it)
+                    },
+                    Modifier.padding(horizontal = 6.dp).testTag("results_seat_${s.seat}_hand"),
+                    width = 26.dp,
+                )
             }
             Text(
                 stringResource(R.string.game_player_vp, s.vp),

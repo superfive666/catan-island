@@ -22,9 +22,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.superfive666.catanisland.R
@@ -59,10 +63,44 @@ fun CreditsScreen(onBack: () -> Unit) {
             }
         },
         dock = {
-            Text(stringResource(R.string.credits_dock_note), style = MaterialTheme.typography.bodySmall)
+            Sources()
+            Text(stringResource(R.string.credits_dock_note), fontSize = 12.sp, lineHeight = 15.sp)
             DockButton(stringResource(R.string.back), onBack, "credits_back", primary = false)
         },
     )
+}
+
+/** The libraries the art came from, one engraved line each with its file count and licences. */
+@Composable
+private fun Sources() {
+    Column(
+        Modifier.fillMaxWidth().parchmentTile(framed = true).padding(10.dp).testTag("credits_sources"),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            stringResource(R.string.credits_sources_title),
+            style = MaterialTheme.typography.titleSmall.merge(engraved(MaterialInk.Ink)),
+        )
+        creditSources().forEach { source ->
+            Text(
+                buildAnnotatedString {
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(source.name) }
+                    append("  ")
+                    append(
+                        pluralStringResource(
+                            R.plurals.credits_source_files,
+                            source.files,
+                            source.files,
+                            source.licenses.joinToString(", ") { it.label },
+                        ),
+                    )
+                },
+                color = MaterialInk.Ink,
+                fontSize = 12.sp,
+                lineHeight = 15.sp,
+            )
+        }
+    }
 }
 
 @Composable

@@ -219,3 +219,24 @@ object ArtCredits {
         ),
     )
 }
+
+/** A library the art was taken from: its [name], how many bundled files came from it and under which [licenses]. */
+data class CreditSource(val name: String, val files: Int, val licenses: List<License>)
+
+/** The libraries behind [ArtCredits.all], most files first. */
+fun creditSources(credits: List<Credit> = ArtCredits.all): List<CreditSource> = credits
+    .groupBy { sourceName(it.source) }
+    .map { (name, group) -> CreditSource(name, group.size, group.map { it.license }.distinct()) }
+    .sortedByDescending { it.files }
+
+/** A library's own name for a credit's [url] (its host otherwise). */
+private fun sourceName(url: String): String {
+    val host = url.removePrefix("https://").substringBefore('/')
+    return when (host) {
+        "commons.wikimedia.org" -> "Wikimedia Commons"
+        "polyhaven.com" -> "Poly Haven"
+        "ambientcg.com" -> "ambientCG"
+        "github.com" -> "Google Fonts"
+        else -> host
+    }
+}

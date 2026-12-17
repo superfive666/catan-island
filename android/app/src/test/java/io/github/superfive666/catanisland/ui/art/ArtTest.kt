@@ -2,6 +2,7 @@ package io.github.superfive666.catanisland.ui.art
 
 import io.github.superfive666.catanisland.ui.credits.ArtCredits
 import io.github.superfive666.catanisland.ui.credits.License
+import io.github.superfive666.catanisland.ui.credits.creditSources
 import io.github.superfive666.catanisland.ui.game.ROLL_MS
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -44,6 +45,19 @@ class ArtTest {
     }
 
     @Test
+    fun restingDie_isSeenFromAboveLikeTheIsland() {
+        // The table's up points up the screen (y down), leaning a little left as the island's height does, and toward
+        // the viewer: the top face is foreshortened, not shown square-on.
+        val up = DiePose.TableUp
+        assertTrue(up.y < -0.5f && up.x < 0f && up.x > up.y * 0.6f)
+        assertTrue(up.z in 0.6f..0.85f)
+        // Top, near side and right side are the three faces turned to the viewer.
+        val rest = DiePose.rest(1, 0f)
+        val seen = DieFace.entries.filter { (rest * it.normal).z > 0.02f }.map { it.value }.toSet()
+        assertEquals(setOf(1, 2, 3), seen)
+    }
+
+    @Test
     fun dieFaces_oppositeSidesAddUpToSeven() {
         DieFace.entries.forEach { face ->
             val opposite = DieFace.entries.first { (it.normal dot face.normal) < -0.99f }
@@ -77,5 +91,13 @@ class ArtTest {
         }
         // Every bundled art file has a credit line (22 textures and photos, plus the font).
         assertEquals(ArtAsset.entries.size + 1, ArtCredits.all.size)
+    }
+
+    @Test
+    fun creditSources_countEveryFileOnceByLibrary() {
+        val sources = creditSources()
+        assertEquals(ArtCredits.all.size, sources.sumOf { it.files })
+        assertTrue(sources.map { it.name }.containsAll(listOf("Wikimedia Commons", "Poly Haven", "ambientCG")))
+        assertEquals(sources.sortedByDescending { it.files }, sources)
     }
 }

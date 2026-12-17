@@ -236,12 +236,15 @@ private fun Stage(state: GameUiState, idle: Boolean, actions: GameActions) {
                 state.clock,
                 Modifier.align(Alignment.TopStart).padding(6.dp).width(BANNER_WIDTH),
             )
-            Column(
-                Modifier.align(Alignment.BottomStart).padding(6.dp).widthIn(max = BANNER_WIDTH + 24.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
+            // Event notices in the open water of the bottom-right corner, clear of the pennants on the west coast;
+            // a trade offer stays at the bottom left.
+            Box(Modifier.align(Alignment.BottomEnd).padding(6.dp).widthIn(max = BANNER_WIDTH + 40.dp)) {
                 FlashNotice(view, state.flash)
-                if (state.sheet == null) OfferBanner(view)
+            }
+            if (state.sheet == null) {
+                Box(Modifier.align(Alignment.BottomStart).padding(6.dp).widthIn(max = BANNER_WIDTH + 24.dp)) {
+                    OfferBanner(view)
+                }
             }
             if (state.sheet != null) {
                 BoxWithConstraints(Modifier.fillMaxSize()) {

@@ -41,6 +41,7 @@ import io.github.superfive666.catanisland.ui.art.BrandTitle
 import io.github.superfive666.catanisland.ui.art.Material
 import io.github.superfive666.catanisland.ui.art.MaterialInk
 import io.github.superfive666.catanisland.ui.art.MaterialPanel
+import io.github.superfive666.catanisland.ui.art.captionShade
 import io.github.superfive666.catanisland.ui.art.raised
 import io.github.superfive666.catanisland.ui.common.CommandState
 import io.github.superfive666.catanisland.ui.common.DockButton
@@ -113,6 +114,7 @@ fun LobbyContent(room: Room, myUserId: Long, command: CommandState, actions: Lob
                 Text(
                     stringResource(R.string.lobby_rules, room.maxPlayers, room.maxRounds),
                     style = MaterialTheme.typography.bodyLarge.merge(raised(MaterialInk.Cream)),
+                    modifier = Modifier.captionShade(),
                 )
                 // Two columns: four seats fit a landscape phone's height in two rows.
                 room.seats.chunked(2).forEach { pair ->

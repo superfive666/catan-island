@@ -38,6 +38,7 @@ import io.github.superfive666.catanisland.ui.art.BrandTitle
 import io.github.superfive666.catanisland.ui.art.IslandVignette
 import io.github.superfive666.catanisland.ui.art.MaterialButton
 import io.github.superfive666.catanisland.ui.art.MaterialInk
+import io.github.superfive666.catanisland.ui.art.captionShade
 import io.github.superfive666.catanisland.ui.art.engraved
 import io.github.superfive666.catanisland.ui.art.raised
 import io.github.superfive666.catanisland.ui.common.CommandState
@@ -173,6 +174,7 @@ private fun Overview(user: User, room: Room?, openRoom: () -> Unit) {
         Text(
             stringResource(R.string.home_stats, user.stats.gamesPlayed, user.stats.wins, user.stats.losses),
             style = MaterialTheme.typography.bodyLarge.merge(raised(MaterialInk.Cream)),
+            modifier = Modifier.captionShade(),
         )
         if (room != null) {
             CurrentRoomCard(room, openRoom)
