@@ -1,6 +1,5 @@
 // Package auth verifies Google ID tokens, validates dev-login names and mints opaque session tokens
-// (docs/ARCHITECTURE.md §4, docs/SECURITY.md §3). The session service that persists tokens through the store is
-// built by wp/backend on top of these primitives.
+// (docs/ARCHITECTURE.md §4, docs/SECURITY.md §3), and runs the session and profile Service on top of the store.
 package auth
 
 import (
