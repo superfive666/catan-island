@@ -1,8 +1,9 @@
 // Package room runs room lifecycles and live games (docs/ARCHITECTURE.md §6-§7): seats, the per-room actor that
 // serializes every input into the engine, server-drawn randomness, timers, the bot watchdog, and view pushes.
 //
-// This scaffold holds the parts later code builds on: room numbers and passwords, and the clock arithmetic of the
-// server rules (animation grace and the turn hard cap). The manager and actor are built by wp/backend.
+// Files: manager.go (registry and entry points), actor.go (the per-room goroutine and the lobby), play.go (start,
+// the per-action pipeline, leave, finish), clocks.go (every clock, the hard cap and the bot watchdog), random.go
+// (crypto/rand draws), and this file: room numbers, passwords and the deadline arithmetic.
 package room
 
 import (

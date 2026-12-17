@@ -28,7 +28,7 @@ pg-down:
 	$(PG_COMPOSE) down -v
 
 test-pg: pg-up
-	CATAN_TEST_POSTGRES_DSN="$(PG_DSN)" $(GO) test -race -count=1 -p 1 ./internal/store/... ./internal/room/... ./internal/httpapi/...; \
+	CATAN_TEST_POSTGRES_DSN="$(PG_DSN)" CATAN_SOAK_GAMES=100 $(GO) test -race -count=1 -p 1 ./internal/store/... ./internal/room/... ./internal/httpapi/...; \
 	status=$$?; $(PG_COMPOSE) down -v; exit $$status
 
 build:
