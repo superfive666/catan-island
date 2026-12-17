@@ -19,10 +19,12 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/superfive666/catan-island/backend/internal/auth"
 	"github.com/superfive666/catan-island/backend/internal/config"
 	"github.com/superfive666/catan-island/backend/internal/game"
 	"github.com/superfive666/catan-island/backend/internal/httpapi"
 	"github.com/superfive666/catan-island/backend/internal/realtime"
+	"github.com/superfive666/catan-island/backend/internal/room"
 	"github.com/superfive666/catan-island/backend/internal/store"
 )
 
@@ -96,7 +98,17 @@ func run() error {
 	}
 	defer func() { _ = st.Close() }()
 	log.Info("database ready", "driver", st.Driver())
+
 	hub := realtime.NewHub(log)
+	rooms := room.NewManager(st, hub, room.Options{Timers: cfg.Timers}, log)
+	hub.OnConnect, hub.OnDisconnect = rooms.UserConnected, rooms.UserDisconnected
+	if err := rooms.Load(ctx); err != nil {
+		return fmt.Errorf("resume rooms: %w", err)
+	}
+	defer rooms.Shutdown() // after HTTP has drained: in-flight actions finish, then every actor and clock stops
+	authSvc := auth.NewService(st, auth.NewGoogleVerifier(ctx, cfg.OIDCIssuer, cfg.OIDCClientIDs), cfg.SessionTTL,
+		cfg.DevLogin)
+	go housekeeping(ctx, log, rooms, authSvc)
 
 	ln, err := net.Listen("tcp", cfg.HTTPAddr)
 	if err != nil {
@@ -110,26 +122,28 @@ func run() error {
 		return st.Ping(ctx)
 	}
 	srv := &http.Server{
-		Handler:           httpapi.NewHandler(httpapi.Deps{Config: cfg, Ready: ready, Log: log}),
+		Handler: httpapi.NewHandler(httpapi.Deps{Config: cfg, Auth: authSvc, Rooms: rooms, Hub: hub, Ready: ready,
+			Log: log}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		IdleTimeout:       120 * time.Second,
 		MaxHeaderBytes:    16 << 10,
 	}
-	// Shutdown order: fail readiness, close WebSockets (1001; clients reconnect), drain HTTP, then (deferred) close
-	// the database. HTTP is force-closed if it overruns so nothing writes after the database closes.
+	// Shutdown order: fail readiness, close WebSockets (1001; clients reconnect), drain HTTP, then (deferred) stop
+	// the room actors and close the database. HTTP is force-closed if it overruns, so nothing writes after the
+	// database closes. Every applied action is already persisted: games resume on the next start.
 	drained := make(chan struct{})
 	go func() {
 		defer close(drained)
 		<-ctx.Done()
 		log.Info("shutting down")
 		draining.Store(true)
-		httpCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+		drainCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 		defer cancel()
-		if err := hub.Shutdown(httpCtx); err != nil {
+		if err := hub.Shutdown(drainCtx); err != nil {
 			log.Warn("websocket drain incomplete", "err", err)
 		}
-		if err := srv.Shutdown(httpCtx); err != nil {
+		if err := srv.Shutdown(drainCtx); err != nil {
 			log.Warn("http drain incomplete, closing remaining connections", "err", err)
 			_ = srv.Close()
 		}
@@ -141,6 +155,32 @@ func run() error {
 	<-drained
 	log.Info("shutdown complete")
 	return nil
+}
+
+// Housekeeping intervals: idle open rooms are closed after 30 minutes (SECURITY.md §3), expired sessions purged.
+const (
+	reapInterval  = time.Minute
+	purgeInterval = time.Hour
+)
+
+// housekeeping reaps idle rooms and purges expired sessions until ctx ends.
+func housekeeping(ctx context.Context, log *slog.Logger, rooms *room.Manager, authSvc *auth.Service) {
+	reap := time.NewTicker(reapInterval)
+	defer reap.Stop()
+	purge := time.NewTicker(purgeInterval)
+	defer purge.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-reap.C:
+			rooms.ReapIdle()
+		case <-purge.C:
+			if err := authSvc.PurgeExpired(ctx); err != nil {
+				log.Warn("purge expired sessions", "err", err)
+			}
+		}
+	}
 }
 
 // dbOptions maps configuration to store options: SQLite reads a file path, PostgreSQL a DSN.
