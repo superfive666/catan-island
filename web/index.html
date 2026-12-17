@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CatIsland: settle, trade and build on a hex island, for Android</title>
+    <meta
+      name="description"
+      content="CatIsland is an island-trading board game for 3 to 4 players: settle the coast, trade with your friends and build your way to 10 points. Bots fill empty seats. Free Android download, played in landscape."
+    />
+    <meta name="theme-color" content="#0e5a78" />
+    <meta name="color-scheme" content="light" />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <header class="hero">
+      <svg class="hero-island" viewBox="0 0 200 174" aria-hidden="true" focusable="false">
+        <g class="hex-sea"><path d="M100 2 196 46v82L100 172 4 128V46Z" /></g>
+        <g class="hex-land">
+          <path class="t-forest" d="M70 38 92 51v25L70 89 48 76V51Z" />
+          <path class="t-fields" d="M114 38l22 13v25l-22 13-22-13V51Z" />
+          <path class="t-hills" d="M48 76l22 13v25L48 127 26 114V89Z" />
+          <path class="t-desert" d="M92 76l22 13v25L92 127 70 114V89Z" />
+          <path class="t-pasture" d="M136 76l22 13v25l-22 13-22-13V89Z" />
+          <path class="t-mountains" d="M70 114l22 13v25L70 165 48 152v-25Z" />
+          <path class="t-forest" d="M114 114l22 13v25l-22 13-22-13v-25Z" />
+        </g>
+      </svg>
+      <div class="hero-copy">
+        <h1>CatIsland</h1>
+        <p class="tagline">Settle the coast. Trade with your friends. Build your way to 10 points.</p>
+        <a id="download" class="cta" href="/download/catan-island.apk" download>Download for Android</a>
+        <p id="release" class="release" aria-live="polite">Android 8+</p>
+      </div>
+    </header>
+
+    <main>
+      <section aria-labelledby="features-title">
+        <h2 id="features-title">How a game goes</h2>
+        <ul class="features">
+          <li><strong>Rooms.</strong> Create a room, share its 6-digit number, lock it with a code if you like.</li>
+          <li><strong>3–4 players.</strong> Bots take every empty seat, so you can start with just yourself.</li>
+          <li><strong>A new island every game.</strong> Terrain, numbers and harbours are shuffled each time.</li>
+          <li><strong>Trade.</strong> Offer a deal to the table, see every answer, and pick who you trade with.</li>
+          <li><strong>Made for landscape.</strong> Turn your phone sideways: the whole island fits the screen.</li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="install-title">
+        <h2 id="install-title">Installing the APK</h2>
+        <ol class="steps">
+          <li>Tap <em>Download for Android</em> on your phone.</li>
+          <li>Open the downloaded file; allow your browser to install unknown apps when asked.</li>
+          <li>Open CatIsland and sign in with Google.</li>
+        </ol>
+      </section>
+    </main>
+
+    <footer>
+      <p>CatIsland is a personal, non-commercial project. Free, no ads, no trackers.</p>
+    </footer>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

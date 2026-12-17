@@ -1,0 +1,21 @@
+{
+  "name": "catan-island-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@11.5.0",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build && node scripts/verify-dist.mjs dist",
+    "preview": "vite preview",
+    "fmt": "prettier --write .",
+    "lint": "tsc --noEmit && prettier --check .",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3",
+    "typescript": "^7.0.2",
+    "vite": "~8.2.6",
+    "vitest": "^5.1.2"
+  }
+}
