@@ -326,16 +326,22 @@ and takes over seats whose human left. v1 policy (wp/backend refines the weights
 - **Setup:** pick the legal vertex with the best production (sum of dice probabilities of adjacent tokens), with a
   small bonus for resource variety and for a port matching its best resource; the road points toward the next best
   free vertex.
-- **Build priority** in `main`: city → settlement → development card → road (only if it opens a settlement spot or
-  contests longest route). Play a knight before rolling when the robber blocks one of its hexes.
+- **Build priority** in `main`: settlement → city → road (only while no settlement site is reachable, towards the
+  best one) → development card (not when it sets back a settlement or city within 2 cards). Play a knight, before
+  rolling or in `main`, when the robber blocks one of its producing hexes or the knight takes largest army. Play a
+  monopoly on the resource opponents hold most of (public: 19 − supply − own hand), an invention for the cards its
+  goals lack, road building whenever held.
+- **Bank trades:** only when bank trades alone complete a goal this turn, giving the resource it has most to spare.
 - **Hand size:** before `end_turn`, if holding more than 7 cards, trade at the best bank/port rate or build to get
   back to 7 or fewer (no hoarding into a seven).
 - **Robber:** block the opponent with the highest public VP (ties: earliest in turn order), on their best hex not
-  touching the bot's own buildings; steal from that opponent. The rule is fixed and public, so it is reproducible.
+  touching the bot's own producing hexes; steal from that opponent. If no such hex hits them, hit whoever earns most
+  there instead. The rule is fixed and public, so it is reproducible.
 - **Trades:** bots **never propose and never counter** (GAME-RULES §6.2). Addressed by an offer, a bot accepts only
   if it holds the cards, the trade moves it closer to an affordable build, and the proposer is not within 2 VP of
   winning; otherwise it rejects.
-- **Discard:** keep what completes the cheapest affordable build; drop the most plentiful resources first.
+- **Discard:** keep the costliest build the hand covers that still fits in what is left; drop the most plentiful
+  resources first.
 
 The watchdog (§6.1) wraps every call. CI runs 1 000 seeded all-bot games (and a fault-injecting variant) to
 `game_over` within `max_rounds`, replaying each action log to the byte-identical final state.
