@@ -34,6 +34,9 @@ class BoardGeometry(island: Island) {
         PortAnchor(slot.id, slot.edge, mid + unit * PORT_OUT)
     }
 
+    /** Each port slot's two corners (by slot id): a building on either may use the port. */
+    val portCorners: List<Pair<Int, Int>> = ports.map { edgeEnds[it.edge] }
+
     /** Everything drawn: the vertices and the port markers with their radius. */
     val bounds: Rect = (vertices + ports.map { it.at }).let { pts ->
         Rect(

@@ -16,6 +16,9 @@ sealed interface Screen {
     data object Home : Screen
     data class Lobby(val number: String) : Screen
     data class Game(val number: String) : Screen
+
+    /** The results of room [number]'s finished game (the room itself is gone). */
+    data class Results(val number: String) : Screen
     data object Profile : Screen
 }
 
@@ -37,15 +40,20 @@ data class NavState(val stack: List<Screen>) {
  *
  * - Not signed in: the stack is exactly one gate screen (restoring, offline or login).
  * - Signed in: Home is the root. Entering a room (create, join, or a room found at sign-in) pushes its screen;
- *   a room that starts its game turns its Lobby into Game in place; a room that ends drops its screens (back Home).
+ *   a room that starts its game turns its Lobby into Game in place; a room that ends drops its screens (back Home),
+ *   except that a finished game the client still holds ([finished]) turns its Game into Results in place. Results
+ *   stay until that game is dismissed.
  * - Backing out of a room screen keeps the seat: Home shows the room card to return to it.
  */
 object Navigation {
     /** The stack before anything is known. */
     val initial = NavState(listOf(Screen.Restoring))
 
-    /** Applies the current [auth] and room ([previous] -> [room]) to [nav]. */
-    fun reconcile(nav: NavState, auth: AuthState, previous: Room?, room: Room?): NavState {
+    /**
+     * Applies the current [auth] and room ([previous] -> [room]) to [nav]; [finished] is the room number of the held
+     * finished game, if any.
+     */
+    fun reconcile(nav: NavState, auth: AuthState, previous: Room?, room: Room?, finished: String? = null): NavState {
         val gate = when (auth) {
             AuthState.Restoring -> Screen.Restoring
             is AuthState.Unreachable -> Screen.Offline
@@ -57,8 +65,10 @@ object Navigation {
         val target = room?.let(::roomScreen)
         val kept = base.mapNotNull { screen ->
             when {
+                screen is Screen.Results -> screen.takeIf { it.number == finished }
                 !screen.isRoomScreen() -> screen
                 target != null && screen.roomNumber() == target.roomNumber() -> target
+                screen is Screen.Game && screen.number == finished -> Screen.Results(finished)
                 else -> null
             }
         }.dedupeAdjacent()

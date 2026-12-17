@@ -330,6 +330,9 @@ class CatIslandRepository(
         }
     }
 
+    /** Closes the results of the finished game (the room is already gone). */
+    suspend fun dismissResults() = apply(RoomGameInput.DismissResults)
+
     /** The static island topology (`GET /api/v1/island`), fetched once per process: it never changes. */
     suspend fun island(): Island = islandCache ?: islandLock.withLock {
         islandCache ?: api.island().also { islandCache = it }
@@ -366,7 +369,7 @@ class CatIslandRepository(
     private suspend fun onRoomClosed(message: WsMessage.RoomClosed) {
         val data = message.data
         val held = _roomGame.value.room?.number
-        apply(RoomGameInput.Closed(data.number))
+        apply(RoomGameInput.Closed(data.number, data.result))
         if (held == data.number) _notices.tryEmit(Notice.RoomClosed(data.number, data.reason, data.result))
         scope.launch { bestEffort { refreshMe() } }
     }

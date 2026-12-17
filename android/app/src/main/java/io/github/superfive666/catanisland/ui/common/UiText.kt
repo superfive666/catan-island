@@ -41,10 +41,15 @@ private fun ErrorCode.messageRes(): Int = when (this) {
     ErrorCode.ROOM_FULL -> R.string.err_room_full
     ErrorCode.ROOM_NOT_OPEN -> R.string.err_room_not_open
     ErrorCode.VERSION_CONFLICT -> R.string.err_version_conflict
-    ErrorCode.ILLEGAL_ACTION, ErrorCode.INVALID_PLACEMENT, ErrorCode.INSUFFICIENT_RESOURCES,
-    ErrorCode.SUPPLY_EMPTY, ErrorCode.NO_PIECES, ErrorCode.DECK_EMPTY, ErrorCode.DEV_LIMIT,
-    ErrorCode.INVALID_DISCARD, ErrorCode.INVALID_ROBBER_HEX, ErrorCode.INVALID_VICTIM, ErrorCode.INVALID_TRADE,
-    ErrorCode.TRADE_LIMIT,
+    ErrorCode.INSUFFICIENT_RESOURCES -> R.string.err_insufficient_resources
+    ErrorCode.SUPPLY_EMPTY -> R.string.err_supply_empty
+    ErrorCode.NO_PIECES -> R.string.err_no_pieces
+    ErrorCode.DECK_EMPTY -> R.string.err_deck_empty
+    ErrorCode.DEV_LIMIT -> R.string.err_dev_limit
+    ErrorCode.INVALID_TRADE -> R.string.err_invalid_trade
+    ErrorCode.TRADE_LIMIT -> R.string.err_trade_limit
+    ErrorCode.ILLEGAL_ACTION, ErrorCode.INVALID_PLACEMENT, ErrorCode.INVALID_DISCARD, ErrorCode.INVALID_ROBBER_HEX,
+    ErrorCode.INVALID_VICTIM,
     -> R.string.err_rule
     ErrorCode.RATE_LIMITED -> R.string.err_rate_limited
     ErrorCode.UNAVAILABLE -> R.string.err_unavailable

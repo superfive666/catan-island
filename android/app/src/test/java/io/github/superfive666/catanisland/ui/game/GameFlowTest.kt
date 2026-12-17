@@ -15,11 +15,17 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import io.github.superfive666.catanisland.AppContainer
+import io.github.superfive666.catanisland.data.net.ActionType
+import io.github.superfive666.catanisland.data.net.DevCard
 import io.github.superfive666.catanisland.data.net.GameView
+import io.github.superfive666.catanisland.data.net.Hand
+import io.github.superfive666.catanisland.data.net.ReplyState
 import io.github.superfive666.catanisland.testing.FakeGame
 import io.github.superfive666.catanisland.testing.FakeServer
 import io.github.superfive666.catanisland.testing.MemorySessionStore
+import io.github.superfive666.catanisland.testing.roadTowardsASpot
 import io.github.superfive666.catanisland.ui.AppRoot
+import io.github.superfive666.catanisland.ui.assertTextIs
 import io.github.superfive666.catanisland.ui.game.board.BoardGeometry
 import io.github.superfive666.catanisland.ui.game.board.BoardPadding
 import io.github.superfive666.catanisland.ui.game.board.BoardProjection
@@ -28,6 +34,7 @@ import io.github.superfive666.catanisland.ui.waitFor
 import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -36,9 +43,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * The main path through the whole app against the scripted fake server, on an iPhone SE-class landscape window:
+ * The main paths through the whole app against the scripted fake server, on an iPhone SE-class landscape window:
  * create a 4-seat room, start (three bots), place both settlements and roads by tapping the island (the bots make
- * the other six placements), roll, and end the turn.
+ * the other six placements), roll, and end the turn; and a whole main-phase turn: roads and a settlement from the
+ * build menu, an offer a bot accepts and we confirm, end of turn.
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -101,11 +109,148 @@ class GameFlowTest {
         compose.onNodeWithTag("dock_roll").performClick()
         compose.waitFor(hasTestTag("dice_total") and hasText("5"))
         compose.waitFor(hasTestTag("dock_end_turn"))
-        compose.onNodeWithTag("dock_end_turn").performClick()
+        compose.onNodeWithTag("dock_end_turn").performScrollTo().performClick()
 
         // The bots play round 1 out; the turn comes back to us in round 2.
         compose.waitFor(hasTestTag("game_round") and hasText("Round 2 of 60"))
         compose.waitFor(hasTestTag("game_status") and hasText("Your turn: roll the dice"))
+    }
+
+    @Test
+    fun mainPhaseTurn_buildASettlement_offerABot_endTurn() {
+        compose.waitFor(hasTestTag("login_username"))
+        compose.onNodeWithTag("login_username").performTextInput("ada")
+        compose.onNodeWithTag("login_dev").performClick()
+        compose.waitFor(hasTestTag("home_create"))
+        compose.onNodeWithTag("home_create").performClick()
+        compose.onNodeWithTag("create_confirm").performClick()
+        compose.waitFor(hasTestTag("lobby_start"))
+        compose.onNodeWithTag("lobby_start").performScrollTo().performClick()
+        compose.waitFor(hasTestTag("board"))
+        val number = server.roomNumbers.last()
+        server.withGame(number) { it.completeSetup() }
+
+        compose.waitFor(hasTestTag("dock_roll"))
+        compose.onNodeWithTag("dock_roll").performClick()
+        compose.waitFor(hasTestTag("build_menu"))
+        // Enough for two roads, a settlement and one brick to offer; seat 1 (a bot) holds the grain we ask for.
+        server.withGame(number) {
+            it.setHand(0, Hand(brick = 4, lumber = 3, wool = 1, grain = 1, ore = 0))
+            it.setHand(1, Hand(brick = 0, lumber = 0, wool = 0, grain = 2, ore = 0))
+            it.setHand(2, Hand(0, 0, 0, 0, 0))
+            it.setHand(3, Hand(0, 0, 0, 0, 0))
+        }
+        synced(number)
+        compose.onNodeWithTag("build_city").assertIsNotEnabled()
+        compose.onNodeWithTag("build_city_note", useUnmergedTree = true).assertTextIs("need cards")
+
+        // Roads (build menu -> glowing path -> confirm) until a corner opens up, then the settlement.
+        var roads = 0
+        val chosen = mutableListOf<Int>()
+        while (!legal { v -> v.legalActions.any { it.type == ActionType.BUILD_SETTLEMENT } }) {
+            assertTrue("no settlement spot after roads $chosen", roads < 2)
+            compose.onNodeWithTag("build_road").performClick()
+            compose.waitFor(hasTestTag("dock_place_hint"))
+            val edge = roadTowardsASpot()
+            chosen += edge
+            tapWorld(geometry.edgeMid(edge))
+            compose.onNodeWithTag("dock_place").assertIsEnabled().performClick()
+            roads++
+            eventually("road $roads") { legal { v -> v.board.roads.count { it.seat == 0 } } == 2 + roads }
+            compose.waitFor(hasTestTag("build_menu"))
+        }
+        compose.onNodeWithTag("build_settlement").assertIsEnabled().performClick()
+        compose.waitFor(hasTestTag("game_status") and hasText("Pick a glowing corner for a settlement"))
+        val spot = legal { v -> v.legalActions.first { it.type == ActionType.BUILD_SETTLEMENT }.vertices!!.min() }
+        tapWorld(geometry.vertices[spot])
+        compose.onNodeWithTag("dock_place").assertIsEnabled().performClick()
+        eventually("the settlement") { legal { v -> v.board.buildings.count { it.seat == 0 } } == 3 }
+
+        // Offer one brick for one grain: the bots answer at once, seat 1 accepts, and we take it.
+        compose.onNodeWithTag("dock_offer").performScrollTo().performClick()
+        compose.waitFor(hasTestTag("trade_sheet"))
+        compose.onNodeWithTag("trade_send").assertIsNotEnabled()
+        compose.onNodeWithTag("trade_give_brick_plus").performScrollTo().performClick()
+        compose.onNodeWithTag("trade_get_grain_plus").performScrollTo().performClick()
+        compose.onNodeWithTag("trade_give_brick").assertTextIs("1")
+        compose.onNodeWithTag("trade_send").assertIsEnabled().performClick()
+        eventually("the bots' answers") {
+            legal { v -> v.pendingTrade?.responses?.none { it.response == ReplyState.PENDING } == true }
+        }
+        compose.waitFor(hasTestTag("offer_confirm_1"))
+        compose.onNodeWithTag("offer_reply_1_state").assertTextIs("accepts")
+        compose.onNodeWithTag("offer_reply_2_state").assertTextIs("declines")
+        compose.onNodeWithTag("offer_banner").assertExists()
+        compose.onNodeWithTag("offer_confirm_1").performScrollTo().performClick()
+        eventually("the trade") { legal { it.pendingTrade == null && it.players[0].resources!!.grain == 1 } }
+        compose.waitFor(hasTestTag("dock_end_turn"))
+
+        compose.onNodeWithTag("dock_end_turn").performScrollTo().performClick()
+        compose.waitFor(hasTestTag("game_round") and hasText("Round 2 of 60"))
+        compose.waitFor(hasTestTag("game_status") and hasText("Your turn: roll the dice"))
+    }
+
+    @Test
+    fun aWinningBuy_opensTheResults_whichOutliveTheRoom_untilHome() {
+        compose.waitFor(hasTestTag("login_username"))
+        compose.onNodeWithTag("login_username").performTextInput("ada")
+        compose.onNodeWithTag("login_dev").performClick()
+        compose.waitFor(hasTestTag("home_create"))
+        compose.onNodeWithTag("home_create").performClick()
+        compose.onNodeWithTag("create_confirm").performClick()
+        compose.waitFor(hasTestTag("lobby_start"))
+        compose.onNodeWithTag("lobby_start").performScrollTo().performClick()
+        compose.waitFor(hasTestTag("board"))
+        val number = server.roomNumbers.last()
+        server.withGame(number) { it.completeSetup() }
+        compose.waitFor(hasTestTag("dock_roll"))
+        compose.onNodeWithTag("dock_roll").performClick()
+        compose.waitFor(hasTestTag("build_menu"))
+        server.withGame(number) {
+            it.giveCards(0, *Array(7) { DevCard.VICTORY_POINT }) // 2 settlements + 7 cards = 9 VP
+            it.devDeck.clear()
+            it.devDeck.add(DevCard.VICTORY_POINT)
+            it.setHand(0, Hand(brick = 0, lumber = 0, wool = 1, grain = 1, ore = 1))
+        }
+        synced(number)
+        compose.onNodeWithTag("player_0_vp").assertTextIs("VP 9")
+
+        compose.onNodeWithTag("build_card").assertIsEnabled().performClick()
+        // The server closes the room right after game_over; the results stay.
+        compose.waitFor(hasTestTag("results_winner") and hasText("You win!"))
+        eventually("the room to close") { container.repository.roomGame.value.room == null }
+        compose.onNodeWithTag("results_winner").assertExists()
+        compose.onNodeWithTag("results_seat_0_vp").assertTextIs("VP 10")
+        compose.onNodeWithTag("results_seat_0_points", useUnmergedTree = true)
+            .assertTextIs("2 settlements · 0 cities · 8 VP cards")
+
+        compose.onNodeWithTag("results_home").performClick()
+        compose.waitFor(hasTestTag("home_create"))
+        assertEquals(null, container.repository.roomGame.value.finished)
+    }
+
+    /** Waits until the client holds the server's newest version (hooks push several back to back). */
+    private fun synced(number: String) {
+        val version = server.withGame(number) { it.version }
+        eventually("client at server version $version") {
+            container.repository.roomGame.value.game?.version == version
+        }
+    }
+
+    /** Polls [condition] against the client's state, letting the UI settle in between (up to 5 s). */
+    private fun eventually(what: String, condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 5_000
+        while (!condition()) {
+            check(System.currentTimeMillis() < deadline) { "timed out: $what" }
+            compose.waitForIdle()
+            Thread.sleep(20)
+        }
+        compose.waitForIdle()
+    }
+
+    private fun roadTowardsASpot(): Int {
+        val view = container.repository.roomGame.value.game!!.state.view
+        return roadTowardsASpot(view, view.legalActions.first { it.type == ActionType.BUILD_ROAD }.edges!!)
     }
 
     /** A value from the newest view (the client's own copy, so the tap matches what is drawn). */

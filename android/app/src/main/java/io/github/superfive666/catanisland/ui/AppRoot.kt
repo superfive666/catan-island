@@ -37,6 +37,7 @@ import io.github.superfive666.catanisland.data.net.CloseReason
 import io.github.superfive666.catanisland.data.net.ConnectionState
 import io.github.superfive666.catanisland.ui.common.DockButton
 import io.github.superfive666.catanisland.ui.common.LandscapeFrame
+import io.github.superfive666.catanisland.ui.game.GameOverContent
 import io.github.superfive666.catanisland.ui.game.GameScreen
 import io.github.superfive666.catanisland.ui.game.GameViewModel
 import io.github.superfive666.catanisland.ui.home.HomeScreen
@@ -114,6 +115,11 @@ private fun ScreenContent(screen: Screen, container: AppContainer, auth: AuthSta
             },
             app::back,
         )
+        is Screen.Results -> roomGame.finished?.takeIf { it.roomNumber == screen.number }?.let { finished ->
+            val dismiss = rememberCommand { repo.dismissResults() }
+            val view = finished.feed.state.view
+            GameOverContent(view, view.winnerSeat ?: finished.result?.winnerSeat, finished.result?.reason, dismiss)
+        }
         Screen.Profile -> if (user != null) {
             ProfileScreen(
                 viewModel(key = "profile-${user.id}") {

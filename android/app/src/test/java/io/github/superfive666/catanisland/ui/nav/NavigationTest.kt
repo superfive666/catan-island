@@ -70,6 +70,25 @@ class NavigationTest {
     }
 
     @Test
+    fun aFinishedGame_turnsTheGameIntoResults_untilDismissed() {
+        val game = NavState(listOf(Screen.Home, Screen.Game("482913")))
+        val playing = room(status = RoomStatus.PLAYING)
+        val results = Navigation.reconcile(game, signedIn, playing, null, finished = "482913")
+        assertEquals(listOf(Screen.Home, Screen.Results("482913")), results.stack)
+        // Stays while the finished game is held, whatever else happens.
+        assertEquals(results, Navigation.reconcile(results, signedIn, null, null, finished = "482913"))
+        // Dismissed: back home.
+        assertEquals(listOf(Screen.Home), Navigation.reconcile(results, signedIn, null, null, finished = null).stack)
+        // A finished game of another room does not hijack this one's close.
+        assertEquals(
+            listOf(Screen.Home),
+            Navigation.reconcile(game, signedIn, playing, null, finished = "111111").stack,
+        )
+        // Away from the table (Home), nothing opens by itself.
+        assertEquals(home, Navigation.reconcile(home, signedIn, playing, null, finished = "482913"))
+    }
+
+    @Test
     fun profile_opensFromHome_andBackReturns() {
         val profile = Navigation.open(home, Screen.Profile)
         assertEquals(listOf(Screen.Home, Screen.Profile), profile.stack)

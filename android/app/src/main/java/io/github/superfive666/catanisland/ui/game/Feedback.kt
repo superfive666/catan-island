@@ -1,5 +1,6 @@
 package io.github.superfive666.catanisland.ui.game
 
+import io.github.superfive666.catanisland.data.net.DevCard
 import io.github.superfive666.catanisland.data.net.EventType
 import io.github.superfive666.catanisland.data.net.GameEvent
 import io.github.superfive666.catanisland.data.net.Resource
@@ -23,6 +24,41 @@ sealed interface FlashLine {
 
     /** The server played [seat]'s decision on its behalf. */
     data class AutoPlayed(val seat: Int) : FlashLine
+
+    /** [seat] answered the open offer with [answer] (`accept`, `reject` or `counter`). */
+    data class Responded(val seat: Int, val answer: String) : FlashLine
+
+    /** A player trade went through: [from] gave [gave] to [to], who gave [got] back. */
+    data class Traded(
+        val from: Int,
+        val to: Int,
+        val gave: List<Pair<Resource, Int>>,
+        val got: List<Pair<Resource, Int>>,
+    ) : FlashLine
+
+    /** Every responder declined [seat]'s offer, so it closed. */
+    data class OfferDeclined(val seat: Int) : FlashLine
+
+    /** [seat] withdrew their offer. */
+    data class OfferCancelled(val seat: Int) : FlashLine
+
+    /** [seat] paid [paid] to the supply for one [got]. */
+    data class BankTraded(val seat: Int, val paid: List<Pair<Resource, Int>>, val got: Resource) : FlashLine
+
+    /** [seat] bought a development card; [card] only for the buyer (GAME-RULES §11). */
+    data class CardBought(val seat: Int, val card: DevCard?) : FlashLine
+
+    /** [seat] played [card]; [resource]/[count] for a monopoly, [cards] for an invention. */
+    data class CardPlayed(
+        val seat: Int,
+        val card: DevCard,
+        val resource: Resource? = null,
+        val count: Int? = null,
+        val cards: List<Pair<Resource, Int>> = emptyList(),
+    ) : FlashLine
+
+    /** An award moved to [seat] (null: back to the supply). */
+    data class Award(val longestRoute: Boolean, val seat: Int?) : FlashLine
 }
 
 /** What one push has to show briefly: [dice] if it rolled them, plus [lines]. Keyed by [version]. */
@@ -32,7 +68,7 @@ data class Flash(val version: Int, val dice: List<Int>?, val lines: List<FlashLi
 fun flashOf(state: WsGameState): Flash? {
     val events = state.events
     val dice = events.lastOrNull { it.type == EventType.DICE_ROLLED }?.dice
-    val lines = events.mapNotNull(::lineOf).toMutableList()
+    val lines = (tradeLine(events)?.let(::listOf).orEmpty() + events.mapNotNull(::lineOf)).toMutableList()
     if (dice != null && dice.sum() != SEVEN && lines.none { it is FlashLine.Produced }) {
         lines.add(0, FlashLine.NothingProduced)
     }
@@ -47,7 +83,34 @@ private fun lineOf(event: GameEvent): FlashLine? = when (event.type) {
         FlashLine.Discarded(seat, event.cards?.entries()?.sumOf { it.second } ?: 0)
     }
     EventType.AUTO_PLAYED -> event.seat?.let(FlashLine::AutoPlayed)
+    EventType.TRADE_RESPONDED -> event.seat?.let { seat -> event.reason?.let { FlashLine.Responded(seat, it) } }
+    EventType.TRADE_CLOSED -> event.seat?.let(FlashLine::OfferDeclined)
+    EventType.TRADE_CANCELLED -> event.seat?.let(FlashLine::OfferCancelled)
+    EventType.BANK_TRADED -> event.seat?.let { seat ->
+        event.resource?.let { FlashLine.BankTraded(seat, event.cards?.entries().orEmpty(), it) }
+    }
+    EventType.DEV_CARD_BOUGHT -> event.seat?.let { FlashLine.CardBought(it, event.card) }
+    EventType.KNIGHT_PLAYED -> event.seat?.let { FlashLine.CardPlayed(it, DevCard.KNIGHT) }
+    EventType.ROAD_BUILDING_PLAYED -> event.seat?.let { FlashLine.CardPlayed(it, DevCard.ROAD_BUILDING) }
+    EventType.MONOPOLY_PLAYED -> event.seat?.let {
+        FlashLine.CardPlayed(it, DevCard.MONOPOLY, resource = event.resource, count = event.count)
+    }
+    EventType.INVENTION_PLAYED -> event.seat?.let {
+        FlashLine.CardPlayed(it, DevCard.INVENTION, cards = event.cards?.entries().orEmpty())
+    }
+    EventType.LARGEST_ARMY_CHANGED -> FlashLine.Award(longestRoute = false, seat = event.seat)
+    EventType.LONGEST_ROUTE_CHANGED -> FlashLine.Award(longestRoute = true, seat = event.seat)
     else -> null
+}
+
+/** A confirmed trade's two `trade_confirmed` events (one per direction) as one line. */
+private fun tradeLine(events: List<GameEvent>): FlashLine? {
+    val legs = events.filter { it.type == EventType.TRADE_CONFIRMED }
+    val first = legs.firstOrNull() ?: return null
+    val from = first.seat ?: return null
+    val to = first.toSeat ?: return null
+    val back = legs.firstOrNull { it.seat == to && it.toSeat == from }
+    return FlashLine.Traded(from, to, first.cards?.entries().orEmpty(), back?.cards?.entries().orEmpty())
 }
 
 private const val SEVEN = 7

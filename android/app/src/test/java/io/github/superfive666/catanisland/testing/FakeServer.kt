@@ -6,6 +6,7 @@ import io.github.superfive666.catanisland.data.net.ErrorBody
 import io.github.superfive666.catanisland.data.net.ErrorCode
 import io.github.superfive666.catanisland.data.net.ErrorDetail
 import io.github.superfive666.catanisland.data.net.Gender
+import io.github.superfive666.catanisland.data.net.Phase
 import io.github.superfive666.catanisland.data.net.Room
 import io.github.superfive666.catanisland.data.net.RoomStatus
 import io.github.superfive666.catanisland.data.net.Seat
@@ -326,9 +327,30 @@ class FakeServer(
                 FakeGame.island(),
                 room.seats.map { it.nickname ?: "Bot" },
                 room.seats.indices.filter { room.seats[it].kind == SeatKind.HUMAN }.toSet(),
-            ) { pushGame(room) }
+            ) {
+                pushGame(room)
+                if (room.game?.phase == Phase.GAME_OVER) finish(room)
+            }
         }
         return null
+    }
+
+    /** The game ended: like the server, close the room at once with the result (`room.closed`, reason finished). */
+    private fun finish(room: FakeRoom) {
+        val winner = room.game?.winner ?: return
+        rooms.remove(room.number)
+        val data = buildJsonObject {
+            put("number", room.number)
+            put("reason", "finished")
+            put(
+                "result",
+                buildJsonObject {
+                    put("winner_seat", winner)
+                    put("reason", "victory")
+                },
+            )
+        }
+        room.members().forEach { sockets[it]?.send("room.closed", data) }
     }
 
     // ---- realtime ----

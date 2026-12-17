@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.superfive666.catanisland.R
+import io.github.superfive666.catanisland.data.net.DevCard
 import io.github.superfive666.catanisland.data.net.GameView
 import io.github.superfive666.catanisland.data.net.Phase
 import io.github.superfive666.catanisland.data.net.PlayerKind
@@ -199,17 +200,34 @@ fun statusText(view: GameView, table: Table): String {
         Mode.SETUP_SETTLEMENT -> stringResource(R.string.status_place_settlement)
         Mode.SETUP_ROAD -> stringResource(R.string.status_place_road)
         Mode.ROLL -> stringResource(R.string.status_roll)
-        Mode.MAIN -> stringResource(R.string.status_main)
+        Mode.MAIN -> when (table.tool) {
+            null -> stringResource(R.string.status_main)
+            BuildTool.ROAD -> stringResource(R.string.status_build_road)
+            BuildTool.SETTLEMENT -> stringResource(R.string.status_build_settlement)
+            BuildTool.CITY -> stringResource(R.string.status_build_city)
+        }
+        Mode.ROAD_BUILDING -> stringResource(R.string.status_free_road, table.freeRoads ?: 1)
+        Mode.OFFERING -> stringResource(R.string.status_offering)
+        Mode.RESPONDING -> stringResource(R.string.status_responding, nameOf(view, view.pendingTrade?.fromSeat ?: -1))
         Mode.DISCARD -> (table.discardCount ?: 0).let { pluralStringResource(R.plurals.status_discard, it, it) }
         Mode.ROBBER -> stringResource(R.string.status_robber)
-        Mode.GAME_OVER -> stringResource(R.string.status_winner, nameOf(view, view.winnerSeat ?: -1))
+        Mode.GAME_OVER -> if (view.winnerSeat == view.you) {
+            stringResource(R.string.results_you_win)
+        } else {
+            stringResource(R.string.status_winner, nameOf(view, view.winnerSeat ?: -1))
+        }
         Mode.WAITING -> when (view.phase) {
             Phase.SETUP_SETTLEMENT -> stringResource(R.string.watch_settlement, waiting)
             Phase.SETUP_ROAD -> stringResource(R.string.watch_road, waiting)
             Phase.PRE_ROLL -> stringResource(R.string.watch_roll, waiting)
             Phase.DISCARD -> stringResource(R.string.watch_discard, waiting)
             Phase.MOVE_ROBBER -> stringResource(R.string.watch_robber, waiting)
-            else -> stringResource(R.string.watch_turn, nameOf(view, view.currentSeat))
+            Phase.ROAD_BUILDING -> stringResource(R.string.watch_free_roads, nameOf(view, view.currentSeat))
+            else -> if (view.pendingTrade != null) {
+                stringResource(R.string.watch_offer, nameOf(view, view.pendingTrade.fromSeat))
+            } else {
+                stringResource(R.string.watch_turn, nameOf(view, view.currentSeat))
+            }
         }
     }
 }
@@ -331,9 +349,7 @@ fun FlashNotice(view: GameView, flash: Flash?, modifier: Modifier = Modifier) {
 @Composable
 private fun flashText(view: GameView, line: FlashLine): String = when (line) {
     is FlashLine.Produced -> {
-        val cards = line.cards.map { (r, n) ->
-            stringResource(R.string.flash_cards, n, stringResource(resourceName(r)))
-        }.joinToString(", ")
+        val cards = cardsText(line.cards)
         if (line.seat == view.you) {
             stringResource(R.string.flash_produced_you, cards)
         } else {
@@ -350,8 +366,76 @@ private fun flashText(view: GameView, line: FlashLine): String = when (line) {
         }
     }
     is FlashLine.Discarded -> stringResource(R.string.flash_discarded, nameOf(view, line.seat), line.count)
-    is FlashLine.AutoPlayed -> stringResource(R.string.flash_auto, nameOf(view, line.seat))
+    is FlashLine.AutoPlayed -> if (line.seat == view.you) {
+        stringResource(R.string.flash_auto_you)
+    } else {
+        stringResource(R.string.flash_auto, nameOf(view, line.seat))
+    }
+    is FlashLine.Responded -> if (line.seat == view.you) {
+        stringResource(
+            when (line.answer) {
+                "accept" -> R.string.flash_you_accept
+                "counter" -> R.string.flash_you_counter
+                else -> R.string.flash_you_decline
+            },
+        )
+    } else {
+        stringResource(
+            when (line.answer) {
+                "accept" -> R.string.flash_accepts
+                "counter" -> R.string.flash_counters
+                else -> R.string.flash_declines
+            },
+            nameOf(view, line.seat),
+        )
+    }
+    is FlashLine.Traded -> stringResource(
+        R.string.flash_traded,
+        nameOf(view, line.from),
+        cardsText(line.gave),
+        nameOf(view, line.to),
+        cardsText(line.got),
+    )
+    is FlashLine.OfferDeclined -> if (line.seat == view.you) {
+        stringResource(R.string.flash_your_offer_declined)
+    } else {
+        stringResource(R.string.flash_offer_declined, nameOf(view, line.seat))
+    }
+    is FlashLine.OfferCancelled -> stringResource(R.string.flash_offer_cancelled, nameOf(view, line.seat))
+    is FlashLine.BankTraded -> stringResource(
+        R.string.flash_bank,
+        nameOf(view, line.seat),
+        cardsText(line.paid),
+        stringResource(resourceName(line.got)),
+    )
+    is FlashLine.CardBought -> if (line.card != null) {
+        stringResource(R.string.flash_bought_card, nameOf(view, line.seat), stringResource(line.card.label))
+    } else {
+        stringResource(R.string.flash_bought, nameOf(view, line.seat))
+    }
+    is FlashLine.CardPlayed -> when (line.card) {
+        DevCard.MONOPOLY -> stringResource(
+            R.string.flash_monopoly,
+            nameOf(view, line.seat),
+            line.count ?: 0,
+            stringResource(resourceName(line.resource ?: Resource.UNKNOWN)),
+        )
+        DevCard.INVENTION -> stringResource(R.string.flash_invention, nameOf(view, line.seat), cardsText(line.cards))
+        else -> stringResource(R.string.flash_played, nameOf(view, line.seat), stringResource(line.card.label))
+    }
+    is FlashLine.Award -> when {
+        line.seat == null -> stringResource(R.string.flash_route_returned)
+        line.seat == view.you && line.longestRoute -> stringResource(R.string.flash_longest_route_you)
+        line.seat == view.you -> stringResource(R.string.flash_largest_army_you)
+        line.longestRoute -> stringResource(R.string.flash_longest_route, nameOf(view, line.seat))
+        else -> stringResource(R.string.flash_largest_army, nameOf(view, line.seat))
+    }
 }
+
+/** "2 brick, 1 ore". */
+@Composable
+private fun cardsText(cards: List<Pair<Resource, Int>>): String =
+    cards.map { (r, n) -> stringResource(R.string.flash_cards, n, stringResource(resourceName(r))) }.joinToString(", ")
 
 /** A resource's display name. */
 @StringRes
@@ -398,5 +482,5 @@ fun ResourceChip(resource: Resource, count: Int, tag: String) {
     }
 }
 
-private fun chipInk(r: Resource): Color =
-    if (r == Resource.LUMBER || r == Resource.BRICK) Color.White else IslandPalette.Ink
+/** Text colour on a [r]-coloured chip. */
+fun chipInk(r: Resource): Color = if (r == Resource.LUMBER || r == Resource.BRICK) Color.White else IslandPalette.Ink

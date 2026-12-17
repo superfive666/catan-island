@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.superfive666.catanisland.R
 import io.github.superfive666.catanisland.data.net.GameView
+import io.github.superfive666.catanisland.data.net.Phase
 import io.github.superfive666.catanisland.data.net.Resource
 import io.github.superfive666.catanisland.ui.common.CommandState
 import io.github.superfive666.catanisland.ui.common.DockButton
@@ -66,6 +67,26 @@ data class GameActions(
     val adjustDiscard: (Resource, Int) -> Unit = { _, _ -> },
     val submitDiscard: () -> Unit = {},
     val moveRobber: (Int) -> Unit = {},
+    val chooseTool: (BuildTool?) -> Unit = {},
+    val buyDevCard: () -> Unit = {},
+    val openSheet: (Sheet) -> Unit = {},
+    val closeSheet: () -> Unit = {},
+    val pickBankGive: (Resource) -> Unit = {},
+    val pickBankGet: (Resource) -> Unit = {},
+    val bankTrade: () -> Unit = {},
+    val adjustTrade: (Side, Resource, Int) -> Unit = { _, _, _ -> },
+    val proposeTrade: () -> Unit = {},
+    val confirmTrade: (Int) -> Unit = {},
+    val cancelTrade: () -> Unit = {},
+    val acceptOffer: () -> Unit = {},
+    val rejectOffer: () -> Unit = {},
+    val submitCounter: () -> Unit = {},
+    val playKnight: () -> Unit = {},
+    val playRoadBuilding: () -> Unit = {},
+    val pickMonopoly: (Resource) -> Unit = {},
+    val playMonopoly: () -> Unit = {},
+    val pickInvention: (Resource) -> Unit = {},
+    val playInvention: () -> Unit = {},
     val retry: () -> Unit = {},
     val home: () -> Unit = {},
     val leave: () -> Unit = {},
@@ -79,6 +100,26 @@ data class GameActions(
             adjustDiscard = vm::adjustDiscard,
             submitDiscard = vm::submitDiscard,
             moveRobber = vm::moveRobber,
+            chooseTool = vm::chooseTool,
+            buyDevCard = vm::buyDevCard,
+            openSheet = vm::openSheet,
+            closeSheet = vm::closeSheet,
+            pickBankGive = vm::pickBankGive,
+            pickBankGet = vm::pickBankGet,
+            bankTrade = vm::bankTrade,
+            adjustTrade = vm::adjustTrade,
+            proposeTrade = vm::proposeTrade,
+            confirmTrade = vm::confirmTrade,
+            cancelTrade = vm::cancelTrade,
+            acceptOffer = vm::acceptOffer,
+            rejectOffer = vm::rejectOffer,
+            submitCounter = vm::submitCounter,
+            playKnight = vm::playKnight,
+            playRoadBuilding = vm::playRoadBuilding,
+            pickMonopoly = vm::pickMonopoly,
+            playMonopoly = vm::playMonopoly,
+            pickInvention = vm::pickInvention,
+            playInvention = vm::playInvention,
             retry = vm::retry,
             home = onHome,
             leave = vm::leave,
@@ -94,6 +135,11 @@ data class GameActions(
 fun GameContent(state: GameUiState, command: CommandState, actions: GameActions) {
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
     val view = state.view
+    if (view != null && view.phase == Phase.GAME_OVER) {
+        // The room closes right after; the results stay as their own screen (Navigation).
+        GameOverContent(view, view.winnerSeat, reason = null, onHome = actions.home)
+        return
+    }
     Row(
         Modifier
             .fillMaxSize()
@@ -107,7 +153,7 @@ fun GameContent(state: GameUiState, command: CommandState, actions: GameActions)
             )
         }
         Box(Modifier.weight(1f).fillMaxHeight()) {
-            Stage(state, actions)
+            Stage(state, !command.busy, actions)
         }
         Column(
             Modifier
@@ -147,8 +193,11 @@ private val RAIL_WIDTH = 116.dp
 private val DOCK_WIDTH = 212.dp
 private val BANNER_SPACE = 46.dp
 
+/** GAME-RULES §6.2, used until the island's rules have loaded. */
+private const val REPLIES_PER_OFFER = 3
+
 @Composable
-private fun Stage(state: GameUiState, actions: GameActions) {
+private fun Stage(state: GameUiState, idle: Boolean, actions: GameActions) {
     val view = state.view
     val geometry = state.geometry
     val table = state.table
@@ -171,7 +220,19 @@ private fun Stage(state: GameUiState, actions: GameActions) {
                 state.flash?.takeIf { it.dice != null }?.version,
                 Modifier.align(Alignment.TopEnd).padding(top = 52.dp, end = 8.dp),
             )
-            FlashNotice(view, state.flash, Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp))
+            Column(
+                Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                FlashNotice(view, state.flash)
+                if (state.sheet == null) OfferBanner(view)
+            }
+            if (state.sheet != null) {
+                Box(Modifier.fillMaxSize().padding(top = BANNER_SPACE, start = 6.dp, end = 6.dp, bottom = 6.dp)) {
+                    Box(Modifier.align(Alignment.Center)) { SheetContent(state, state.sheet, idle, actions) }
+                }
+            }
         } else if (!state.stalled) {
             Placeholder(state, actions)
         }
@@ -223,6 +284,21 @@ private fun StallPrompt(actions: GameActions, modifier: Modifier) {
     }
 }
 
+/** The open sheet over the island. */
+@Composable
+private fun SheetContent(state: GameUiState, sheet: Sheet, idle: Boolean, actions: GameActions) {
+    val view = state.view ?: return
+    when (sheet) {
+        Sheet.BANK -> state.geometry?.let { geo ->
+            BankSheet(view, bankRates(view, geo.portCorners), state.bank, idle, actions)
+        }
+        Sheet.OFFER, Sheet.COUNTER -> TradeSheet(view, sheet, state.trade, idle, actions)
+        Sheet.CARDS -> CardsSheet(view, idle, actions)
+        Sheet.MONOPOLY -> MonopolySheet(state.monopoly, idle, actions)
+        Sheet.INVENTION -> InventionSheet(view, state.invention, idle, actions)
+    }
+}
+
 /** The dock: the hand, then the controls of the current decision (all enabled from `legal_actions` only). */
 @Composable
 private fun Dock(state: GameUiState, command: CommandState, actions: GameActions) {
@@ -241,37 +317,23 @@ private fun Dock(state: GameUiState, command: CommandState, actions: GameActions
                 enabled = idle && table.selected != null,
             )
         }
-        Mode.ROLL -> {
-            DockButton(stringResource(R.string.dock_roll), actions.roll, "dock_roll", enabled = idle && table.canRoll)
-            CardsPlaceholder()
-        }
-        Mode.MAIN -> {
-            DockButton(
-                stringResource(R.string.dock_end_turn),
-                actions.endTurn,
-                "dock_end_turn",
-                enabled = idle && table.canEndTurn,
-            )
-            CardsPlaceholder()
+        Mode.ROLL -> RollPanel(view, table, idle, actions)
+        Mode.MAIN -> MainPanel(view, table, state.rules?.costs, idle, actions)
+        Mode.ROAD_BUILDING -> RoadBuildingPanel(table, idle, actions)
+        Mode.OFFERING -> OfferingPanel(view, table, idle, actions)
+        Mode.RESPONDING -> offerForMe(view, state.rules?.responsesPerOffer ?: REPLIES_PER_OFFER)?.let {
+            RespondingPanel(view, it, idle, actions)
         }
         Mode.DISCARD -> DiscardPanel(view, table, state.discard, idle, actions)
         Mode.ROBBER -> RobberPanel(view, table, idle, actions)
-        Mode.WAITING -> Hint(stringResource(R.string.dock_watching), "dock_watching")
+        Mode.WAITING -> if (view.pendingTrade != null) {
+            OfferWatchPanel(view)
+        } else {
+            Hint(stringResource(R.string.dock_watching), "dock_watching")
+        }
         Mode.GAME_OVER -> Hint(stringResource(R.string.dock_game_over))
     }
     ErrorLine(command.error, tag = "game_error")
-}
-
-@Composable
-private fun Hint(text: String, tag: String = "dock_hint") {
-    Text(text, style = MaterialTheme.typography.bodySmall, color = IslandColors.Ink, modifier = Modifier.testTag(tag))
-}
-
-/** Development cards are the next task: the entry point exists, disabled, so the dock layout is final. */
-@Composable
-private fun CardsPlaceholder() {
-    DockButton(stringResource(R.string.dock_cards), {}, "dock_cards", enabled = false, primary = false)
-    Hint(stringResource(R.string.dock_cards_soon))
 }
 
 /** Pick exactly `discard_count` cards from the hand; the server validates again. */

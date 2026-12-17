@@ -7,16 +7,30 @@ import io.github.superfive666.catanisland.data.GameFeed
 import io.github.superfive666.catanisland.data.net.Action
 import io.github.superfive666.catanisland.data.net.ActionType
 import io.github.superfive666.catanisland.data.net.ApiException
+import io.github.superfive666.catanisland.data.net.BankTrade
+import io.github.superfive666.catanisland.data.net.BuildCity
+import io.github.superfive666.catanisland.data.net.BuildRoad
+import io.github.superfive666.catanisland.data.net.BuildSettlement
+import io.github.superfive666.catanisland.data.net.BuyDevCard
+import io.github.superfive666.catanisland.data.net.CancelTrade
+import io.github.superfive666.catanisland.data.net.ConfirmTrade
 import io.github.superfive666.catanisland.data.net.ConnectionState
 import io.github.superfive666.catanisland.data.net.Discard
 import io.github.superfive666.catanisland.data.net.EndTurn
 import io.github.superfive666.catanisland.data.net.GameView
 import io.github.superfive666.catanisland.data.net.Hand
+import io.github.superfive666.catanisland.data.net.IslandRules
 import io.github.superfive666.catanisland.data.net.MoveRobber
+import io.github.superfive666.catanisland.data.net.PendingTrade
 import io.github.superfive666.catanisland.data.net.PlaceRoad
 import io.github.superfive666.catanisland.data.net.PlaceSettlement
+import io.github.superfive666.catanisland.data.net.PlayInvention
+import io.github.superfive666.catanisland.data.net.PlayKnight
+import io.github.superfive666.catanisland.data.net.PlayMonopoly
+import io.github.superfive666.catanisland.data.net.PlayRoadBuilding
 import io.github.superfive666.catanisland.data.net.Resource
 import io.github.superfive666.catanisland.data.net.ResourceCounts
+import io.github.superfive666.catanisland.data.net.RespondTrade
 import io.github.superfive666.catanisland.data.net.Roll
 import io.github.superfive666.catanisland.ui.common.CommandRunner
 import io.github.superfive666.catanisland.ui.common.CommandState
@@ -31,17 +45,27 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** Everything the game screen draws; rebuilt from the latest snapshot on every change. */
 data class GameUiState(
     val view: GameView? = null,
     val geometry: BoardGeometry? = null,
+    /** The island's rule constants (costs, limits), loaded with the geometry. */
+    val rules: IslandRules? = null,
     /** The island topology could not be loaded (Retry reloads it). */
     val islandFailed: Boolean = false,
     val table: Table? = null,
     /** The discard being composed, per resource. */
     val discard: Map<Resource, Int> = emptyMap(),
+    /** The sheet open over the island, only while the view allows it. */
+    val sheet: Sheet? = null,
+    /** The player trade being composed (offer or counter), from my side. */
+    val trade: TradeDraft = TradeDraft(),
+    val bank: BankDraft = BankDraft(),
+    val monopoly: Resource? = null,
+    val invention: List<Resource> = emptyList(),
     val clock: ServerClock? = null,
     val flash: Flash? = null,
     /** No `game.state` for [GameViewModel.STALL_AFTER_MS] while one is due: offer Retry / Home. */
@@ -50,8 +74,8 @@ data class GameUiState(
 
 /**
  * The island table for room [number]. Renders purely from the repository's latest `GameView`; the local state is
- * only what the player is composing (a picked target, a discard) and is dropped as soon as a new view no longer
- * allows it. Every command goes to the server as an action; the server's answer (or its push) is the new truth.
+ * only what the player is composing ([Composing]) and is dropped as soon as a new view no longer allows it. Every
+ * command goes to the server as an action; the server's answer (or its push) is the new truth.
  */
 class GameViewModel(
     private val repo: CatIslandRepository,
@@ -60,9 +84,8 @@ class GameViewModel(
     private val monotonicMs: () -> Long = { System.nanoTime() / NANOS_PER_MS },
 ) : ViewModel() {
     private val runner = CommandRunner(viewModelScope)
-    private val selection = MutableStateFlow<Target?>(null)
-    private val discard = MutableStateFlow<Map<Resource, Int>>(emptyMap())
-    private val geometry = MutableStateFlow<BoardGeometry?>(null)
+    private val local = MutableStateFlow(Composing())
+    private val island = MutableStateFlow<Pair<BoardGeometry, IslandRules>?>(null)
     private val islandFailed = MutableStateFlow(false)
     private val stalled = MutableStateFlow(false)
     private val retries = MutableStateFlow(0)
@@ -74,25 +97,8 @@ class GameViewModel(
     val command: StateFlow<CommandState> = runner.state
 
     /** The screen. */
-    val state: StateFlow<GameUiState> = combine(
-        feedState,
-        combine(geometry, islandFailed, ::Pair),
-        selection,
-        discard,
-        stalled,
-    ) { fs, (geo, failed), picked, draft, stall ->
-        val view = fs.feed?.state?.view
-        GameUiState(
-            view = view,
-            geometry = geo,
-            islandFailed = failed,
-            table = view?.let { table(it, picked) },
-            discard = draft,
-            clock = fs.clock,
-            flash = fs.flash,
-            stalled = stall,
-        )
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, GameUiState())
+    val state: StateFlow<GameUiState> = combine(feedState, island, islandFailed, local, stalled, ::render)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, GameUiState())
 
     init {
         loadIsland()
@@ -104,31 +110,33 @@ class GameViewModel(
 
     /** The player tapped [target] on the island (already filtered to legal targets by the board). */
     fun select(target: Target) {
-        val view = state.value.view ?: return
-        if (table(view, target).selected == target) selection.value = target
+        val view = now().view ?: return
+        if (table(view, target, local.value.tool).selected == target) local.update { it.copy(selection = target) }
     }
 
-    /** Submits the picked setup placement. */
+    /** Submits the picked placement: a setup piece, a built piece, or a free road. */
     fun confirmPlacement() {
-        val table = state.value.table ?: return
+        val table = now().table ?: return
         val action: Action = when (val picked = table.selected) {
-            is Target.Vertex -> if (table.pick.actionIs(
-                    ActionType.PLACE_SETTLEMENT,
-                )
-            ) {
-                PlaceSettlement(picked.id)
-            } else {
-                null
+            is Target.Vertex -> when (table.pick.action) {
+                ActionType.PLACE_SETTLEMENT -> PlaceSettlement(picked.id)
+                ActionType.BUILD_SETTLEMENT -> BuildSettlement(picked.id)
+                ActionType.BUILD_CITY -> BuildCity(picked.id)
+                else -> null
             }
-            is Target.Edge -> if (table.pick.actionIs(ActionType.PLACE_ROAD)) PlaceRoad(picked.id) else null
+            is Target.Edge -> when (table.pick.action) {
+                ActionType.PLACE_ROAD -> PlaceRoad(picked.id)
+                ActionType.BUILD_ROAD -> BuildRoad(picked.id)
+                else -> null
+            }
             else -> null
         } ?: return
-        act(action)
+        act(action) { it.copy(selection = null, tool = null) }
     }
 
     /** Moves the robber to the picked hex, stealing from [victim] (-1 when the hex has no eligible victim). */
     fun moveRobber(victim: Int) {
-        val hex = (state.value.table?.selected as? Target.Hex) ?: return
+        val hex = (now().table?.selected as? Target.Hex) ?: return
         act(MoveRobber(hex.id, victim))
     }
 
@@ -138,20 +146,128 @@ class GameViewModel(
 
     fun endTurn() = act(EndTurn)
 
+    /**
+     * Chooses the build menu's [tool] (the same one again, or null, puts it away); the island then shows its spots.
+     * A tool the view does not allow is ignored.
+     */
+    fun chooseTool(tool: BuildTool?) {
+        val view = now().view ?: return
+        if (tool != null && table(view, null, tool).tool != tool) return
+        local.update { it.copy(tool = if (it.tool == tool) null else tool, selection = null, sheet = null) }
+    }
+
+    fun buyDevCard() = act(BuyDevCard)
+
     /** Changes the discard draft for [resource] by [delta], within the hand and the required count. */
     fun adjustDiscard(resource: Resource, delta: Int) {
-        val ui = state.value
-        val hand = ui.view?.let { v -> v.players.firstOrNull { it.seat == v.you }?.resources } ?: return
+        val ui = now()
+        val hand = ui.view?.myHand ?: return
         val required = ui.table?.discardCount ?: return
-        discard.value = adjustedDiscard(discard.value, resource, delta, hand, required)
+        local.update { it.copy(discard = adjustedDiscard(it.discard, resource, delta, hand, required)) }
     }
 
     /** Submits the discard draft (exactly the required count). */
     fun submitDiscard() {
-        val required = state.value.table?.discardCount ?: return
-        val draft = discard.value
+        val required = now().table?.discardCount ?: return
+        val draft = local.value.discard
         if (draft.values.sum() != required) return
         act(Discard(ResourceCounts.of(draft)))
+    }
+
+    // ---- sheets ----
+
+    /** Opens [sheet] over the island (closing any other and putting the build tool away). */
+    fun openSheet(sheet: Sheet) = local.update { c ->
+        val trade = when (sheet) {
+            Sheet.COUNTER -> now().view?.pendingTrade?.let(TradeDraft::answering) ?: TradeDraft()
+            Sheet.OFFER -> if (c.sheet == Sheet.OFFER) c.trade else TradeDraft()
+            else -> c.trade
+        }
+        c.copy(sheet = sheet, tool = null, selection = null, trade = trade, monopoly = null, invention = emptyList())
+    }
+
+    fun closeSheet() = local.update { it.copy(sheet = null) }
+
+    // ---- bank ----
+
+    fun pickBankGive(resource: Resource) = local.update { it.copy(bank = it.bank.copy(give = resource)) }
+
+    fun pickBankGet(resource: Resource) = local.update { it.copy(bank = it.bank.copy(get = resource)) }
+
+    /** One bank trade at my rate; the choice stays, so each tap trades once more. */
+    fun bankTrade() {
+        val ui = now()
+        val view = ui.view ?: return
+        val geometry = ui.geometry ?: return
+        val draft = ui.bank
+        if (!bankReady(view, draft, bankRates(view, geometry.portCorners))) return
+        act(BankTrade(draft.give!!, draft.get!!))
+    }
+
+    // ---- player trades ----
+
+    /** Changes the trade draft (offer or counter) for [resource] on [side] by [delta]. */
+    fun adjustTrade(side: Side, resource: Resource, delta: Int) {
+        val hand = now().view?.myHand ?: return
+        local.update { it.copy(trade = adjustedTrade(it.trade, side, resource, delta, hand)) }
+    }
+
+    /** Sends the composed offer to every other seat. */
+    fun proposeTrade() {
+        val ui = now()
+        val hand = ui.view?.myHand ?: return
+        if (ui.sheet != Sheet.OFFER || !ui.trade.ready(hand)) return
+        act(ui.trade.proposal()) { it.copy(sheet = null, trade = TradeDraft()) }
+    }
+
+    /** Takes [seat]'s accept or counter (only seats `legal_actions[confirm_trade]` lists). */
+    fun confirmTrade(seat: Int) {
+        if (seat !in now().table?.confirmable.orEmpty()) return
+        act(ConfirmTrade(seat))
+    }
+
+    fun cancelTrade() = act(CancelTrade)
+
+    fun acceptOffer() = respond(RespondTrade.Accept)
+
+    fun rejectOffer() = respond(RespondTrade.Reject)
+
+    /** Answers the open offer with the composed counter. */
+    fun submitCounter() {
+        val ui = now()
+        val hand = ui.view?.myHand ?: return
+        if (ui.sheet != Sheet.COUNTER || !ui.trade.ready(hand)) return
+        respond(ui.trade.counter())
+    }
+
+    private fun respond(answer: RespondTrade) {
+        if (now().table?.mode != Mode.RESPONDING) return
+        act(answer) { it.copy(sheet = null) }
+    }
+
+    // ---- development cards ----
+
+    fun playKnight() = act(PlayKnight) { it.copy(sheet = null) }
+
+    fun playRoadBuilding() = act(PlayRoadBuilding) { it.copy(sheet = null) }
+
+    fun pickMonopoly(resource: Resource) = local.update { it.copy(monopoly = resource) }
+
+    fun playMonopoly() {
+        val resource = local.value.monopoly ?: return
+        act(PlayMonopoly(resource)) { it.copy(sheet = null, monopoly = null) }
+    }
+
+    /** Adds [resource] to the invention's two picks (the same one twice is allowed). */
+    fun pickInvention(resource: Resource) {
+        val supply = now().view?.supply ?: return
+        local.update { it.copy(invention = inventionPicks(it.invention, resource, supply)) }
+    }
+
+    fun playInvention() {
+        val picks = local.value.invention
+        if (picks.size != 2) return
+        act(PlayInvention(picks[0], picks[1])) { it.copy(sheet = null, invention = emptyList()) }
     }
 
     // ---- room ----
@@ -163,14 +279,51 @@ class GameViewModel(
     fun retry() {
         stalled.value = false
         retries.value++
-        if (geometry.value == null) loadIsland()
+        if (island.value == null) loadIsland()
         repo.reconnectNow()
     }
 
     /** Clears the shown error. */
     fun clearError() = runner.clearError()
 
-    private fun act(action: Action) = runner.run({ repo.act(action) }, onSuccess = { selection.value = null })
+    private fun act(action: Action, after: (Composing) -> Composing = { it.copy(selection = null) }) =
+        runner.run({ repo.act(action) }, onSuccess = { local.update(after) })
+
+    // ---- rendering ----
+
+    /**
+     * The screen as of this instant, from the sources themselves. Commands validate against it rather than
+     * [state], which is derived asynchronously and may still show the moment before a local change.
+     */
+    private fun now(): GameUiState =
+        render(feedState.value, island.value, islandFailed.value, local.value, stalled.value)
+
+    private fun render(
+        fs: FeedState,
+        isle: Pair<BoardGeometry, IslandRules>?,
+        failed: Boolean,
+        c: Composing,
+        stall: Boolean,
+    ): GameUiState {
+        val view = fs.feed?.state?.view
+        val table = view?.let { table(it, c.selection, c.tool) }
+        return GameUiState(
+            view = view,
+            geometry = isle?.first,
+            rules = isle?.second,
+            islandFailed = failed,
+            table = table,
+            discard = c.discard,
+            sheet = if (view != null && table != null) sheetAllowed(view, table.mode, c.sheet) else null,
+            trade = c.trade,
+            bank = c.bank,
+            monopoly = c.monopoly,
+            invention = c.invention,
+            clock = fs.clock,
+            flash = fs.flash,
+            stalled = stall,
+        )
+    }
 
     // ---- snapshots ----
 
@@ -188,15 +341,25 @@ class GameViewModel(
             flash = if (newer) flashOf(feed.state) ?: feedState.value.flash else null,
         )
         val view = feed.state.view
-        if (previous != null && pickOf(previous.state.view) != pickOf(view)) selection.value = null
-        if (view.legalActions.none { it.type == ActionType.DISCARD }) discard.value = emptyMap()
+        local.update { c ->
+            val pickChanged = previous != null &&
+                table(previous.state.view, null, c.tool).pick != table(view, null, c.tool).pick
+            // A new offer (or none) invalidates a counter composed against the old one.
+            val offerChanged = previous?.state?.view?.pendingTrade?.sameOffer(view) == false
+            c.copy(
+                selection = if (pickChanged) null else c.selection,
+                discard = if (view.can(ActionType.DISCARD)) c.discard else emptyMap(),
+                trade = if (c.sheet == Sheet.COUNTER && offerChanged) TradeDraft() else c.trade,
+            )
+        }
     }
 
     private fun loadIsland() {
         islandFailed.value = false
         viewModelScope.launch {
             try {
-                geometry.value = BoardGeometry(repo.island())
+                val loaded = repo.island()
+                island.value = BoardGeometry(loaded) to loaded.rules
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ApiException) {
@@ -254,14 +417,9 @@ class GameViewModel(
     }
 }
 
-/** The pick of [view] alone (no selection), to tell when the board question changed. */
-private fun pickOf(view: GameView): Pick = table(view, null).pick
-
-private fun Pick.actionIs(type: ActionType): Boolean = when (this) {
-    is Pick.Vertices -> action == type
-    is Pick.Edges -> action == type
-    else -> false
-}
+/** True if [view] still holds this same offer (same proposer and terms). */
+private fun PendingTrade.sameOffer(view: GameView): Boolean =
+    view.pendingTrade?.let { it.fromSeat == fromSeat && it.give == give && it.get == get } == true
 
 /** [draft] with [resource] moved by [delta], kept within [hand] and a total of at most [required]. */
 fun adjustedDiscard(

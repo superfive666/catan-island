@@ -1,5 +1,6 @@
 package io.github.superfive666.catanisland.testing
 
+import io.github.superfive666.catanisland.data.net.GameView
 import io.github.superfive666.catanisland.data.net.Room
 import io.github.superfive666.catanisland.data.net.RoomStatus
 import io.github.superfive666.catanisland.data.net.Wire
@@ -16,5 +17,11 @@ object Samples {
     /** The fixture game state at [version]. */
     fun game(version: Int): WsGameState = FakeServer.gameState().let {
         it.copy(version = version, view = it.view.copy(version = version))
+    }
+
+    /** The game-over fixture view as a snapshot at [version]. */
+    fun gameOver(version: Int): WsGameState {
+        val view = Wire.json.decodeFromString(GameView.serializer(), Fixtures.read("GameView.game-over.json"))
+        return WsGameState(version, FakeGame.NOW, view.copy(version = version), emptyList())
     }
 }

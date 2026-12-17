@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -24,10 +25,12 @@ class AppViewModel(private val repo: CatIslandRepository) : ViewModel() {
     init {
         viewModelScope.launch {
             var previous: Room? = null
-            combine(repo.auth, repo.roomGame) { auth, rg -> auth to rg.room }.collect { (auth, room) ->
-                _nav.update { Navigation.reconcile(it, auth, previous, room) }
-                previous = room
-            }
+            combine(repo.auth, repo.roomGame) { auth, rg -> Triple(auth, rg.room, rg.finished?.roomNumber) }
+                .distinctUntilChanged()
+                .collect { (auth, room, finished) ->
+                    _nav.update { Navigation.reconcile(it, auth, previous, room, finished) }
+                    previous = room
+                }
         }
     }
 

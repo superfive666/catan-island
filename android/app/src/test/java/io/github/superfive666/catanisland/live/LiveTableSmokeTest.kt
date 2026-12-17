@@ -137,7 +137,8 @@ class LiveTableSmokeTest {
                     vm.moveRobber(seats.firstOrNull() ?: -1)
                 }
                 Mode.MAIN -> vm.endTurn()
-                Mode.WAITING, Mode.GAME_OVER -> Unit
+                Mode.RESPONDING -> vm.rejectOffer()
+                Mode.ROAD_BUILDING, Mode.OFFERING, Mode.WAITING, Mode.GAME_OVER -> Unit
             }
         }
 

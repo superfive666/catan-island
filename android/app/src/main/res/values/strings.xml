@@ -6,6 +6,7 @@
     <!-- Common -->
     <string name="back">Back</string>
     <string name="cancel">Cancel</string>
+    <string name="close">Close</string>
     <string name="retry">Retry</string>
 
     <!-- Session -->
@@ -102,6 +103,12 @@
     <string name="status_roll">Your turn: roll the dice</string>
     <string name="status_main">Your turn: end it when ready</string>
     <string name="status_robber">Move the robber: pick a tile</string>
+    <string name="status_build_road">Pick a glowing path for your road</string>
+    <string name="status_build_settlement">Pick a glowing corner for a settlement</string>
+    <string name="status_build_city">Pick one of your settlements to upgrade</string>
+    <string name="status_free_road">Free roads to place: %1$d</string>
+    <string name="status_offering">Your offer is out: pick a deal or cancel</string>
+    <string name="status_responding">%1$s makes you an offer</string>
     <string name="status_winner">%1$s wins</string>
 
     <!-- Status line: watching someone else -->
@@ -111,6 +118,8 @@
     <string name="watch_discard">Waiting for %1$s to discard</string>
     <string name="watch_robber">%1$s is moving the robber</string>
     <string name="watch_turn">%1$s\'s turn</string>
+    <string name="watch_free_roads">%1$s is placing free roads</string>
+    <string name="watch_offer">%1$s is waiting on answers to an offer</string>
 
     <!-- Dock -->
     <string name="dock_place_settlement">Place settlement</string>
@@ -118,15 +127,109 @@
     <string name="dock_pick_hint">Tap the island to choose; pinch to zoom.</string>
     <string name="dock_roll">Roll dice</string>
     <string name="dock_end_turn">End turn</string>
-    <string name="dock_cards">Play a card</string>
-    <string name="dock_cards_soon">Cards, building and trading arrive in the next update.</string>
     <string name="dock_discard">Discard %1$d of %2$d</string>
     <string name="dock_discard_less">One fewer %1$s</string>
     <string name="dock_discard_more">One more %1$s</string>
     <string name="dock_robber_here">Move the robber here</string>
     <string name="dock_robber_pick">Pick a tile first.</string>
     <string name="dock_watching">You\'re watching. Your controls light up when it\'s your move.</string>
-    <string name="dock_game_over">The game is over. Results open on the home screen.</string>
+    <string name="dock_game_over">The game is over.</string>
+    <string name="dock_bank">Bank</string>
+    <string name="dock_offer">Offer</string>
+    <string name="dock_offer_limit">No more offers this turn (5 per turn).</string>
+    <string name="dock_build_hint">Tap a glowing spot for your %1$s, then confirm.</string>
+    <string name="dock_city_hint">Tap one of your settlements to make it a city.</string>
+    <string name="dock_free_road_hint">Free roads to place: %1$d. Tap a glowing path.</string>
+    <string name="dock_place_build">Build %1$s</string>
+    <string name="dock_place_free">Build free %1$s</string>
+
+    <!-- Build menu -->
+    <string name="tool_road">road</string>
+    <string name="tool_settlement">settlement</string>
+    <string name="tool_city">city</string>
+    <string name="tool_card">dev card</string>
+    <string name="blocker_not_now">not now</string>
+    <string name="blocker_no_pieces">none left</string>
+    <string name="blocker_deck_empty">deck empty</string>
+    <string name="blocker_cant_afford">need cards</string>
+    <string name="blocker_no_spot">no spot</string>
+
+    <!-- Bank -->
+    <string name="bank_title">Trade with the bank</string>
+    <string name="bank_best">Your best rate: %1$d:1</string>
+    <string name="bank_give">You pay</string>
+    <string name="bank_get">You get one</string>
+    <string name="bank_rate">%1$d:1</string>
+    <string name="bank_supply">supply %1$d</string>
+    <string name="bank_pick">Pick what to pay and what to get</string>
+    <string name="bank_trade">Pay %1$d %2$s for 1 %3$s</string>
+    <string name="rate_bank">bank</string>
+    <string name="rate_generic">3:1 port</string>
+    <string name="rate_port">2:1 port</string>
+
+    <!-- Player trades -->
+    <string name="trade_offer_title">Offer to all players</string>
+    <string name="trade_counter_title">Your counter-offer</string>
+    <string name="trade_you_give">You give</string>
+    <string name="trade_you_get">You get</string>
+    <string name="trade_they_give">Gives</string>
+    <string name="trade_they_get">Wants</string>
+    <string name="trade_give_more">Give one more %1$s</string>
+    <string name="trade_get_more">Ask for one more %1$s</string>
+    <string name="trade_send_offer">Send offer</string>
+    <string name="trade_send_counter">Send counter-offer</string>
+    <string name="offer_yours">Your offer</string>
+    <string name="offer_from">Offer from %1$s</string>
+    <string name="offer_your_answer">Your answer:</string>
+    <string name="offer_accept">Accept</string>
+    <string name="offer_reject">Decline</string>
+    <string name="offer_counter">Counter-offer…</string>
+    <string name="offer_cannot_accept">You don\'t hold what they ask for.</string>
+    <string name="offer_confirm">Trade with %1$s</string>
+    <string name="offer_cancel">Cancel offer</string>
+    <string name="reply_pending">waiting</string>
+    <string name="reply_accept">accepts</string>
+    <string name="reply_reject">declines</string>
+    <string name="reply_counter">counters</string>
+    <string name="banner_offer">%1$s offers</string>
+    <string name="banner_offer_you">You offer</string>
+    <string name="banner_answers">✓%1$d ✗%2$d …%3$d</string>
+
+    <!-- Development cards -->
+    <string name="cards_title">Your development cards</string>
+    <string name="cards_none">You have no development cards.</string>
+    <string name="cards_new">new ×%1$d</string>
+    <string name="cards_play">Play</string>
+    <string name="card_knight">Knight</string>
+    <string name="card_road_building">Road builder</string>
+    <string name="card_invention">Invention</string>
+    <string name="card_monopoly">Monopoly</string>
+    <string name="card_victory_point">Victory point</string>
+    <string name="card_unknown">Card</string>
+    <string name="card_knight_effect">Move the robber and rob a neighbour.</string>
+    <string name="card_road_building_effect">Build two roads for free.</string>
+    <string name="card_invention_effect">Take any two cards from the supply.</string>
+    <string name="card_monopoly_effect">Everyone hands you all their cards of one kind.</string>
+    <string name="card_victory_point_effect">+1 VP, kept secret until the end.</string>
+    <string name="card_blocker_new">Bought this turn: play it from your next turn.</string>
+    <string name="card_blocker_not_now">Play it on your turn, before or after rolling.</string>
+    <string name="card_blocker_one_per_turn">One card per turn: you already played one.</string>
+    <string name="card_blocker_supply">The supply can\'t hand out two cards.</string>
+    <string name="monopoly_title">Monopoly</string>
+    <string name="monopoly_hint">Pick a resource: everyone gives you all of theirs.</string>
+    <string name="monopoly_pick">Pick a resource</string>
+    <string name="monopoly_play">Take all %1$s</string>
+    <string name="invention_title">Invention</string>
+    <string name="invention_hint">Pick two cards from the supply (the same kind twice is fine).</string>
+    <string name="invention_none">Nothing picked yet</string>
+    <string name="invention_take">Take both</string>
+
+    <!-- Results -->
+    <string name="results_you_win">You win!</string>
+    <string name="results_round_limit">The round limit was reached: most points wins.</string>
+    <string name="results_name_you">%1$s (you)</string>
+    <string name="results_longest_route">longest road</string>
+    <string name="results_largest_army">largest army</string>
 
     <!-- Resources -->
     <string name="res_brick">brick</string>
@@ -146,6 +249,28 @@
     <string name="flash_discarded">%1$s discarded %2$d</string>
     <string name="flash_auto">%1$s was played by the server</string>
     <string name="flash_cards">%1$d %2$s</string>
+    <string name="flash_accepts">%1$s accepts</string>
+    <string name="flash_you_accept">You accept the offer</string>
+    <string name="flash_you_decline">You decline the offer</string>
+    <string name="flash_you_counter">You make a counter-offer</string>
+    <string name="flash_your_offer_declined">Everyone declined your offer</string>
+    <string name="flash_longest_route_you">You take the longest road</string>
+    <string name="flash_largest_army_you">You take the largest army</string>
+    <string name="flash_auto_you">The server played your move</string>
+    <string name="flash_declines">%1$s declines</string>
+    <string name="flash_counters">%1$s makes a counter-offer</string>
+    <string name="flash_traded">Trade done: %1$s gave %2$s to %3$s for %4$s</string>
+    <string name="flash_offer_declined">Everyone declined %1$s\'s offer</string>
+    <string name="flash_offer_cancelled">%1$s withdrew the offer</string>
+    <string name="flash_bank">%1$s paid %2$s to the bank for 1 %3$s</string>
+    <string name="flash_bought">%1$s bought a development card</string>
+    <string name="flash_bought_card">%1$s bought a card: %2$s</string>
+    <string name="flash_played">%1$s played %2$s</string>
+    <string name="flash_monopoly">%1$s played Monopoly: %2$d %3$s</string>
+    <string name="flash_invention">%1$s played Invention: %2$s</string>
+    <string name="flash_longest_route">%1$s takes the longest road</string>
+    <string name="flash_largest_army">%1$s takes the largest army</string>
+    <string name="flash_route_returned">Nobody holds the longest road now</string>
 
     <!-- Profile -->
     <string name="profile_title">Profile</string>
@@ -180,6 +305,13 @@
     <string name="err_room_not_open">That room has already started.</string>
     <string name="err_version_conflict">The game moved on. Try again.</string>
     <string name="err_rule">That move isn\'t allowed right now.</string>
+    <string name="err_insufficient_resources">Not enough cards for that.</string>
+    <string name="err_supply_empty">The supply has run out of that.</string>
+    <string name="err_no_pieces">No pieces of that kind left.</string>
+    <string name="err_deck_empty">The development deck is empty.</string>
+    <string name="err_dev_limit">Only one development card per turn.</string>
+    <string name="err_invalid_trade">That trade isn\'t valid.</string>
+    <string name="err_trade_limit">No more offers or answers allowed.</string>
     <string name="err_rate_limited">Too many requests. Wait a moment.</string>
     <string name="err_unavailable">The server is busy. Try again soon.</string>
     <string name="err_internal">Something went wrong on the server.</string>
@@ -197,5 +329,33 @@
     <plurals name="dock_steal_from">
         <item quantity="one">Rob %1$s (%2$d card)</item>
         <item quantity="other">Rob %1$s (%2$d cards)</item>
+    </plurals>
+    <plurals name="build_left">
+        <item quantity="one">%1$d left</item>
+        <item quantity="other">%1$d left</item>
+    </plurals>
+    <plurals name="dock_cards">
+        <item quantity="one">Cards %1$d</item>
+        <item quantity="other">Cards %1$d</item>
+    </plurals>
+    <plurals name="offer_answers_left">
+        <item quantity="one">%1$d answer left</item>
+        <item quantity="other">%1$d answers left</item>
+    </plurals>
+    <plurals name="invention_play">
+        <item quantity="one">Pick %1$d more</item>
+        <item quantity="other">Pick %1$d more</item>
+    </plurals>
+    <plurals name="results_settlements">
+        <item quantity="one">%1$d settlement</item>
+        <item quantity="other">%1$d settlements</item>
+    </plurals>
+    <plurals name="results_cities">
+        <item quantity="one">%1$d city</item>
+        <item quantity="other">%1$d cities</item>
+    </plurals>
+    <plurals name="results_vp_cards">
+        <item quantity="one">%1$d VP card</item>
+        <item quantity="other">%1$d VP cards</item>
     </plurals>
 </resources>

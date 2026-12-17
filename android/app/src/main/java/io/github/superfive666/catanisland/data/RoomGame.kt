@@ -1,5 +1,7 @@
 package io.github.superfive666.catanisland.data
 
+import io.github.superfive666.catanisland.data.net.GameResult
+import io.github.superfive666.catanisland.data.net.Phase
 import io.github.superfive666.catanisland.data.net.Room
 import io.github.superfive666.catanisland.data.net.RoomStatus
 import io.github.superfive666.catanisland.data.net.WsGameState
@@ -12,8 +14,19 @@ data class GameFeed(val roomNumber: String, val state: WsGameState, val received
     val version: Int get() = state.version
 }
 
-/** What the client knows about the caller's room and game; a pure value, updated only by [reduce]. */
-data class RoomGame(val room: Room? = null, val game: GameFeed? = null)
+/**
+ * A game that ended, kept after its room closed so the results stay on screen until the player dismisses them:
+ * its last snapshot and the `room.closed` [result] (null when the close carried none).
+ */
+data class FinishedGame(val feed: GameFeed, val result: GameResult?) {
+    val roomNumber: String get() = feed.roomNumber
+}
+
+/**
+ * What the client knows about the caller's room and game; a pure value, updated only by [reduce]. [finished] is
+ * the last game that ended, held after its room is gone (the server closes the room right after `game_over`).
+ */
+data class RoomGame(val room: Room? = null, val game: GameFeed? = null, val finished: FinishedGame? = null)
 
 /** Inputs to [reduce]. */
 sealed interface RoomGameInput {
@@ -24,8 +37,11 @@ sealed interface RoomGameInput {
     data class GameSnapshot(val roomNumber: String, val state: WsGameState, val receivedAtMs: Long = 0) :
         RoomGameInput
 
-    /** `room.closed`, or the server reports the caller is in no room any more. */
-    data class Closed(val number: String) : RoomGameInput
+    /** `room.closed` ([result] only for a finished game), or the server reports the caller is in no room any more. */
+    data class Closed(val number: String, val result: GameResult? = null) : RoomGameInput
+
+    /** The player closed the results of the finished game. */
+    data object DismissResults : RoomGameInput
 
     /** The caller left, or signed out. */
     data object Cleared : RoomGameInput
@@ -36,22 +52,31 @@ sealed interface RoomGameInput {
  *
  * - `game.state` versions are monotonic: a snapshot not newer than the held one is dropped (a duplicate after a
  *   reconnect, or a REST response racing its own WS push).
- * - A game belongs to one room: a game snapshot for a room other than the held one is dropped, and a room snapshot
- *   for another room drops the old game.
+ * - A game belongs to one room: a game snapshot for a room other than the held one (or with no room held) is
+ *   dropped, and a room snapshot for another room drops the old game.
  * - Room status only moves forward: an `open` snapshot of a room held as `playing` is a stale REST read that raced
  *   the start broadcast, and is dropped. A `finished`/`closed` snapshot ends the room like `room.closed`.
+ *
+ * Closing a room whose held game reached `game_over` (or whose close carries a result) keeps that game as
+ * [RoomGame.finished] until [RoomGameInput.DismissResults], a sign-out, or the next room.
  */
 fun reduce(current: RoomGame, input: RoomGameInput): RoomGame = when (input) {
     is RoomGameInput.RoomSnapshot -> reduceRoom(current, input.room)
     is RoomGameInput.GameSnapshot -> {
         val held = current.game
         when {
-            current.room != null && current.room.number != input.roomNumber -> current
+            // No room (it closed, or none yet): an action's response racing `room.closed` must not revive it.
+            current.room == null || current.room.number != input.roomNumber -> current
             held != null && held.roomNumber == input.roomNumber && input.state.version <= held.version -> current
             else -> current.copy(game = GameFeed(input.roomNumber, input.state, input.receivedAtMs))
         }
     }
-    is RoomGameInput.Closed -> if (current.room == null || current.room.number == input.number) RoomGame() else current
+    is RoomGameInput.Closed -> if (current.room == null || current.room.number == input.number) {
+        RoomGame(finished = finishedOf(current, input) ?: current.finished)
+    } else {
+        current
+    }
+    RoomGameInput.DismissResults -> current.copy(finished = null)
     RoomGameInput.Cleared -> RoomGame()
 }
 
@@ -70,4 +95,11 @@ private fun reduceRoom(current: RoomGame, room: Room): RoomGame {
         // PLAYING, or a status appended after 1.0.0: keep the room and its game.
         RoomStatus.PLAYING, RoomStatus.UNKNOWN -> RoomGame(room, current.game?.takeIf { it.roomNumber == room.number })
     }
+}
+
+/** The held game of the closing room, if it ended (its last view is `game_over`, or the close names a result). */
+private fun finishedOf(current: RoomGame, closed: RoomGameInput.Closed): FinishedGame? {
+    val held = current.game?.takeIf { it.roomNumber == closed.number } ?: return null
+    if (held.state.view.phase != Phase.GAME_OVER && closed.result == null) return null
+    return FinishedGame(held, closed.result)
 }
