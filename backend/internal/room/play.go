@@ -304,7 +304,11 @@ func (a *actor) finish(events []game.Event) {
 		for _, uid := range a.g.init.Users {
 			rec.Players = append(rec.Players, uid)
 		}
-		rec.Winner = a.g.init.Users[s.Winner] // 0 when a bot won
+		if !a.isBotSeat(s.Winner) {
+			// A seat whose human left is a bot for good (GAME-RULES §10): its win is a bot's, and the leaver,
+			// like every other human seated at start, takes a loss.
+			rec.Winner = a.g.init.Users[s.Winner]
+		}
 	case errors.Is(err, errReplayMismatch):
 		a.m.log.Error("replay does not reproduce the live state; recording without stats", "room", a.room.Number,
 			"game", a.g.id, "err", err)

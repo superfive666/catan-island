@@ -263,3 +263,29 @@ func TestCorruptGameIsQuarantined(t *testing.T) {
 		t.Fatalf("quarantined game %+v %v", g.Status, err)
 	}
 }
+
+// TestOwnerLeavesRunningGame: the owner leaving a running game does not end it while another human plays; the
+// owner's loss is still recorded at the end, even if their bot-played seat wins (that win is a bot's). ARCHITECTURE
+// §7, GAME-RULES §10.
+func TestOwnerLeavesRunningGame(t *testing.T) {
+	h := newHarness(t, nil)
+	number := h.create("ada", 3, "bob")
+	h.start("ada", number)
+	if err := h.m.Leave(bg, h.user("ada").ID, number); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.m.Game(bg, h.user("bob").ID, number); err != nil {
+		t.Fatalf("the game ended with the owner: %v", err)
+	}
+	h.users["ada"] = h.user("bob") // playToEnd reads the closing message of the remaining member
+	if closed := playToEnd(t, h, number); closed.Reason != ReasonFinished {
+		t.Fatalf("room.closed %+v", closed)
+	}
+	delete(h.users, "ada")
+	ada, _ := h.st.GetUser(bg, h.user("ada").ID)
+	bob, _ := h.st.GetUser(bg, h.user("bob").ID)
+	if ada.GamesPlayed != 1 || ada.Wins != 0 || ada.Losses != 1 || bob.GamesPlayed != 1 ||
+		bob.Wins+bob.Losses != 1 {
+		t.Fatalf("records ada %+v bob %+v", ada, bob)
+	}
+}
