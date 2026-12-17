@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ImageShader
@@ -15,6 +16,7 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -143,7 +145,7 @@ object DiePose {
  */
 data class RollFrame(val height: Float, val travel: Float, val spin: Float) {
     companion object {
-        private const val DROP = 2.6f
+        private const val DROP = 2.2f
         private const val SPINS = 17f
         private const val FALL_END = 0.42f
         private const val BOUNCE1_END = 0.68f
@@ -173,31 +175,54 @@ data class RollFrame(val height: Float, val travel: Float, val spin: Float) {
 /** Key light (top left, toward the viewer), matching the light baked into every texture. */
 private val Light = Vec3(-0.45f, -0.45f, 0.77f).unit()
 
+/** Half vector between the key light and the viewer: where the lacquered ivory shows its highlight. */
+private val Half = (Light + Vec3(0f, 0f, 1f)).unit()
+
 /** Camera distance in die sizes: close enough that a falling die visibly grows. */
-private const val CAMERA = 7f
+private const val CAMERA = 8f
 private const val FACE_PX = 256f
 private const val CORNER = 0.18f
+private const val SHININESS = 18
 
-/** Brightness of a face turned to [n]: the top stays bright, the two visible sides fall about 15 % and 30 %. */
-fun faceShade(n: Vec3): Float = (0.6f + 0.42f * (n dot Light)).coerceIn(0.45f, 1f)
+/** Brightness of a face turned to [n]: the top stays bright, the two visible sides fall about 20 % and 40 %. */
+fun faceShade(n: Vec3): Float = (0.42f + 0.62f * (n dot Light)).coerceIn(0.32f, 1f)
+
+/** Strength of the specular highlight on a face turned to [n]: polished ivory catches the key light. */
+fun faceGloss(n: Vec3): Float = (n dot Half).coerceAtLeast(0f).let { g -> (1..SHININESS).fold(1f) { a, _ -> a * g } }
 
 /**
  * Draws one ivory die of edge [sizePx] at [center] under [rotation], [height] die sizes above the table: a contact
- * shadow that spreads and fades as it rises, the rounded body, and each visible face with the ivory texture,
- * Lambert shading and concave pips (dark wall on the lit side, a lit lip on the far side).
+ * shadow that spreads and fades as it rises ([shadow] false for motion-trail copies), the rounded body lit from the
+ * top left, and each visible face with the ivory texture, Lambert shading, a specular sheen and concave pips (dark
+ * wall on the lit side, a lit lip on the far side). Corners are projected in perspective, so a die close to the
+ * camera shows its faces converging.
  */
-fun DrawScope.drawDie(center: Offset, sizePx: Float, rotation: Mat3, height: Float, ivory: ImageBitmap?) {
+fun DrawScope.drawDie(
+    center: Offset,
+    sizePx: Float,
+    rotation: Mat3,
+    height: Float,
+    ivory: ImageBitmap?,
+    shadow: Boolean = true,
+) {
     fun project(p: Vec3): Offset {
         val k = CAMERA / (CAMERA - (p.z + height))
         return center + Offset(p.x, p.y) * (sizePx * k)
     }
-    contactShadow(center, sizePx, height)
+    if (shadow) contactShadow(center, sizePx, height)
     val corners = buildList {
         for (x in listOf(-0.5f, 0.5f)) for (y in listOf(-0.5f, 0.5f)) for (z in listOf(-0.5f, 0.5f)) add(Vec3(x, y, z))
     }.map { project(rotation * it) }
     val hull = convexHull(corners)
-    drawPath(hull, Color(0xFFB9A98A), style = Stroke(sizePx * CORNER * 0.5f, join = StrokeJoin.Round))
-    drawPath(hull, Color(0xFFB9A98A))
+    val bounds = hull.getBounds()
+    // The rounded edges between faces: an ivory body lit from the top left, in shade toward the bottom right.
+    val body = Brush.linearGradient(
+        listOf(Color(0xFFF3E9D2), Color(0xFFCDBB97), Color(0xFF8E7B5C)),
+        start = Offset(bounds.left, bounds.top),
+        end = Offset(bounds.right, bounds.bottom),
+    )
+    drawPath(hull, body, style = Stroke(sizePx * CORNER * 0.5f, join = StrokeJoin.Round))
+    drawPath(hull, body)
     DieFace.entries.forEach { face ->
         val n = rotation * face.normal
         if (n.z > VISIBLE) face(face, rotation, ::project, n, ivory)
@@ -206,18 +231,23 @@ fun DrawScope.drawDie(center: Offset, sizePx: Float, rotation: Mat3, height: Flo
 
 private const val VISIBLE = 0.02f
 
+/** Ambient occlusion right under the die plus its soft cast shadow, which drifts and fades as the die rises. */
 private fun DrawScope.contactShadow(center: Offset, sizePx: Float, height: Float) {
     val lift = height.coerceAtLeast(0f)
     val spread = 1f + lift * 0.35f
-    val oval = Path().apply {
+    val cast = Path().apply {
         addOval(
             Rect(
-                center = center + Offset(0.16f + lift * 0.45f, 0.24f + lift * 0.6f) * sizePx,
-                radius = sizePx * 0.62f * spread,
+                center = center + Offset(0.18f + lift * 0.55f, 0.26f + lift * 0.7f) * sizePx,
+                radius = sizePx * 0.6f * spread,
             ),
         )
     }
-    castShadow(oval, Offset.Zero, sizePx * (0.12f + lift * 0.2f), (0.5f / (1f + lift)).coerceIn(0.12f, 0.5f))
+    castShadow(cast, Offset.Zero, sizePx * (0.14f + lift * 0.22f), (0.55f / (1f + lift)).coerceIn(0.14f, 0.55f))
+    if (lift < 0.3f) {
+        val contact = Path().apply { addOval(Rect(center + Offset(0.08f, 0.12f) * sizePx, sizePx * 0.52f)) }
+        castShadow(contact, Offset.Zero, sizePx * 0.06f, 0.5f * (1f - lift / 0.3f))
+    }
 }
 
 private fun DrawScope.face(face: DieFace, rotation: Mat3, project: (Vec3) -> Offset, n: Vec3, ivory: ImageBitmap?) {
@@ -243,16 +273,56 @@ private fun DrawScope.face(face: DieFace, rotation: Mat3, project: (Vec3) -> Off
         )
     }
     val shade = faceShade(n)
+    val gloss = faceGloss(n)
+    val toLight = towardLight(ux, vy)
+    val mid = Offset(FACE_PX / 2, FACE_PX / 2)
     withTransform({ transform(m) }) {
         if (ivory != null) {
             drawPath(body, ShaderBrush(ImageShader(ivory, TileMode.Repeated, TileMode.Repeated)))
         } else {
             drawPath(body, Color(0xFFF2EBDC))
         }
-        drawPath(body, Color.Black.copy(alpha = 1f - shade))
-        drawPath(body, Color.White.copy(alpha = 0.18f * shade), style = Stroke(FACE_PX * 0.03f))
+        drawPath(body, Color(0xFF3A2410).copy(alpha = (1f - shade) * 0.92f))
+        // A broad sheen falling off away from the light, then the tight highlight of polished ivory.
+        drawPath(
+            body,
+            Brush.linearGradient(
+                0f to Color.White.copy(alpha = 0.32f * shade),
+                0.55f to Color.Transparent,
+                1f to Color(0xFF2A1A0A).copy(alpha = 0.22f),
+                start = mid + toLight * (FACE_PX * 0.55f),
+                end = mid - toLight * (FACE_PX * 0.55f),
+            ),
+        )
+        if (gloss > 0.02f) {
+            val spot = mid + toLight * (FACE_PX * 0.22f)
+            drawPath(
+                body,
+                Brush.radialGradient(
+                    listOf(Color.White.copy(alpha = 0.85f * gloss), Color.Transparent),
+                    center = spot,
+                    radius = FACE_PX * 0.42f,
+                ),
+            )
+        }
+        drawPath(body, Color.White.copy(alpha = 0.22f * shade), style = Stroke(FACE_PX * 0.03f))
         PipLayout[face.value - 1].forEach { (x, y) -> pip(Offset(x * FACE_PX, y * FACE_PX), shade) }
     }
+}
+
+/**
+ * The direction toward the key light (screen top left) in a face's own coordinates, given the screen vectors of its
+ * axes [ux] and [vy]: the inverse of the face's 2 x 2 projection applied to the screen direction.
+ */
+private fun towardLight(ux: Offset, vy: Offset): Offset {
+    val det = ux.x * vy.y - vy.x * ux.y
+    if (abs(det) < 1e-3f) return Offset(-0.7f, -0.7f)
+    val sx = -1f
+    val sy = -1f
+    val a = (sx * vy.y - vy.x * sy) / det
+    val b = (ux.x * sy - sx * ux.y) / det
+    val len = sqrt(a * a + b * b).coerceAtLeast(1e-3f)
+    return Offset(a / len, b / len)
 }
 
 /** A drilled pip: dark hollow, its far (bottom-right) wall catching the light. */

@@ -4,9 +4,9 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -18,6 +18,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -44,18 +49,27 @@ const val ROLL_MS = 1_150
 private const val SECOND_DIE_LAG = 0.08f
 
 /**
- * Where the dice are thrown from, in die sizes from their slots: high and to the right, from the player's side of
- * the table, so they never sweep across the status banner on the left.
+ * Where each die is thrown from, in die sizes from its slot: low on the player's (right) side of the sea, so the
+ * pair tumbles up the open water beside the island and never crosses the status banner on the left.
  */
-private val THROW_FROM = Offset(0.8f, -2.6f)
+private val THROW_FROM = listOf(Offset(-0.3f, 6.2f), Offset(-1.1f, 6.9f))
 
-private val DIE_SIZE = 40.dp
+/** The resting cube's edge on screen. */
+private val DIE_EDGE = 34.dp
+
+/** Margin from the top-right corner of the sea to the dice slots. */
+private val SLOT_MARGIN = 12.dp
+
+/** Motion-trail copies behind a moving die, and the roll progress between them. */
+private const val TRAIL = 4
+private const val TRAIL_STEP = 0.022f
 
 /**
- * The last roll as two ivory dice with the total. A new [rolledVersion] throws them: they drop from above the table,
- * tumble, bounce twice and settle on the server's values; the total fades in as they land. Pure decoration drawn
- * over the sea: no input is captured, the values on screen are always the server's, and the roll ends in
- * [ROLL_MS].
+ * The last roll as two ivory dice resting in the top-right corner of the sea, with the total below them. A new
+ * [rolledVersion] throws them up the open water: they tumble end over end in perspective, leave a short motion trail,
+ * hop twice with their shadows parting from them, and settle on the server's values; the total fades in as they
+ * land. Drawn over the whole sea as pure decoration: nothing here takes input, the values on screen are always the
+ * server's, and the roll ends in [ROLL_MS].
  */
 @Composable
 fun Dice(dice: List<Int>?, rolledVersion: Int?, modifier: Modifier = Modifier) {
@@ -70,33 +84,36 @@ fun Dice(dice: List<Int>?, rolledVersion: Int?, modifier: Modifier = Modifier) {
     // The push that brings a roll is composed once before the effect above runs: hold the dice in the hand for that
     // frame, so the new faces never flash on the table before the throw.
     val roll = if (rolledVersion != null && rolledVersion != thrown) 0f else progress.value
-    val ivory by rememberArt(ArtAsset.DICE_IVORY, with(LocalDensity.current) { (DIE_SIZE * 2).roundToPx() })
+    val ivory by rememberArt(ArtAsset.DICE_IVORY, with(LocalDensity.current) { (DIE_EDGE * 3).roundToPx() })
     val description = if (dice != null && dice.size == 2) {
         stringResource(R.string.game_dice_description, dice[0], dice[1])
     } else {
         stringResource(R.string.game_dice_none)
     }
-    Row(
-        modifier.testTag("dice").semantics { contentDescription = description },
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (dice == null || dice.size != 2) return@Row
+    Box(modifier.testTag("dice").semantics { contentDescription = description }) {
+        if (dice == null || dice.size != 2) return@Box
         val seed = rolledVersion ?: 0
-        dice.forEachIndexed { i, value ->
-            Canvas(Modifier.size(DIE_SIZE)) {
-                val p = ((roll - i * SECOND_DIE_LAG) / (1f - SECOND_DIE_LAG)).coerceIn(0f, 1f)
-                val frame = RollFrame.at(p)
-                val yaw = yawOf(seed, i)
-                val rotation = if (frame.spin == 0f) {
-                    DiePose.rest(value, yaw)
-                } else {
-                    DiePose.tumbling(value, yaw, axisOf(seed, i), frame.spin)
+        Canvas(Modifier.fillMaxSize()) {
+            val edge = DIE_EDGE.toPx()
+            val margin = SLOT_MARGIN.toPx()
+            val slots = listOf(
+                Offset(size.width - margin - edge * 2.3f, margin + edge * 0.75f),
+                Offset(size.width - margin - edge * 0.75f, margin + edge * 0.95f),
+            )
+            dice.forEachIndexed { i, value ->
+                fun progressOf(r: Float) = ((r - i * SECOND_DIE_LAG) / (1f - SECOND_DIE_LAG)).coerceIn(0f, 1f)
+                val p = progressOf(roll)
+                // The trail: earlier moments of the same throw, fading with age; none once the die is still.
+                for (g in TRAIL downTo 1) {
+                    val past = progressOf(roll - g * TRAIL_STEP)
+                    if (p >= 1f || past >= p) continue
+                    val alpha = 0.34f * (1f - g / (TRAIL + 1f))
+                    val layer = Rect(Offset.Zero, size)
+                    drawIntoCanvas { it.saveLayer(layer, Paint().apply { this.alpha = alpha }) }
+                    dieAt(slots[i], edge, value, seed, i, past, ivory, shadow = false)
+                    drawIntoCanvas { it.restore() }
                 }
-                val edge = size.width * 0.78f
-                val start = THROW_FROM + Offset(-i * 0.3f, i * 0.4f)
-                val at = center + start * (edge * frame.travel)
-                drawDie(at, edge, rotation, frame.height, ivory)
+                dieAt(slots[i], edge, value, seed, i, p, ivory, shadow = true)
             }
         }
         Text(
@@ -104,12 +121,38 @@ fun Dice(dice: List<Int>?, rolledVersion: Int?, modifier: Modifier = Modifier) {
             style = raised(if (dice.sum() == SEVEN) MaterialInk.BrassLight else MaterialInk.Cream),
             fontFamily = CinzelFamily,
             fontWeight = FontWeight.Bold,
-            fontSize = 24.sp,
-            modifier = Modifier.alpha(
-                ((roll - LANDED) / (1f - LANDED)).coerceIn(0f, 1f),
-            ).testTag("dice_total"),
+            fontSize = 26.sp,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = SLOT_MARGIN + DIE_EDGE * 1.6f, end = SLOT_MARGIN + DIE_EDGE * 0.9f)
+                .alpha(((roll - LANDED) / (1f - LANDED)).coerceIn(0f, 1f))
+                .testTag("dice_total"),
         )
     }
+}
+
+/** Draws die [die] of a roll at progress [p]: on its way from the throw toward [slot], or resting there. */
+private fun DrawScope.dieAt(
+    slot: Offset,
+    edge: Float,
+    value: Int,
+    seed: Int,
+    die: Int,
+    p: Float,
+    ivory: ImageBitmap?,
+    shadow: Boolean,
+) {
+    val frame = RollFrame.at(p)
+    val yaw = yawOf(seed, die)
+    val rotation = if (frame.spin == 0f) {
+        DiePose.rest(value, yaw)
+    } else {
+        DiePose.tumbling(value, yaw, axisOf(seed, die), frame.spin)
+    }
+    // A slight curve: the die drifts sideways first, then runs straight into its slot.
+    val from = THROW_FROM[die]
+    val at = slot + Offset(from.x * frame.travel * frame.travel, from.y * frame.travel) * edge
+    drawDie(at, edge, rotation, frame.height, ivory, shadow)
 }
 
 private const val SEVEN = 7
@@ -118,8 +161,8 @@ private const val LANDED = 0.75f
 /** A die's resting turn on the table, varied per roll so the pair never looks stamped. */
 private fun yawOf(seed: Int, die: Int): Float = (((seed * 37 + die * 101) % 41) - 20) / 100f
 
-/** A tumbling axis per roll and die: end over end along the throw (down and to the left), with some twist. */
+/** A tumbling axis per roll and die: end over end along the throw (up the sea), with some twist. */
 private fun axisOf(seed: Int, die: Int): Vec3 {
     val twist = (((seed * 53 + die * 29) % 21) - 10) / 20f
-    return Vec3(0.75f, 0.65f + twist * 0.3f, twist).unit()
+    return Vec3(0.95f, 0.25f + twist * 0.3f, twist).unit()
 }
