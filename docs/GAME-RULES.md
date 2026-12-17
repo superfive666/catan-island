@@ -247,7 +247,9 @@ never outlives the turn it was made in.
 
 - `confirm_trade{seat}`: `seat`'s current response must be `accept` or `counter`. The terms (the offer, or that
   seat's counter) are checked again against both hands. If they pass, all cards change hands in one step; if any
-  check fails → `insufficient_resources`, nothing changes, and the offer stays pending.
+  check fails → `insufficient_resources`, nothing changes, and the offer stays pending. A confirmed trade emits
+  **two** `trade_confirmed` events, one per direction (proposer → seat, then seat → proposer), because an event
+  carries a single `cards` field moving from `seat` to `to_seat`.
 - `cancel_trade`: nothing changes.
 - **Automatic close:** when every responder's current response is `reject`, the offer closes (event
   `trade_closed`).
@@ -388,6 +390,10 @@ the seat simply becomes server-driven. If no human remains, the game is abandone
 | Deck order | Never | Never |
 
 At `game_over` every hand and every VP card is revealed.
+
+The engine view holds game state only. It has **no timer, player names, seat kind (human or bot) or `auto_played`
+mark**: those belong to the room, which adds them to each view before pushing it (ARCHITECTURE.md §6.3). So
+`ViewFor` stays pure, and the bot, which reads the engine view, never sees them.
 
 Events are redacted per recipient:
 
