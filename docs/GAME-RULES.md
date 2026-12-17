@@ -113,6 +113,10 @@ Legal actions for the current player, per phase:
 | `main`, own trade offer pending (§6) | `confirm_trade{seat}`, `cancel_trade` |
 | `game_over` | none |
 
+Braces list each action's parameters as the engine receives them. `d1,d2` (stored as `dice`) and `steal_index` are
+drawn by the server, and the actor's seat comes from the session: the client wire form (contracts `Action`) has no
+field for any of them, so a client can never supply one (ARCHITECTURE.md §5).
+
 Any other action → error `illegal_action`, state unchanged. Rules specific to an action return their own error
 codes (§14). Development card plays are also limited by §8.
 
@@ -187,8 +191,8 @@ Other resources are unaffected.
 
 - **Discard timer.** A human who has not discarded within `CATAN_DISCARD_TIMEOUT` (default 20 s, connected or not)
   gets `bot.Decide`'s discard applied for them. Bots discard after the bot delay.
-- **Steal index.** The server fills `steal_index` from the victim's hand size in the current state. A client value
-  is ignored.
+- **Steal index.** The server fills `steal_index` from the victim's hand size in the current state. Clients cannot
+  send one: the action schema has no such field, and a request carrying it is rejected before it reaches the engine.
 
 ## 6. Trade
 

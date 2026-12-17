@@ -18,12 +18,11 @@ git worktree add .worktrees/<wp> -b <branch> main
 | Rules | `docs/GAME-RULES.md` | backend engine/bot, android UI text |
 | Server rules, protocol, lifecycle, auth | `docs/ARCHITECTURE.md` | all |
 
-**Freeze.** The contract is a draft (0.x). Auth, profile, rooms, app, island and the WS envelope are stable now.
-The game schemas (`Action` variants, `GameView`, `PlayerView`, `BoardState`, `LegalAction`, `GameEvent`; marked
-`TODO(freeze)`) are settled by **wp/backend as its first deliverable**: it tags contracts **1.0.0** on its branch,
-and the orchestrator merges that contract commit to `main` before the client packages build game screens. The
-reconnect rule (ARCHITECTURE §6.3: `pending_trade`, `timer`, `legal_actions` always present) is not negotiable in
-that freeze.
+**Freeze.** The contract is frozen at **1.0.0** (`contracts/CHANGELOG.md`): auth, profile, rooms, app, island, the
+WS envelope and the game schemas (`Action` variants, `GameView`, `PlayerView`, `BoardState`, `LegalAction`,
+`GameEvent`), settled by wp/backend as its first deliverable from the engine's real output
+(`backend/internal/wire/contract_test.go`). Client packages build game screens against it. The reconnect rule
+(ARCHITECTURE §6.3: `pending_trade`, `timer`, `legal_actions` always present) is part of the freeze.
 
 After 1.0.0, only the **backend** package may change a contract, only **additively** (new optional field, new
 endpoint, new enum value at the end), with a matching example and an entry in `contracts/CHANGELOG.md`. Breaking
