@@ -6,19 +6,45 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import io.github.superfive666.catanisland.ui.AppRoot
 import io.github.superfive666.catanisland.ui.theme.CatIslandTheme
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * The single activity. The manifest locks it to landscape (a hard product requirement), so every Compose screen
  * may assume a wide, short window; see [io.github.superfive666.catanisland.ui.LandscapeFrame].
+ *
+ * Being the only activity, its start/stop is the app's foreground/background: realtime resumes at once on return
+ * and pauses after a short grace in the background (sharing the room number must not drop the socket).
  */
 class MainActivity : ComponentActivity() {
+    private var pauseJob: Job? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
             CatIslandTheme {
-                AppRoot()
+                AppRoot(container)
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        pauseJob?.cancel()
+        container.repository.resumeRealtime()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        pauseJob = container.appScope.launch {
+            delay(BACKGROUND_GRACE_MS)
+            container.repository.pauseRealtime()
+        }
+    }
+
+    private companion object {
+        const val BACKGROUND_GRACE_MS = 30_000L
     }
 }

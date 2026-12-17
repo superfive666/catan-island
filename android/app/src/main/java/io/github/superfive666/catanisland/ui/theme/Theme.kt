@@ -12,6 +12,8 @@ object IslandColors {
     val Sand = Color(0xFFF6ECD2)
     val Gold = Color(0xFFE8C46A)
     val Ink = Color(0xFF1D2A30)
+    val Online = Color(0xFF3FA34D)
+    val Offline = Color(0xFF9AA5AB)
 }
 
 private val scheme = lightColorScheme(

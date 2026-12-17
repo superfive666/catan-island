@@ -2,6 +2,120 @@
 <resources>
     <string name="app_name">CatIsland</string>
     <string name="tagline">Settle the coast. Trade. Build your way to 10 points.</string>
-    <string name="play">Play</string>
-    <string name="scaffold_note">Scaffold build: sign-in, rooms and the island arrive with wp/android.</string>
+
+    <!-- Common -->
+    <string name="back">Back</string>
+    <string name="cancel">Cancel</string>
+    <string name="retry">Retry</string>
+
+    <!-- Session -->
+    <string name="restoring">Checking your session…</string>
+    <string name="offline_title">Can\'t reach the island</string>
+    <string name="offline_body">Your session is saved. We\'ll reconnect as soon as the server answers.</string>
+    <string name="sign_out">Sign out</string>
+
+    <!-- Login -->
+    <string name="login_google">Sign in with Google</string>
+    <string name="login_dev_title">Developer sign-in</string>
+    <string name="login_dev_username">Username</string>
+    <string name="login_dev_button">Sign in as developer</string>
+    <string name="login_username_rule">3–20 characters: a–z, 0–9 or _</string>
+    <string name="login_no_options">This server offers no sign-in option.</string>
+    <string name="login_options_failed">Couldn\'t load sign-in options.</string>
+    <string name="login_expired">Your session expired. Please sign in again.</string>
+    <string name="login_google_failed">Google sign-in failed. Please try again.</string>
+    <string name="login_google_no_account">No Google account is available on this device.</string>
+
+    <!-- Home -->
+    <string name="home_greeting">Welcome, %1$s</string>
+    <string name="home_stats">Games %1$d · Wins %2$d · Losses %3$d</string>
+    <string name="home_create">Create room</string>
+    <string name="home_join">Join room</string>
+    <string name="home_profile">Profile</string>
+    <string name="home_in_room_hint">Leave your current room to create or join another.</string>
+    <string name="home_current_room">Room %1$s</string>
+    <string name="home_room_waiting">Waiting in the lobby · seats taken: %1$d/%2$d</string>
+    <string name="home_room_playing">Game in progress</string>
+    <string name="home_room_return">Return to room</string>
+    <string name="create_title">New room</string>
+    <string name="create_players">Players</string>
+    <string name="create_rounds">Round limit: %1$d</string>
+    <string name="create_password">Password (optional, 6 digits)</string>
+    <string name="create_confirm">Create</string>
+    <string name="join_title">Join a room</string>
+    <string name="join_number">Room number (6 digits)</string>
+    <string name="join_password">Password, if the room has one</string>
+    <string name="join_confirm">Join</string>
+    <string name="input_number_rule">6 digits, not starting with 0</string>
+    <string name="input_password_rule">Exactly 6 digits</string>
+
+    <!-- Lobby -->
+    <string name="lobby_title">Room %1$s</string>
+    <string name="lobby_private">Private room</string>
+    <string name="lobby_rules">Seats: %1$d · Round limit: %2$d</string>
+    <string name="lobby_seat">Seat %1$d</string>
+    <string name="lobby_seat_open">Open seat</string>
+    <string name="lobby_kind_player">Player</string>
+    <string name="lobby_kind_bot">Bot</string>
+    <string name="lobby_host">Host</string>
+    <string name="lobby_you">You</string>
+    <string name="lobby_offline">Offline</string>
+    <string name="lobby_remove_bot">Remove bot from seat %1$d</string>
+    <string name="lobby_add_bot">Add bot</string>
+    <string name="lobby_start">Start game</string>
+    <string name="lobby_start_hint">Open seats are filled with bots.</string>
+    <string name="lobby_wait_host">Waiting for the host to start…</string>
+    <string name="lobby_share">Share room number</string>
+    <string name="lobby_share_text">Join my CatIsland room: %1$s</string>
+    <string name="lobby_home">Home</string>
+    <string name="lobby_leave">Leave room</string>
+    <string name="lobby_starting">Starting the game…</string>
+
+    <!-- Game placeholder -->
+    <string name="game_title">Game in progress</string>
+    <string name="game_round">Round %1$d of %2$d</string>
+    <string name="game_setup">Setting up the island</string>
+    <string name="game_waiting">Waiting for the game…</string>
+    <string name="game_table_note">The island table arrives in the next update.</string>
+    <string name="game_leave">Leave game</string>
+    <string name="game_leave_confirm_title">Leave the game?</string>
+    <string name="game_leave_confirm_body">A bot takes over your seat for the rest of the game. You can\'t come back.</string>
+
+    <!-- Profile -->
+    <string name="profile_title">Profile</string>
+    <string name="profile_nickname">Nickname</string>
+    <string name="profile_nickname_rule">1–20 letters, digits, spaces, _ or -</string>
+    <string name="profile_save">Save</string>
+    <string name="profile_saved">Saved</string>
+    <string name="profile_games">Games</string>
+    <string name="profile_wins">Wins</string>
+    <string name="profile_losses">Losses</string>
+
+    <!-- Connection and notices -->
+    <string name="conn_reconnecting">Reconnecting…</string>
+    <string name="conn_retry_now">Retry now</string>
+    <string name="notice_room_closed">The room was closed.</string>
+    <string name="notice_owner_left">The host left, so the room closed.</string>
+    <string name="notice_idle">The room closed after being idle.</string>
+    <string name="notice_finished">The game is over.</string>
+    <string name="notice_ended_away">Your room ended while you were away.</string>
+
+    <!-- Errors (codes from contracts/openapi.yaml ErrorCode; server messages are never shown) -->
+    <string name="err_network">No connection to the server.</string>
+    <string name="err_protocol">The server sent something unexpected.</string>
+    <string name="err_invalid_argument">That input isn\'t valid.</string>
+    <string name="err_unauthenticated">Please sign in again.</string>
+    <string name="err_forbidden">Only the host can do that.</string>
+    <string name="err_wrong_password">Wrong room password.</string>
+    <string name="err_not_your_turn">It\'s not your turn.</string>
+    <string name="err_not_found">No such room, or you\'re not in it.</string>
+    <string name="err_already_in_room">You\'re already in a room.</string>
+    <string name="err_room_full">That room is full.</string>
+    <string name="err_room_not_open">That room has already started.</string>
+    <string name="err_version_conflict">The game moved on. Try again.</string>
+    <string name="err_rule">That move isn\'t allowed right now.</string>
+    <string name="err_rate_limited">Too many requests. Wait a moment.</string>
+    <string name="err_unavailable">The server is busy. Try again soon.</string>
+    <string name="err_internal">Something went wrong on the server.</string>
+    <string name="err_unexpected">Something went wrong.</string>
 </resources>

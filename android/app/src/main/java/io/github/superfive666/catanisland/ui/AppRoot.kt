@@ -1,94 +1,170 @@
 package io.github.superfive666.catanisland.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.superfive666.catanisland.AppContainer
 import io.github.superfive666.catanisland.R
-import io.github.superfive666.catanisland.ui.theme.CatIslandTheme
-import io.github.superfive666.catanisland.ui.theme.IslandColors
+import io.github.superfive666.catanisland.data.AuthState
+import io.github.superfive666.catanisland.data.Notice
+import io.github.superfive666.catanisland.data.net.CloseReason
+import io.github.superfive666.catanisland.data.net.ConnectionState
+import io.github.superfive666.catanisland.ui.common.DockButton
+import io.github.superfive666.catanisland.ui.common.LandscapeFrame
+import io.github.superfive666.catanisland.ui.game.GameContent
+import io.github.superfive666.catanisland.ui.home.HomeScreen
+import io.github.superfive666.catanisland.ui.home.HomeViewModel
+import io.github.superfive666.catanisland.ui.lobby.LobbyScreen
+import io.github.superfive666.catanisland.ui.lobby.LobbyViewModel
+import io.github.superfive666.catanisland.ui.login.LoginScreen
+import io.github.superfive666.catanisland.ui.login.LoginViewModel
+import io.github.superfive666.catanisland.ui.login.TitleStage
+import io.github.superfive666.catanisland.ui.nav.Navigation
+import io.github.superfive666.catanisland.ui.nav.Screen
+import io.github.superfive666.catanisland.ui.profile.ProfileScreen
+import io.github.superfive666.catanisland.ui.profile.ProfileViewModel
+import kotlinx.coroutines.launch
 
-/** Root of the UI. Scaffold: the title screen; navigation (login, lobby, table) arrives with wp/android. */
+/** Root of the UI: the back stack's top screen, the reconnect banner and one-off notices. */
 @Composable
-fun AppRoot() {
-    LandscapeFrame(
-        stage = { TitleStage() },
-        dock = { TitleDock() },
-    )
-}
-
-/**
- * The landscape layout every screen uses: a wide stage on the left (the island) and a dock on the right in the
- * thumb zone (hand, actions). Designed for a landscape phone as small as an iPhone SE-class height; there is no
- * portrait variant.
- */
-@Composable
-fun LandscapeFrame(stage: @Composable () -> Unit, dock: @Composable () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(IslandColors.SeaDeep)
-            .safeDrawingPadding(),
-    ) {
-        Box(Modifier.weight(STAGE_WEIGHT).fillMaxHeight(), contentAlignment = Alignment.Center) { stage() }
-        Box(
-            Modifier
-                .weight(DOCK_WEIGHT)
-                .fillMaxHeight()
-                .background(IslandColors.Sand)
-                .padding(16.dp),
-            contentAlignment = Alignment.Center,
-        ) { dock() }
+fun AppRoot(container: AppContainer) {
+    val repo = container.repository
+    val app: AppViewModel = viewModel { AppViewModel(repo) }
+    val nav by app.nav.collectAsStateWithLifecycle()
+    val auth by repo.auth.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    val context = LocalContext.current
+    LaunchedEffect(repo) {
+        repo.notices.collect { snackbar.showSnackbar(context.getString(noticeText(it))) }
     }
-}
+    BackHandler(enabled = nav.canGoBack) { app.back() }
 
-private const val STAGE_WEIGHT = 0.68f
-private const val DOCK_WEIGHT = 0.32f
-
-@Composable
-private fun TitleStage() {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            stringResource(R.string.app_name),
-            style = MaterialTheme.typography.displayMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        Text(
-            stringResource(R.string.tagline),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
+    Box(Modifier.fillMaxSize()) {
+        ScreenContent(nav.top, container, auth, app)
+        if (auth is AuthState.SignedIn) ConnectionBanner(container, Modifier.align(Alignment.TopCenter))
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomStart).safeDrawingPadding())
     }
 }
 
 @Composable
-private fun TitleDock() {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        // Disabled until login exists; 48dp minimum touch target.
-        Button(onClick = {}, enabled = false, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text(stringResource(R.string.play))
+private fun ScreenContent(screen: Screen, container: AppContainer, auth: AuthState, app: AppViewModel) {
+    val repo = container.repository
+    val roomGame by repo.roomGame.collectAsStateWithLifecycle()
+    val user = (auth as? AuthState.SignedIn)?.user
+    when (screen) {
+        Screen.Restoring -> LandscapeFrame(
+            stage = { TitleStage(stringResource(R.string.restoring)) },
+            dock = { CircularProgressIndicator() },
+        )
+        Screen.Offline -> LandscapeFrame(
+            stage = { TitleStage(stringResource(R.string.offline_title)) },
+            dock = {
+                Text(stringResource(R.string.offline_body))
+                DockButton(stringResource(R.string.retry), repo::reconnectNow, "offline_retry")
+                val signOut = rememberCommand { repo.logout() }
+                DockButton(stringResource(R.string.sign_out), signOut, "offline_sign_out", primary = false)
+            },
+        )
+        is Screen.Login -> LoginScreen(viewModel { LoginViewModel(repo, container.api) }, screen.expired)
+        Screen.Home -> if (user != null) {
+            HomeScreen(
+                vm = viewModel { HomeViewModel(repo) },
+                user = user,
+                room = roomGame.room,
+                openRoom = { roomGame.room?.let { app.open(Navigation.roomScreen(it)) } },
+                openProfile = { app.open(Screen.Profile) },
+            )
         }
-        Text(stringResource(R.string.scaffold_note), style = MaterialTheme.typography.bodySmall)
+        is Screen.Lobby -> {
+            val room = roomGame.room
+            if (user != null && room != null && room.number == screen.number) {
+                LobbyScreen(viewModel { LobbyViewModel(repo) }, room, user.id, onHome = app::back)
+            }
+        }
+        is Screen.Game -> {
+            val vm: LobbyViewModel = viewModel { LobbyViewModel(repo) }
+            val command by vm.command.collectAsStateWithLifecycle()
+            GameContent(roomGame.game?.takeIf { it.roomNumber == screen.number }, command, app::back, vm::leave)
+        }
+        Screen.Profile -> if (user != null) {
+            ProfileScreen(
+                viewModel(key = "profile-${user.id}") {
+                    ProfileViewModel(repo, user.nickname)
+                },
+                user,
+                app::back,
+            )
+        }
     }
 }
 
-@Preview(widthDp = 667, heightDp = 375)
+/** A click handler that runs [block] in the composition's scope (for commands that cannot fail, like sign-out). */
 @Composable
-private fun AppRootPreview() {
-    CatIslandTheme { AppRoot() }
+private fun rememberCommand(block: suspend () -> Unit): () -> Unit {
+    val scope = rememberCoroutineScope()
+    return { scope.launch { block() } }
+}
+
+/** Shown while the socket is down after a failure: the state may be stale until the reconnect's snapshot arrives. */
+@Composable
+private fun ConnectionBanner(container: AppContainer, modifier: Modifier) {
+    val state by container.repository.connection.collectAsStateWithLifecycle()
+    val down = when (val s = state) {
+        is ConnectionState.Waiting -> true
+        is ConnectionState.Connecting -> s.attempt > 0
+        else -> false
+    }
+    if (!down) return
+    Surface(
+        color = MaterialTheme.colorScheme.secondary,
+        shape = MaterialTheme.shapes.small,
+        modifier = modifier
+            .safeDrawingPadding()
+            .padding(top = 4.dp)
+            .testTag("connection_banner")
+            .semantics { liveRegion = LiveRegionMode.Polite },
+    ) {
+        Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.conn_reconnecting))
+            TextButton(onClick = container.repository::reconnectNow) {
+                Text(stringResource(R.string.conn_retry_now), color = MaterialTheme.colorScheme.onSecondary)
+            }
+        }
+    }
+}
+
+private fun noticeText(notice: Notice): Int = when (notice) {
+    Notice.RoomEndedAway -> R.string.notice_ended_away
+    is Notice.RoomClosed -> when (notice.reason) {
+        CloseReason.OWNER_LEFT -> R.string.notice_owner_left
+        CloseReason.IDLE -> R.string.notice_idle
+        CloseReason.FINISHED -> R.string.notice_finished
+        CloseReason.ABANDONED, CloseReason.QUARANTINED, CloseReason.UNKNOWN -> R.string.notice_room_closed
+    }
 }
