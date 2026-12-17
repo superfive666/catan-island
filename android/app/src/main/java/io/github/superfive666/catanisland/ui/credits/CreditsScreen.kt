@@ -69,7 +69,7 @@ fun CreditsScreen(onBack: () -> Unit) {
 private fun CreditEntry(credit: Credit, tag: String) {
     val uri = LocalUriHandler.current
     Column(
-        Modifier.fillMaxWidth().parchmentTile(selected = credit.license.attribution).padding(8.dp).testTag(tag),
+        Modifier.fillMaxWidth().parchmentTile(framed = credit.license.attribution).padding(8.dp).testTag(tag),
         verticalArrangement = Arrangement.spacedBy(1.dp),
     ) {
         Text(credit.use, fontWeight = FontWeight.Bold, color = MaterialInk.Ink, fontSize = 13.sp)

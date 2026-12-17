@@ -4,8 +4,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,21 +25,35 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,17 +66,20 @@ import io.github.superfive666.catanisland.ui.art.MaterialInk
 import io.github.superfive666.catanisland.ui.art.MaterialPanel
 import io.github.superfive666.catanisland.ui.art.Scene
 import io.github.superfive666.catanisland.ui.art.SceneBackdrop
+import io.github.superfive666.catanisland.ui.art.castShadow
 import io.github.superfive666.catanisland.ui.art.engraved
+import io.github.superfive666.catanisland.ui.art.raised
+import io.github.superfive666.catanisland.ui.art.rememberMaterial
 import io.github.superfive666.catanisland.ui.common.DockButton
-import io.github.superfive666.catanisland.ui.game.board.IslandPalette
 import io.github.superfive666.catanisland.ui.theme.CinzelFamily
 import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * The results, landscape: standings on the left (every hand and VP card revealed at game over), the winner and
- * Home in the dock. Shown by the table at `game_over` and kept as its own screen after the room closes.
- * [winner] is the view's, or the `room.closed` result's; [reason] is known from the close only.
+ * The results, landscape: standings on the left (every hand and VP card revealed at game over), and on the right,
+ * standing in the open dusk sky, a cast-brass medal, the winner's name in large brass letters and Home. Shown by the
+ * table at `game_over` and kept as its own screen after the room closes. [winner] is the view's, or the
+ * `room.closed` result's; [reason] is known from the close only.
  */
 @Composable
 fun GameOverContent(view: GameView, winner: Int?, reason: GameEndReason?, onHome: () -> Unit) {
@@ -71,31 +87,42 @@ fun GameOverContent(view: GameView, winner: Int?, reason: GameEndReason?, onHome
     SceneBackdrop(Scene.DUSK, Modifier.fillMaxSize().testTag("game_over")) {
         Row(Modifier.fillMaxSize().safeDrawingPadding()) {
             Column(
-                Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                Modifier
+                    .width(STANDINGS_WIDTH)
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 12.dp, top = 10.dp, bottom = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 lines.forEach { StandingRow(view, it) }
             }
-            MaterialPanel(
-                Material.WALNUT,
-                Modifier.width(236.dp).fillMaxHeight().padding(top = 10.dp, bottom = 10.dp, end = 10.dp),
-                shape = RoundedCornerShape(14.dp),
-                rim = true,
-                shadow = 10.dp,
-            ) {
-                Column(
-                    Modifier.fillMaxSize().padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    WinnerBadge(view, winner)
-                    if (reason == GameEndReason.ROUND_LIMIT) {
-                        Text(
-                            stringResource(R.string.results_round_limit),
-                            style = MaterialTheme.typography.bodySmall,
-                            textAlign = TextAlign.Center,
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .drawBehind {
+                        // Evening shade behind the medal, so the brass letters stand out against the pale sky.
+                        drawRect(
+                            Brush.radialGradient(
+                                listOf(Color(0xFF2A1408).copy(alpha = 0.42f), Color.Transparent),
+                                center = Offset(size.width / 2, size.height * 0.48f),
+                                radius = size.minDimension * 0.62f,
+                            ),
                         )
                     }
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                WinnerBadge(view, winner)
+                if (reason == GameEndReason.ROUND_LIMIT) {
+                    Text(
+                        stringResource(R.string.results_round_limit),
+                        style = MaterialTheme.typography.bodySmall.merge(raised(MaterialInk.Cream)),
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                Box(Modifier.width(220.dp)) {
                     DockButton(stringResource(R.string.lobby_home), onHome, "results_home")
                 }
             }
@@ -103,7 +130,18 @@ fun GameOverContent(view: GameView, winner: Int?, reason: GameEndReason?, onHome
     }
 }
 
-/** The winner's name with a small pop (the only celebration: short, and never in the way). */
+private val STANDINGS_WIDTH = 440.dp
+
+/** Polished brass as a text fill: a bright band near the top of the letters, deeper toward their feet. */
+private val BrassLetters = Brush.verticalGradient(
+    0f to Color(0xFFFFF0C0),
+    0.35f to Color(0xFFF2C766),
+    0.6f to Color(0xFFC08A30),
+    0.85f to Color(0xFFE7B95A),
+    1f to Color(0xFF9A6A24),
+)
+
+/** The medal, then the winner's name in large brass letters, then the verdict, with a small pop. */
 @Composable
 private fun WinnerBadge(view: GameView, winner: Int?) {
     val pop = remember { Animatable(0.6f) }
@@ -118,16 +156,30 @@ private fun WinnerBadge(view: GameView, winner: Int?) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Medal()
+        if (winner != null) {
+            Text(
+                nameOf(view, winner),
+                style = TextStyle(
+                    brush = BrassLetters,
+                    shadow = Shadow(Color(0xFF1E0F04), Offset(2f, 4f), 10f),
+                ),
+                fontFamily = CinzelFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 44.sp,
+                lineHeight = 48.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.testTag("results_winner_name"),
+            )
+        }
         Text(
             text,
-            style = TextStyle(
-                color = Color(0xFFFFE2A0),
-                shadow = Shadow(Color(0xFF2A1808), Offset(2f, 4f), 6f),
-            ),
+            style = raised(MaterialInk.Cream),
             fontFamily = CinzelFamily,
             fontWeight = FontWeight.Bold,
-            fontSize = 30.sp,
-            lineHeight = 34.sp,
+            fontSize = 20.sp,
+            lineHeight = 26.sp,
             textAlign = TextAlign.Center,
             modifier = Modifier.testTag("results_winner"),
         )
@@ -140,7 +192,6 @@ private fun StandingRow(view: GameView, s: Standing) {
         Material.PARCHMENT,
         Modifier
             .fillMaxWidth()
-            .then(if (s.winner) Modifier.border(2.dp, IslandPalette.Highlight, RoundedCornerShape(10.dp)) else Modifier)
             .testTag("results_seat_${s.seat}"),
         rim = s.winner,
         shadow = if (s.winner) 10.dp else 6.dp,
@@ -178,7 +229,7 @@ private fun StandingRow(view: GameView, s: Standing) {
                             it to hand.count(it)
                         },
                         Modifier.testTag("results_seat_${s.seat}_hand"),
-                        width = 20.dp,
+                        width = 26.dp,
                     )
                 }
             }
@@ -194,58 +245,183 @@ private fun StandingRow(view: GameView, s: Standing) {
     }
 }
 
-/** A cast brass medallion on a red ribbon, over the winner's name. */
+/**
+ * A cast medallion in the same polished brass as the buttons, hung from a silk ribbon on a brass ring: a reeded
+ * rim with a bevel lit from the top left, a sunken field, and a raised laurel and a "I" struck into it.
+ */
 @Composable
 private fun Medal() {
-    Canvas(Modifier.size(width = 72.dp, height = 78.dp)) {
-        val c = Offset(size.width / 2, size.height * 0.6f)
-        val r = size.width * 0.36f
-        val ribbon = Color(0xFF9C1C12)
-        listOf(-1f, 1f).forEach { side ->
-            val tail = Path().apply {
-                moveTo(c.x + side * r * 0.15f, c.y)
-                lineTo(c.x + side * r * 0.95f, 0f)
-                lineTo(c.x + side * r * 0.35f, 0f)
-                lineTo(c.x - side * r * 0.2f, c.y - r * 0.4f)
-                close()
-            }
-            drawPath(tail, ribbon)
-            drawPath(tail, Color.Black.copy(alpha = if (side > 0) 0.25f else 0f))
+    val brass = rememberMaterial(Material.BRASS)
+    val measurer = rememberTextMeasurer()
+    Canvas(Modifier.size(width = 112.dp, height = 128.dp)) {
+        val c = Offset(size.width / 2, size.height * 0.62f)
+        val r = size.width * 0.38f
+        ribbon(c, r)
+        // The ring the ribbon passes through.
+        val ring = c - Offset(0f, r * 1.08f)
+        drawCircle(MaterialInk.BrassDark, r * 0.13f, ring, style = Stroke(r * 0.07f))
+        drawCircle(MaterialInk.BrassLight, r * 0.13f, ring - Offset(1f, 1f), style = Stroke(r * 0.03f))
+        val disc = Path().apply { addOval(Rect(c, r)) }
+        castShadow(disc, Offset(r * 0.08f, r * 0.14f), r * 0.14f, 0.55f)
+        drawMetal(disc, brass, c, r)
+        // Reeding: fine ribs around the rim, lit on the upper left and in shade below.
+        for (i in 0 until REEDS) {
+            val a = (i * 2 * Math.PI / REEDS).toFloat()
+            val dir = Offset(cos(a), sin(a))
+            val lit = (-dir.x - dir.y) / 1.4142f
+            drawLine(
+                if (lit > 0) Color.White.copy(alpha = 0.18f + 0.3f * lit) else Color.Black.copy(alpha = -0.35f * lit),
+                c + dir * (r * 0.9f),
+                c + dir * (r * 0.99f),
+                r * 0.022f,
+            )
         }
-        drawCircle(Color.Black.copy(alpha = 0.4f), r, c + Offset(r * 0.08f, r * 0.12f))
+        // The sunken field: dark lip on the lit side, bright lip on the far side.
+        val field = r * 0.78f
         drawCircle(
             Brush.radialGradient(
-                listOf(MaterialInk.BrassLight, MaterialInk.BrassMid, MaterialInk.BrassDark),
-                center = c - Offset(r * 0.4f, r * 0.45f),
-                radius = r * 2f,
+                listOf(Color(0xFF7A5420).copy(alpha = 0.35f), Color.Transparent),
+                center = c + Offset(field * 0.2f, field * 0.2f),
+                radius = field * 1.2f,
+            ),
+            field,
+            c,
+        )
+        drawArc(
+            Color(0xFF4A3010).copy(alpha = 0.7f),
+            150f,
+            180f,
+            false,
+            topLeft = c - Offset(field, field),
+            size = Size(field * 2, field * 2),
+            style = Stroke(r * 0.05f),
+        )
+        drawArc(
+            Color(0xFFFFF2C4).copy(alpha = 0.85f),
+            -30f,
+            180f,
+            false,
+            topLeft = c - Offset(field, field),
+            size = Size(field * 2, field * 2),
+            style = Stroke(r * 0.035f),
+        )
+        laurel(c, field * 0.82f, r)
+        struck(measurer, "I", c - Offset(0f, r * 0.04f), r * 0.7f)
+        // The key light's highlight on the polished face.
+        drawCircle(
+            Brush.radialGradient(
+                listOf(Color.White.copy(alpha = 0.5f), Color.Transparent),
+                center = c - Offset(r * 0.42f, r * 0.45f),
+                radius = r * 0.55f,
             ),
             r,
             c,
         )
-        drawCircle(MaterialInk.BrassDark, r * 0.78f, c, style = Stroke(r * 0.06f))
-        drawCircle(Color.White.copy(alpha = 0.35f), r * 0.82f, c - Offset(1.5f, 1.5f), style = Stroke(r * 0.03f))
-        val star = Path().apply {
-            for (i in 0 until STAR_POINTS * 2) {
-                val a = Math.toRadians(-90.0 + i * 180.0 / STAR_POINTS)
-                val rr = if (i % 2 == 0) r * 0.5f else r * 0.22f
-                val p = c + Offset(cos(a).toFloat() * rr, sin(a).toFloat() * rr)
-                if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y)
-            }
-            close()
-        }
-        drawPath(star, MaterialInk.BrassDark, style = Stroke(r * 0.05f))
-        drawPath(
-            star,
-            Brush.linearGradient(
-                listOf(MaterialInk.BrassLight, MaterialInk.BrassMid),
-                c - Offset(r, r),
-                c + Offset(r, r),
-            ),
-        )
     }
 }
 
-private const val STAR_POINTS = 5
+private const val REEDS = 72
+
+/** Brass on [path] (a disc of radius [r] at [c]): metal gradient, the brass photo for grain, a bevelled edge. */
+private fun DrawScope.drawMetal(path: Path, texture: ImageBitmap?, c: Offset, r: Float) {
+    drawPath(
+        path,
+        Brush.linearGradient(
+            0f to Color(0xFFFFEDB0),
+            0.3f to Color(0xFFE6B654),
+            0.62f to Color(0xFFB07A2A),
+            0.85f to Color(0xFFD8A448),
+            1f to Color(0xFF8A5E1E),
+            start = c - Offset(r, r),
+            end = c + Offset(r, r),
+        ),
+    )
+    if (texture != null) {
+        drawPath(
+            path,
+            ShaderBrush(ImageShader(texture, TileMode.Repeated, TileMode.Repeated)),
+            alpha = 0.22f,
+            blendMode = BlendMode.Multiply,
+        )
+    }
+    drawCircle(
+        Brush.linearGradient(
+            listOf(Color.White.copy(alpha = 0.7f), Color.Transparent, Color(0xFF3A240A).copy(alpha = 0.7f)),
+            start = c - Offset(r, r),
+            end = c + Offset(r, r),
+        ),
+        r * 0.985f,
+        c,
+        style = Stroke(r * 0.04f),
+    )
+}
+
+/** Two silk tails in the deep red of a prize ribbon, each folded once (one half in shade) with a stitched edge. */
+private fun DrawScope.ribbon(c: Offset, r: Float) {
+    val silk = Color(0xFF8E1A14)
+    listOf(-1f, 1f).forEach { side ->
+        val tail = Path().apply {
+            moveTo(c.x + side * r * 0.08f, c.y - r * 1.05f)
+            lineTo(c.x + side * r * 0.95f, 0f)
+            lineTo(c.x + side * r * 0.42f, 0f)
+            lineTo(c.x - side * r * 0.32f, c.y - r * 1.05f)
+            close()
+        }
+        castShadow(tail, Offset(r * 0.05f, r * 0.08f), r * 0.08f, 0.4f)
+        val b = tail.getBounds()
+        drawPath(
+            tail,
+            Brush.horizontalGradient(
+                listOf(
+                    lerp(silk, Color.White, 0.18f),
+                    silk,
+                    lerp(silk, Color.Black, if (side > 0) 0.45f else 0.25f),
+                ),
+                b.left,
+                b.right,
+            ),
+        )
+        drawPath(tail, Color(0xFFE8B850).copy(alpha = 0.55f), style = Stroke(r * 0.025f))
+    }
+}
+
+/** A raised laurel around the lower half of the field: pairs of leaves along an arc, each lit on its upper edge. */
+private fun DrawScope.laurel(c: Offset, radius: Float, r: Float) {
+    listOf(-1f, 1f).forEach { side ->
+        for (i in 0 until LEAVES) {
+            val a = Math.toRadians(100.0 + side * (18.0 + i * 15.0)).toFloat()
+            val p = c + Offset(cos(a), sin(a)) * radius
+            val leaf = Path().apply { addOval(Rect(p - Offset(r * 0.05f, r * 0.1f), p + Offset(r * 0.05f, r * 0.1f))) }
+            rotate(Math.toDegrees(a.toDouble()).toFloat() + 90f + side * 25f, p) {
+                drawPath(leaf, Color(0xFF6E4A16).copy(alpha = 0.6f), style = Stroke(r * 0.02f))
+                drawPath(
+                    leaf,
+                    Brush.linearGradient(
+                        listOf(Color(0xFFFFE6A0), Color(0xFFB8832E)),
+                        p - Offset(r * 0.05f, r * 0.1f),
+                        p + Offset(r * 0.05f, r * 0.1f),
+                    ),
+                )
+            }
+        }
+    }
+}
+
+private const val LEAVES = 5
+
+/** [value] struck into the brass: a dark cut below and right, the raised letter lit from the top left. */
+private fun DrawScope.struck(measurer: TextMeasurer, value: String, center: Offset, sizePx: Float) {
+    fun draw(color: Color, shift: Offset) {
+        val layout = measurer.measure(
+            value,
+            TextStyle(color = color, fontSize = sizePx.toSp(), fontFamily = CinzelFamily, fontWeight = FontWeight.Bold),
+        )
+        drawText(layout, topLeft = center + shift - Offset(layout.size.width / 2f, layout.size.height / 2f))
+    }
+    draw(Color(0xFF4A3010).copy(alpha = 0.75f), Offset(sizePx * 0.04f, sizePx * 0.05f))
+    draw(Color(0xFFFFF0C0), Offset(-sizePx * 0.02f, -sizePx * 0.02f))
+    draw(Color(0xFFD9A644), Offset.Zero)
+}
 
 @Composable
 private fun breakdown(s: Standing): String = buildList {
