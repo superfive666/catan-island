@@ -1,5 +1,6 @@
 package io.github.superfive666.catanisland.testing
 
+import io.github.superfive666.catanisland.data.net.ActionRequest
 import io.github.superfive666.catanisland.data.net.AuthConfig
 import io.github.superfive666.catanisland.data.net.ErrorBody
 import io.github.superfive666.catanisland.data.net.ErrorCode
@@ -39,11 +40,17 @@ import okhttp3.mockwebserver.RecordedRequest
  * An in-memory server speaking the REST + WebSocket contract for auth, profile and rooms (the local mock server
  * the client tests run against). It follows the contract's semantics: dev login, one active room per user, 404 for
  * non-members, owner-only routes (403), 409 conflicts, and `room.state` pushes to every connected member after each
- * change. Starting a game pushes the `WsMessage.game-state-main` fixture view.
+ * change. Starting a game pushes the `WsMessage.game-state-main` fixture view, or, when [scripted], runs a
+ * [FakeGame] behind the action route and pushes each seat its own view after every step.
  *
  * Test hooks ([joinAs], [closeRoom], [dropSockets]) play the other players and the server's own events.
  */
-class FakeServer(private val devLogin: Boolean = true, private val googleClientId: String = "") {
+class FakeServer(
+    private val devLogin: Boolean = true,
+    private val googleClientId: String = "",
+    /** Started rooms play a [FakeGame] (actions, bots, pushes) instead of the static fixture view. */
+    private val scripted: Boolean = false,
+) {
     val web = MockWebServer()
     private val lock = Any()
     private val users = mutableMapOf<String, FakeUser>() // by token
@@ -55,6 +62,10 @@ class FakeServer(private val devLogin: Boolean = true, private val googleClientI
     /** Delays the logout answer (the session is revoked at once), to race other calls against a logout. */
     @Volatile
     var logoutDelayMs = 0L
+
+    /** While true, WebSocket upgrades fail (503): the realtime channel is down, REST still answers. */
+    @Volatile
+    var realtimeDown = false
 
     /** Every request seen, as "METHOD /path", oldest first. */
     val calls: MutableList<String> = CopyOnWriteArrayList()
@@ -102,6 +113,11 @@ class FakeServer(private val devLogin: Boolean = true, private val googleClientI
         room.members().forEach { sockets[it]?.send("room.closed", data) }
     }
 
+    /** Runs [block] on [number]'s scripted game under the server lock (pushes go out as it steps). */
+    fun <T> withGame(number: String, block: (FakeGame) -> T): T = synchronized(lock) {
+        block(rooms.getValue(number).game ?: error("room $number has no scripted game"))
+    }
+
     /** Closes every server-side socket (a server restart or network drop); clients reconnect. */
     fun dropSockets() = synchronized(lock) {
         sockets.values.forEach { it.socket.close(GOING_AWAY, "restart") }
@@ -120,10 +136,16 @@ class FakeServer(private val devLogin: Boolean = true, private val googleClientI
         val method = request.method!!
         if (path == "/api/v1/auth/config") return ok(AuthConfig(googleClientId, devLogin), AuthConfig.serializer())
         if (path == "/api/v1/auth/dev" && method == "POST") return devLogin(request)
+        if (path == "/api/v1/island") {
+            return MockResponse().setHeader(
+                "Content-Type",
+                "application/json",
+            ).setBody(Fixtures.readContract("island.json"))
+        }
         val user = request.getHeader("Authorization")?.removePrefix("Bearer ")?.let { users[it] }
             ?: return error(401, ErrorCode.UNAUTHENTICATED)
         return when {
-            path == "/api/v1/ws" -> upgrade(user)
+            path == "/api/v1/ws" -> if (realtimeDown) error(503, ErrorCode.UNAVAILABLE) else upgrade(user)
             path == "/api/v1/auth/logout" -> {
                 users.values.remove(user)
                 MockResponse().setResponseCode(204).setHeadersDelay(logoutDelayMs, TimeUnit.MILLISECONDS)
@@ -150,16 +172,32 @@ class FakeServer(private val devLogin: Boolean = true, private val googleClientI
             "bots" -> ownerOpen(user, room) { addBot(it) }
             "start" -> ownerOpen(user, room) { start(it) }
             "game" -> if (room.status == RoomStatus.PLAYING) {
-                MockResponse().setHeader("Content-Type", "application/json").setBody(gameStateJson().toString())
+                MockResponse().setHeader("Content-Type", "application/json").setBody(room.gameJson(user.id).toString())
             } else {
                 error(404, ErrorCode.NOT_FOUND)
             }
+            "game/actions" -> act(user, room, request)
             else -> if (parts.size == 3 && parts[1] == "seats" && method == "DELETE") {
                 ownerOpen(user, room) { removeBot(it, parts[2].toInt()) }
             } else {
                 error(404, ErrorCode.NOT_FOUND)
             }
         }
+    }
+
+    private fun act(user: FakeUser, room: FakeRoom, request: RecordedRequest): MockResponse {
+        val game = room.game ?: return error(404, ErrorCode.NOT_FOUND)
+        val body =
+            runCatching { Wire.requestJson.decodeFromString(ActionRequest.serializer(), request.body.readUtf8()) }
+                .getOrNull() ?: return error(400, ErrorCode.INVALID_ARGUMENT)
+        if (body.expectedVersion != game.version) return error(409, ErrorCode.VERSION_CONFLICT)
+        val seat = room.seats.indexOfFirst { it.userId == user.id }
+        when (val code = game.apply(seat, body.action)) {
+            null -> Unit
+            ErrorCode.NOT_YOUR_TURN -> return error(403, code)
+            else -> return error(422, code)
+        }
+        return MockResponse().setHeader("Content-Type", "application/json").setBody(room.gameJson(user.id).toString())
     }
 
     private fun devLogin(request: RecordedRequest): MockResponse {
@@ -249,7 +287,7 @@ class FakeServer(private val devLogin: Boolean = true, private val googleClientI
         if (room.status != RoomStatus.OPEN) return error(409, ErrorCode.ROOM_NOT_OPEN)
         change(room)?.let { return error(409, it) }
         pushRoom(room)
-        if (room.status == RoomStatus.PLAYING) room.members().forEach { sockets[it]?.sendGame() }
+        if (room.status == RoomStatus.PLAYING) pushGame(room)
         return ok(room.toRoom(), Room.serializer())
     }
 
@@ -269,6 +307,13 @@ class FakeServer(private val devLogin: Boolean = true, private val googleClientI
     private fun start(room: FakeRoom): ErrorCode? {
         room.seats.replaceAll { if (it.kind == SeatKind.EMPTY) SeatState(SeatKind.BOT, null, "Bot") else it }
         room.status = RoomStatus.PLAYING
+        if (scripted) {
+            room.game = FakeGame(
+                FakeGame.island(),
+                room.seats.map { it.nickname ?: "Bot" },
+                room.seats.indices.filter { room.seats[it].kind == SeatKind.HUMAN }.toSet(),
+            ) { pushGame(room) }
+        }
         return null
     }
 
@@ -282,7 +327,7 @@ class FakeServer(private val devLogin: Boolean = true, private val googleClientI
                 peer.send("hello", Wire.json.encodeToJsonElement(WsHello.serializer(), WsHello(user.id, NOW)))
                 val room = currentOf(user) ?: return@synchronized
                 pushRoom(room) // `connected` changed for everyone, and this connection's room.state is next
-                if (room.status == RoomStatus.PLAYING) peer.sendGame()
+                if (room.status == RoomStatus.PLAYING) peer.send("game.state", room.gameJson(user.id))
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = forget(webSocket)
@@ -300,7 +345,7 @@ class FakeServer(private val devLogin: Boolean = true, private val googleClientI
         room.members().forEach { sockets[it]?.send("room.state", data) }
     }
 
-    private fun Peer.sendGame() = send("game.state", gameStateJson())
+    private fun pushGame(room: FakeRoom) = room.members().forEach { sockets[it]?.send("game.state", room.gameJson(it)) }
 
     private inner class Peer(val socket: WebSocket) {
         private var seq = 0
@@ -327,8 +372,23 @@ class FakeServer(private val devLogin: Boolean = true, private val googleClientI
         val maxRounds: Int,
         val seats: MutableList<SeatState>,
         var status: RoomStatus = RoomStatus.OPEN,
+        var game: FakeGame? = null,
     ) {
         fun members(): Set<Long> = seats.mapNotNull { it.userId }.toSet()
+
+        /** [userId]'s `game.state` data: their seat's scripted view, or the fixture. */
+        fun gameJson(userId: Long): JsonElement {
+            val g = game ?: return gameStateJson()
+            return Wire.json.encodeToJsonElement(
+                WsGameState.serializer(),
+                g.stateFor(
+                    seats.indexOfFirst {
+                        it.userId ==
+                            userId
+                    },
+                ),
+            )
+        }
 
         fun toRoom() = Room(
             number = number,

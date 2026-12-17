@@ -71,15 +71,81 @@
     <string name="lobby_leave">Leave room</string>
     <string name="lobby_starting">Starting the game…</string>
 
-    <!-- Game placeholder -->
-    <string name="game_title">Game in progress</string>
-    <string name="game_round">Round %1$d of %2$d</string>
-    <string name="game_setup">Setting up the island</string>
-    <string name="game_waiting">Waiting for the game…</string>
-    <string name="game_table_note">The island table arrives in the next update.</string>
+    <!-- Game table -->
     <string name="game_leave">Leave game</string>
     <string name="game_leave_confirm_title">Leave the game?</string>
     <string name="game_leave_confirm_body">A bot takes over your seat for the rest of the game. You can\'t come back.</string>
+    <string name="game_board_description">The island</string>
+    <string name="game_fit">Fit</string>
+    <string name="game_loading">Waiting for the table…</string>
+    <string name="game_island_failed">Couldn\'t load the island.</string>
+    <string name="game_stalled_title">Lost touch with the table</string>
+    <string name="game_stalled_body">No update for a while. Your seat is kept; the server plays it if your time runs out.</string>
+    <string name="game_round">Round %1$d of %2$d</string>
+    <string name="game_setup_round">Setup · pass %1$d of 2</string>
+    <string name="game_over_banner">Game over</string>
+    <string name="game_timer">%1$d:%2$02d</string>
+    <string name="game_you">You</string>
+    <string name="game_bot">Bot</string>
+    <string name="game_auto">Auto</string>
+    <string name="game_discarding">Discarding</string>
+    <string name="game_player_vp">VP %1$d</string>
+    <string name="game_player_cards">Hand %1$d · Dev %2$d</string>
+    <string name="game_player_army">Knights %1$d · Road %2$d</string>
+    <string name="game_hand">Your hand</string>
+    <string name="game_dice_description">Last roll: %1$d + %2$d</string>
+    <string name="game_dice_none">No roll yet</string>
+
+    <!-- Status line: the local player\'s decision -->
+    <string name="status_place_settlement">Pick a corner for a settlement</string>
+    <string name="status_place_road">Pick a path for your road</string>
+    <string name="status_roll">Your turn: roll the dice</string>
+    <string name="status_main">Your turn: end it when ready</string>
+    <string name="status_robber">Move the robber: pick a tile</string>
+    <string name="status_winner">%1$s wins</string>
+
+    <!-- Status line: watching someone else -->
+    <string name="watch_settlement">%1$s is placing a settlement</string>
+    <string name="watch_road">%1$s is placing a road</string>
+    <string name="watch_roll">%1$s is about to roll</string>
+    <string name="watch_discard">Waiting for %1$s to discard</string>
+    <string name="watch_robber">%1$s is moving the robber</string>
+    <string name="watch_turn">%1$s\'s turn</string>
+
+    <!-- Dock -->
+    <string name="dock_place_settlement">Place settlement</string>
+    <string name="dock_place_road">Place road</string>
+    <string name="dock_pick_hint">Tap the island to choose; pinch to zoom.</string>
+    <string name="dock_roll">Roll dice</string>
+    <string name="dock_end_turn">End turn</string>
+    <string name="dock_cards">Play a card</string>
+    <string name="dock_cards_soon">Cards, building and trading arrive in the next update.</string>
+    <string name="dock_discard">Discard %1$d of %2$d</string>
+    <string name="dock_discard_less">One fewer %1$s</string>
+    <string name="dock_discard_more">One more %1$s</string>
+    <string name="dock_robber_here">Move the robber here</string>
+    <string name="dock_robber_pick">Pick a tile first.</string>
+    <string name="dock_watching">You\'re watching. Your controls light up when it\'s your move.</string>
+    <string name="dock_game_over">The game is over. Results open on the home screen.</string>
+
+    <!-- Resources -->
+    <string name="res_brick">brick</string>
+    <string name="res_lumber">lumber</string>
+    <string name="res_wool">wool</string>
+    <string name="res_grain">grain</string>
+    <string name="res_ore">ore</string>
+    <string name="res_unknown">card</string>
+
+    <!-- Flash notices (events; the table itself is the truth) -->
+    <string name="flash_produced_you">You collect %1$s</string>
+    <string name="flash_produced">%1$s collects %2$s</string>
+    <string name="flash_nothing">No one collects this roll</string>
+    <string name="flash_stole_you">You took a %1$s from %2$s</string>
+    <string name="flash_stolen_from_you">%1$s took your %2$s</string>
+    <string name="flash_stolen">%1$s took a card from %2$s</string>
+    <string name="flash_discarded">%1$s discarded %2$d</string>
+    <string name="flash_auto">%1$s was played by the server</string>
+    <string name="flash_cards">%1$d %2$s</string>
 
     <!-- Profile -->
     <string name="profile_title">Profile</string>
@@ -118,4 +184,18 @@
     <string name="err_unavailable">The server is busy. Try again soon.</string>
     <string name="err_internal">Something went wrong on the server.</string>
     <string name="err_unexpected">Something went wrong.</string>
+
+    <!-- Counted phrases -->
+    <plurals name="game_timer_description">
+        <item quantity="one">Time left: %1$d second</item>
+        <item quantity="other">Time left: %1$d seconds</item>
+    </plurals>
+    <plurals name="status_discard">
+        <item quantity="one">Discard %1$d card</item>
+        <item quantity="other">Discard %1$d cards</item>
+    </plurals>
+    <plurals name="dock_steal_from">
+        <item quantity="one">Rob %1$s (%2$d card)</item>
+        <item quantity="other">Rob %1$s (%2$d cards)</item>
+    </plurals>
 </resources>

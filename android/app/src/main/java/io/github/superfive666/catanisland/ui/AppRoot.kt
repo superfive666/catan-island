@@ -37,7 +37,8 @@ import io.github.superfive666.catanisland.data.net.CloseReason
 import io.github.superfive666.catanisland.data.net.ConnectionState
 import io.github.superfive666.catanisland.ui.common.DockButton
 import io.github.superfive666.catanisland.ui.common.LandscapeFrame
-import io.github.superfive666.catanisland.ui.game.GameContent
+import io.github.superfive666.catanisland.ui.game.GameScreen
+import io.github.superfive666.catanisland.ui.game.GameViewModel
 import io.github.superfive666.catanisland.ui.home.HomeScreen
 import io.github.superfive666.catanisland.ui.home.HomeViewModel
 import io.github.superfive666.catanisland.ui.lobby.LobbyScreen
@@ -107,11 +108,12 @@ private fun ScreenContent(screen: Screen, container: AppContainer, auth: AuthSta
                 LobbyScreen(viewModel { LobbyViewModel(repo) }, room, user.id, onHome = app::back)
             }
         }
-        is Screen.Game -> {
-            val vm: LobbyViewModel = viewModel { LobbyViewModel(repo) }
-            val command by vm.command.collectAsStateWithLifecycle()
-            GameContent(roomGame.game?.takeIf { it.roomNumber == screen.number }, command, app::back, vm::leave)
-        }
+        is Screen.Game -> GameScreen(
+            viewModel(key = "game-${screen.number}") {
+                GameViewModel(repo, screen.number)
+            },
+            app::back,
+        )
         Screen.Profile -> if (user != null) {
             ProfileScreen(
                 viewModel(key = "profile-${user.id}") {

@@ -1,9 +1,25 @@
 package io.github.superfive666.catanisland.ui.game
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -13,71 +29,338 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.superfive666.catanisland.R
-import io.github.superfive666.catanisland.data.GameFeed
+import io.github.superfive666.catanisland.data.net.GameView
+import io.github.superfive666.catanisland.data.net.Resource
 import io.github.superfive666.catanisland.ui.common.CommandState
 import io.github.superfive666.catanisland.ui.common.DockButton
 import io.github.superfive666.catanisland.ui.common.ErrorLine
-import io.github.superfive666.catanisland.ui.common.LandscapeFrame
+import io.github.superfive666.catanisland.ui.game.board.IslandBoard
+import io.github.superfive666.catanisland.ui.game.board.IslandPalette
+import io.github.superfive666.catanisland.ui.theme.IslandColors
 
-/**
- * Placeholder for the island table (next phase): it already renders purely from the latest pushed view, so the
- * navigation shell, reconnects and `room.closed` are exercised end to end. Home keeps the seat; Leave gives it to a
- * bot for good (GAME-RULES §10), after a confirmation.
- */
+/** The island table, bound to its ViewModel. Home keeps the seat; Leave gives it to a bot for good. */
 @Composable
-fun GameContent(game: GameFeed?, command: CommandState, onHome: () -> Unit, onLeave: () -> Unit) {
-    var confirmLeave by rememberSaveable { mutableStateOf(false) }
-    LandscapeFrame(
-        stage = {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    stringResource(R.string.game_title),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                val view = game?.state?.view
-                Text(
-                    when {
-                        view == null -> stringResource(R.string.game_waiting)
-                        view.round == 0 -> stringResource(R.string.game_setup)
-                        else -> stringResource(R.string.game_round, view.round, view.maxRounds)
-                    },
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.testTag("game_status"),
-                )
-                Text(stringResource(R.string.game_table_note), color = MaterialTheme.colorScheme.onBackground)
-            }
-        },
-        dock = {
-            DockButton(stringResource(R.string.lobby_home), onHome, "game_home", primary = false)
-            DockButton(stringResource(R.string.game_leave), { confirmLeave = true }, "game_leave", !command.busy, false)
-            ErrorLine(command.error, tag = "game_error")
-        },
-    )
-    if (confirmLeave) {
-        AlertDialog(
-            onDismissRequest = { confirmLeave = false },
-            title = { Text(stringResource(R.string.game_leave_confirm_title)) },
-            text = { Text(stringResource(R.string.game_leave_confirm_body)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmLeave = false
-                        onLeave()
-                    },
-                    modifier = Modifier.testTag("game_leave_confirm"),
-                ) { Text(stringResource(R.string.game_leave)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmLeave = false }) { Text(stringResource(R.string.cancel)) }
-            },
+fun GameScreen(vm: GameViewModel, onHome: () -> Unit) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    val command by vm.command.collectAsStateWithLifecycle()
+    GameContent(state, command, GameActions.of(vm, onHome))
+}
+
+/** Every callback of the table, so [GameContent] stays a pure function of state (and testable without a server). */
+data class GameActions(
+    val select: (Target) -> Unit = {},
+    val confirmPlacement: () -> Unit = {},
+    val roll: () -> Unit = {},
+    val endTurn: () -> Unit = {},
+    val adjustDiscard: (Resource, Int) -> Unit = { _, _ -> },
+    val submitDiscard: () -> Unit = {},
+    val moveRobber: (Int) -> Unit = {},
+    val retry: () -> Unit = {},
+    val home: () -> Unit = {},
+    val leave: () -> Unit = {},
+) {
+    companion object {
+        fun of(vm: GameViewModel, onHome: () -> Unit) = GameActions(
+            select = vm::select,
+            confirmPlacement = vm::confirmPlacement,
+            roll = vm::roll,
+            endTurn = vm::endTurn,
+            adjustDiscard = vm::adjustDiscard,
+            submitDiscard = vm::submitDiscard,
+            moveRobber = vm::moveRobber,
+            retry = vm::retry,
+            home = onHome,
+            leave = vm::leave,
         )
     }
+}
+
+/**
+ * Landscape table: seats on the left, the island in the middle (banner on top, dice top-right, notices at the
+ * bottom), and the dock on the right in the thumb zone with the hand and the controls of the current decision.
+ */
+@Composable
+fun GameContent(state: GameUiState, command: CommandState, actions: GameActions) {
+    var confirmLeave by rememberSaveable { mutableStateOf(false) }
+    val view = state.view
+    Row(
+        Modifier
+            .fillMaxSize()
+            .background(IslandPalette.Sea)
+            .safeDrawingPadding(),
+    ) {
+        if (view != null) {
+            PlayersRail(
+                view,
+                Modifier.width(RAIL_WIDTH).fillMaxHeight().verticalScroll(rememberScrollState()).padding(6.dp),
+            )
+        }
+        Box(Modifier.weight(1f).fillMaxHeight()) {
+            Stage(state, actions)
+        }
+        Column(
+            Modifier
+                .width(DOCK_WIDTH)
+                .fillMaxHeight()
+                .background(IslandColors.Sand)
+                .verticalScroll(rememberScrollState())
+                .padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Dock(state, command, actions)
+            Spacer(Modifier.heightIn(min = 4.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                TextButton(onClick = actions.home, modifier = Modifier.testTag("game_home")) {
+                    Text(stringResource(R.string.lobby_home), color = IslandColors.Ink)
+                }
+                TextButton(
+                    onClick = { confirmLeave = true },
+                    enabled = !command.busy,
+                    modifier = Modifier.testTag("game_leave"),
+                ) { Text(stringResource(R.string.game_leave), color = MaterialTheme.colorScheme.error) }
+            }
+        }
+    }
+    if (confirmLeave) {
+        LeaveDialog(
+            onConfirm = {
+                confirmLeave = false
+                actions.leave()
+            },
+            onDismiss = { confirmLeave = false },
+        )
+    }
+}
+
+private val RAIL_WIDTH = 116.dp
+private val DOCK_WIDTH = 212.dp
+private val BANNER_SPACE = 46.dp
+
+@Composable
+private fun Stage(state: GameUiState, actions: GameActions) {
+    val view = state.view
+    val geometry = state.geometry
+    val table = state.table
+    Box(Modifier.fillMaxSize()) {
+        if (view != null && geometry != null && table != null) {
+            IslandBoard(
+                geometry = geometry,
+                board = view.board,
+                pick = table.pick,
+                selected = table.selected,
+                onSelect = actions.select,
+                description = stringResource(R.string.game_board_description),
+                fitLabel = stringResource(R.string.game_fit),
+                // Below the banner: the island never hides under it at fit (width binds on small phones anyway).
+                modifier = Modifier.fillMaxSize().padding(top = BANNER_SPACE),
+            )
+            Banner(view, table, state.clock, Modifier.align(Alignment.TopCenter).padding(top = 4.dp))
+            Dice(
+                view.lastDice,
+                state.flash?.takeIf { it.dice != null }?.version,
+                Modifier.align(Alignment.TopEnd).padding(top = 52.dp, end = 8.dp),
+            )
+            FlashNotice(view, state.flash, Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp))
+        } else if (!state.stalled) {
+            Placeholder(state, actions)
+        }
+        if (state.stalled) StallPrompt(actions, Modifier.align(Alignment.Center))
+    }
+}
+
+@Composable
+private fun Placeholder(state: GameUiState, actions: GameActions) {
+    Column(
+        Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (state.islandFailed) {
+            Text(stringResource(R.string.game_island_failed), color = Color.White)
+            TextButton(onClick = actions.retry, modifier = Modifier.testTag("game_island_retry")) {
+                Text(stringResource(R.string.retry), color = IslandPalette.Highlight)
+            }
+        } else {
+            CircularProgressIndicator(color = IslandPalette.Highlight)
+            Text(
+                stringResource(R.string.game_loading),
+                color = Color.White,
+                modifier = Modifier.testTag("game_loading"),
+            )
+        }
+    }
+}
+
+/** WORKPACKAGES wp/android: no `game.state` for 10 s -> Retry or Home (Home keeps the seat). */
+@Composable
+private fun StallPrompt(actions: GameActions, modifier: Modifier) {
+    Surface(
+        color = IslandColors.Sand,
+        shape = MaterialTheme.shapes.medium,
+        modifier = modifier.testTag("game_stalled"),
+    ) {
+        Column(
+            Modifier.padding(16.dp).width(280.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(stringResource(R.string.game_stalled_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.game_stalled_body), style = MaterialTheme.typography.bodySmall)
+            DockButton(stringResource(R.string.retry), actions.retry, "game_stalled_retry")
+            DockButton(stringResource(R.string.lobby_home), actions.home, "game_stalled_home", primary = false)
+        }
+    }
+}
+
+/** The dock: the hand, then the controls of the current decision (all enabled from `legal_actions` only). */
+@Composable
+private fun Dock(state: GameUiState, command: CommandState, actions: GameActions) {
+    val view = state.view ?: return
+    val table = state.table ?: return
+    HandRow(view)
+    val idle = !command.busy
+    when (table.mode) {
+        Mode.SETUP_SETTLEMENT, Mode.SETUP_ROAD -> {
+            Hint(stringResource(R.string.dock_pick_hint))
+            val settlement = table.mode == Mode.SETUP_SETTLEMENT
+            DockButton(
+                stringResource(if (settlement) R.string.dock_place_settlement else R.string.dock_place_road),
+                actions.confirmPlacement,
+                "dock_place",
+                enabled = idle && table.selected != null,
+            )
+        }
+        Mode.ROLL -> {
+            DockButton(stringResource(R.string.dock_roll), actions.roll, "dock_roll", enabled = idle && table.canRoll)
+            CardsPlaceholder()
+        }
+        Mode.MAIN -> {
+            DockButton(
+                stringResource(R.string.dock_end_turn),
+                actions.endTurn,
+                "dock_end_turn",
+                enabled = idle && table.canEndTurn,
+            )
+            CardsPlaceholder()
+        }
+        Mode.DISCARD -> DiscardPanel(view, table, state.discard, idle, actions)
+        Mode.ROBBER -> RobberPanel(view, table, idle, actions)
+        Mode.WAITING -> Hint(stringResource(R.string.dock_watching), "dock_watching")
+        Mode.GAME_OVER -> Hint(stringResource(R.string.dock_game_over))
+    }
+    ErrorLine(command.error, tag = "game_error")
+}
+
+@Composable
+private fun Hint(text: String, tag: String = "dock_hint") {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = IslandColors.Ink, modifier = Modifier.testTag(tag))
+}
+
+/** Development cards are the next task: the entry point exists, disabled, so the dock layout is final. */
+@Composable
+private fun CardsPlaceholder() {
+    DockButton(stringResource(R.string.dock_cards), {}, "dock_cards", enabled = false, primary = false)
+    Hint(stringResource(R.string.dock_cards_soon))
+}
+
+/** Pick exactly `discard_count` cards from the hand; the server validates again. */
+@Composable
+private fun DiscardPanel(
+    view: GameView,
+    table: Table,
+    draft: Map<Resource, Int>,
+    idle: Boolean,
+    actions: GameActions,
+) {
+    val hand = view.players.firstOrNull { it.seat == view.you }?.resources ?: return
+    val required = table.discardCount ?: return
+    val chosen = draft.values.sum()
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.testTag("discard_panel")) {
+        Resources.filter { hand.count(it) > 0 }.forEach { r ->
+            val n = draft[r] ?: 0
+            val name = stringResource(resourceName(r))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ResourceChip(r, hand.count(r) - n, "discard_left_${r.wire}")
+                Spacer(Modifier.width(6.dp))
+                Stepper("−", stringResource(R.string.dock_discard_less, name), "discard_minus_${r.wire}", n > 0) {
+                    actions.adjustDiscard(r, -1)
+                }
+                Text(
+                    n.toString(),
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.width(28.dp).testTag("discard_count_${r.wire}"),
+                    textAlign = TextAlign.Center,
+                )
+                Stepper(
+                    "+",
+                    stringResource(R.string.dock_discard_more, name),
+                    "discard_plus_${r.wire}",
+                    n < hand.count(r) && chosen < required,
+                ) { actions.adjustDiscard(r, 1) }
+            }
+        }
+    }
+    DockButton(
+        stringResource(R.string.dock_discard, chosen, required),
+        actions.submitDiscard,
+        "dock_discard",
+        enabled = idle && chosen == required,
+    )
+}
+
+@Composable
+private fun Stepper(symbol: String, description: String, tag: String, enabled: Boolean, onClick: () -> Unit) {
+    FilledTonalIconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.size(44.dp).testTag(tag).semantics { contentDescription = description },
+    ) { Text(symbol, fontWeight = FontWeight.Bold) }
+}
+
+/** After a tile is picked: steal from one of its victims, or just move there when it has none. */
+@Composable
+private fun RobberPanel(view: GameView, table: Table, idle: Boolean, actions: GameActions) {
+    if (table.selected == null) {
+        Hint(stringResource(R.string.dock_robber_pick))
+        return
+    }
+    if (table.victims.isEmpty()) {
+        DockButton(stringResource(R.string.dock_robber_here), { actions.moveRobber(-1) }, "dock_robber", idle)
+        return
+    }
+    table.victims.forEach { seat ->
+        val cards = view.players.firstOrNull { it.seat == seat }?.resourceCount ?: 0
+        DockButton(
+            pluralStringResource(R.plurals.dock_steal_from, cards, nameOf(view, seat), cards),
+            { actions.moveRobber(seat) },
+            "dock_steal_$seat",
+            idle,
+        )
+    }
+}
+
+@Composable
+private fun LeaveDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.game_leave_confirm_title)) },
+        text = { Text(stringResource(R.string.game_leave_confirm_body)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm, modifier = Modifier.testTag("game_leave_confirm")) {
+                Text(stringResource(R.string.game_leave))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }

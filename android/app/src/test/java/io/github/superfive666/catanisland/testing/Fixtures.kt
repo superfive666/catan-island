@@ -9,6 +9,9 @@ object Fixtures {
     /** `contracts/examples/<name>`. */
     fun read(name: String): String = File(dir, "examples/$name").readText()
 
+    /** `contracts/<name>` (e.g. island.json). */
+    fun readContract(name: String): String = File(dir, name).readText()
+
     /** Every valid example file. */
     fun valid(): List<File> = File(dir, "examples").listFiles { f ->
         f.isFile && f.extension == "json"
