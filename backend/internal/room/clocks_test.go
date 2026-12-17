@@ -311,8 +311,18 @@ func TestHangingBotWaitsForItsDeadline(t *testing.T) {
 	})
 	number := h.create("ada", 3)
 	h.start("ada", number)
-	if h.state(number).CurrentSeat == h.seatOf(number, "ada") {
-		h.run(30*time.Second + grace) // ada's own placement times out first
+	// While ada places, she acts herself, so the next bot's window starts at a known instant: now.
+	for s := h.state(number); s.CurrentSeat == h.seatOf(number, "ada"); s = h.state(number) {
+		la := game.LegalActions(s, s.CurrentSeat)[0]
+		a := game.Action{Type: la.Type}
+		if len(la.Vertices) > 0 {
+			a.Vertex = la.Vertices[0]
+		} else {
+			a.Edge = la.Edges[0]
+		}
+		if _, err := h.act(number, "ada", a); err != nil {
+			t.Fatal(err)
+		}
 	}
 	v := h.state(number).Version
 	h.run(800*time.Millisecond + 3*time.Second - time.Millisecond)
