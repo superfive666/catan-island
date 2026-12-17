@@ -191,7 +191,7 @@
 - **情绪板（本项目自制，已入库）：** [assets/05-art/preview-island.webp](assets/05-art/preview-island.webp)。19 格岛，地形用
   `terrain/*`，海用 `sea-open`，数字片用 `token-wood`，数字是系统 Georgia 字体（仅演示）。地形与数字排布是随手写的，不是官方
   地图。还没有六边形厚度、投影和立体道具，那是第 3 节的实装内容。
-- **现状截图：** `docs/screenshots/` 下 8 张，逐张诊断见第 1 节。
+- **现状截图：** `docs/screenshots/` 下 8 张（v0.1.0 版，之后已从工作树移除、由 `android-v2-*` 取代；原图见 git 提交 `91a3f1e`），逐张诊断见第 1 节。
 - **monopoly 参考图（姊妹仓库 `monopoly/research/assets/`，不复制进本仓库）：** `04-mario-kart-1.png`（材质对比与接触阴影）、
   `05-kena-1.jpg`（绒毛细节与柔和 AO）、`12-mario-party-1.jpg`（木枕、砂岩、沙地材质与斜俯视纵深）。版权归原权利人，只作研究对照。
 - **竞品画面（只链接）：** Catan Universe 界面图 https://www.catan.com/sites/default/files/2021-05/CATAN_Universe_Screen1.png
