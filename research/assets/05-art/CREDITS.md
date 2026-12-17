@@ -7,7 +7,9 @@
 - **下载日期：** 全部为 2026-12-17。
 - **许可证准入：** 只收 CC0、公有领域（PD）和 CC BY（2.0 / 4.0）。CC BY-SA、NC、ND、"仅限个人使用"、来源不明的一律不收。
 - **署名义务：** CC0 / PD 不要求署名（仍在此记录）。**CC BY 的 2 个文件（`cards/grain.webp`、`cards/ore.webp`）在 App
-  内和落地页上必须署名**：作者、标题、原始链接、许可证名称和链接，并注明"已裁切、缩放"。下一阶段要做一个 Credits 页。
+  内和落地页上必须署名**：作者、标题、原始链接、许可证名称和链接，并注明"已裁切、缩放"。App 内的署名页已实装
+  （首页 / 个人页 → "Art credits"，`android/.../ui/credits/ArtCredits.kt` 与本表逐条对应）；落地页尚未展示这两张图，
+  展示前需同样署名。
 - **不入 APK 的文件：** `preview-island.webp` 是用本目录素材拼的情绪板（方向演示），只用于研究文档，不打包进 APK。
   `tools/` 是加工脚本，同样不打包。
 - **未下载的内容：** Poly Haven 网站上的缩略图和示例渲染图**不是** CC0（见其 Terms of Service §4.2），本目录一张都没用，
@@ -71,6 +73,14 @@
 | `backdrop/sky-day.webp` | 13,750 B | Poly Haven HDRI **Kloofendal 43d Clear (Pure Sky)** https://polyhaven.com/a/kloofendal_43d_clear_puresky ；资产自带的色调映射 JPG https://dl.polyhaven.org/file/ph-assets/HDRIs/extra/Tonemapped%20JPG/kloofendal_43d_clear_puresky.jpg | Greg Zaal | CC0 1.0 | 只取等距柱状图上半球中带太阳的一段（x 30–80%，y 5–50%），缩放到 2048×922 |
 | `backdrop/sky-dusk.webp` | 12,924 B | Poly Haven HDRI **Qwantani Dusk 2 (Pure Sky)** https://polyhaven.com/a/qwantani_dusk_2_puresky ；色调映射 JPG https://dl.polyhaven.org/file/ph-assets/HDRIs/extra/Tonemapped%20JPG/qwantani_dusk_2_puresky.jpg | Greg Zaal（拍摄）、Jarod Guest（处理） | CC0 1.0 | 取 x 25–75%，y 10–55%，缩放到 2048×922 |
 
+### fonts/ — 标题、按钮与数字 token 的衬线字体（SIL OFL 1.1）
+
+| 文件 | 体积 | 来源 / 原始文件 | 作者 | 许可证 | 加工 |
+|---|---|---|---|---|---|
+| `fonts/Cinzel-Regular.ttf` | 66,996 B（SHA-1 `fd86503d060e273018c190cad83ba605cc5937ac`） | GitHub **googlefonts/Cinzel** commit `dd598495b0fb2ad84270d5cc75d642d2f1e8eabf`，https://raw.githubusercontent.com/googlefonts/Cinzel/dd598495b0fb2ad84270d5cc75d642d2f1e8eabf/fonts/ttf/Cinzel-Regular.ttf （Google Fonts 目录 `ofl/cinzel/METADATA.pb`：designer "Natanael Gama"，license "OFL"） | Natanael Gama，The Cinzel Project Authors | SIL OFL 1.1，原文 `fonts/OFL.txt`（取自同一 commit 的 `OFL.txt`）。要点：可随软件捆绑、嵌入、再分发和销售，条件是每份副本附带版权声明和许可证全文，且字体不得单独出售；Reserved Font Name 为 "Cinzel Decorative"（我们未改字体、也未使用该名） | 未修改。打包进 APK 为 `res/font/cinzel_regular.ttf`，许可证全文为 `res/raw/cinzel_ofl.txt`，Credits 页可展开阅读 |
+| `fonts/Cinzel-Bold.ttf` | 68,768 B（SHA-1 `a23277759d8ccdaf60438389c8a329f640e65c13`） | 同上，`fonts/ttf/Cinzel-Bold.ttf` | 同上 | 同上 | 未修改。打包为 `res/font/cinzel_bold.ttf` |
+| `fonts/OFL.txt` | 4,486 B | 同一 commit 的 `OFL.txt`（核实于 2026-12-17） | — | — | 原文 |
+
 ### 其他
 
 | 文件 | 体积 | 说明 | 许可证 |
@@ -87,5 +97,6 @@
 | cards | 5 | 493,920 B（≈0.47 MB） |
 | ui | 4 | 69,832 B（≈0.07 MB） |
 | backdrop | 2 | 26,674 B（≈0.03 MB） |
-| **可打包合计** | **23** | **3,401,748 B（≈3.24 MB）** |
+| fonts | 2 + 许可证 | 135,764 B + 4,486 B（≈0.13 MB） |
+| **可打包合计** | **25 + 许可证** | **3,541,998 B（≈3.38 MB）** |
 | preview（不打包） | 1 | 202,850 B |
