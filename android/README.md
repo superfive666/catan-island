@@ -14,13 +14,54 @@ phone's height.
 | `make check` | ktlint, Android lint (warnings are errors), unit + Robolectric UI tests, debug APK; skips without JDK 17 / SDK |
 | `make check STRICT=1` | the same, but a missing toolchain fails |
 | `make live-smoke [LIVE_URL=…]` | the real client stack against a running dev server (default `http://localhost:8080`) |
-| `make apk [SERVER_URL=https://…]` | release APK → `../dist/apk/catan-island.apk` + `.json` metadata |
+| `make apk [SERVER_URL=https://…]` | release APK → `../dist/apk/catan-island.apk` + `.json` metadata (signing below) |
 
 Setup: `../scripts/setup-android.sh` (idempotent, no sudo). The first test run downloads Robolectric's Android
 runtime jar (once, into `~/.m2`); later runs work offline.
 
+Versioning: `version.properties` (`VERSION_NAME`, `VERSION_CODE`) is the single source; Gradle reads it for
+`versionName` / `versionCode`, `make apk` copies it into the `.json` metadata, and the server and landing page show
+what that file says. Bump `VERSION_CODE` by one for every APK handed out (Android refuses to update to an equal or
+lower code).
+
+## Release signing and installing
+
 Release signing comes from the environment only: `CATAN_KEYSTORE_PATH`, `CATAN_KEYSTORE_PASSWORD`,
-`CATAN_KEY_ALIAS`, `CATAN_KEY_PASSWORD`. Without them the release APK is debug-signed (fine for sideloading).
+`CATAN_KEY_ALIAS`, `CATAN_KEY_PASSWORD`. Without all four the release APK is debug-signed (fine for sideloading on
+your own devices, but it cannot update a release-signed install).
+
+1. Once per machine, create the keystore **outside the repo** (`*.keystore` / `*.jks` are gitignored anyway) with a
+   random password, and keep the variables in a private file beside it:
+   ```sh
+   mkdir -p ~/.catan-island && chmod 700 ~/.catan-island
+   PW=$(openssl rand -base64 24 | tr -d '/+=')
+   keytool -genkeypair -keystore ~/.catan-island/release.keystore -storetype PKCS12 -alias catan-release \
+     -keyalg RSA -keysize 4096 -validity 10000 -storepass "$PW" -keypass "$PW" -dname "CN=CatIsland"
+   (umask 077; printf 'export %s="%s"\n' CATAN_KEYSTORE_PATH "$HOME/.catan-island/release.keystore" \
+     CATAN_KEYSTORE_PASSWORD "$PW" CATAN_KEY_ALIAS catan-release CATAN_KEY_PASSWORD "$PW" \
+     > ~/.catan-island/release.env)
+   ```
+   Back up both files somewhere safe: an APK signed with a new key cannot update an installed one, so losing the
+   key means every player uninstalls first. The certificate's SHA-1 (`keytool -list -v -keystore …`) is what the
+   Google Cloud *Android* OAuth client needs (docs/DEPLOYMENT.md §5).
+2. Build: `. ~/.catan-island/release.env && make apk` from the repo root (add `SERVER_URL=https://…` for a real
+   deployment). It writes `dist/apk/catan-island.apk` and `catan-island.apk.json` (`version_name`,
+   `version_code`, `sha256`, `size_bytes`).
+3. Check it:
+   ```sh
+   shasum -a 256 dist/apk/catan-island.apk && cat dist/apk/catan-island.apk.json
+   $ANDROID_HOME/build-tools/35.0.0/apksigner verify --print-certs dist/apk/catan-island.apk
+   ```
+4. Install on an emulator or a USB-debugging phone (`adb devices` lists it):
+   ```sh
+   adb install -r dist/apk/catan-island.apk
+   ```
+   `-r` keeps the app's data on an update. `INSTALL_FAILED_UPDATE_INCOMPATIBLE` means the installed copy has a
+   different signature (for example a debug build): `adb uninstall io.github.superfive666.catanisland` first.
+   The default APK talks to `http://10.0.2.2:8080`, so on an emulator run `make dev` on the host; on a phone either
+   build with `SERVER_URL` or use `adb reverse tcp:8080 tcp:8080` with an APK built for `http://localhost:8080`.
+5. Without adb: run the server (`make dev` serves the APK), open `/` on the phone and tap *Download for Android*;
+   compare the SHA-256 the page shows with the downloaded file.
 
 ## Layout
 
@@ -184,7 +225,7 @@ submit button stays pinned below its scrolling body.
 Google sign-in appears only when the server has `CATAN_OIDC_CLIENT_IDS` configured (docs/DEPLOYMENT.md); the app
 uses the first client id from `GET /api/v1/auth/config` as Credential Manager's server client id.
 
-Status: data layer, login, home, lobby, profile, the navigation shell and the whole island table are done: board,
-snake draft, roll, production, discard, robber, building, bank and player trades (offer, answers, counters,
-confirm), development cards, end turn, countdowns, reconnect, and the results. Settings are next
-(docs/WORKPACKAGES.md).
+Status (v0.1.0): data layer, login, home, lobby, profile, the navigation shell and the whole island table are done:
+board, snake draft, roll, production, discard, robber, building, bank and player trades (offer, answers, counters,
+confirm), development cards, end turn, countdowns, reconnect, and the results. A settings screen (server URL in
+debug builds) is not in v0.1.0 (docs/WORKPACKAGES.md, v0.1.0 release status).
