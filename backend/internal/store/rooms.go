@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"time"
@@ -108,20 +109,56 @@ func (s *Store) RemoveSeat(ctx context.Context, roomID int64, seat int) error {
 	return nil
 }
 
-// LeaveGame marks a human who left a running game: the seat is bot-played for good (left_game = 1) and inactive,
-// so the user may create or join another room. The row stays for the records (GAME-RULES §10).
-func (s *Store) LeaveGame(ctx context.Context, roomID int64, seat int) error {
+// LeaveGame marks a human who left a running game: the seat is bot-played for good (left_game = 1) and inactive.
+// The row stays for the records (GAME-RULES §10). If the leaver owned the room, ownership passes to the remaining
+// human seated earliest (lowest joined_at, ties to the lower seat), so the leaver holds nothing in the room and may
+// create or join another one at once. With no human left the owner is kept: the caller abandons the game, which
+// frees the room. It returns the room's owner after the leave.
+func (s *Store) LeaveGame(ctx context.Context, roomID int64, seat int) (int64, error) {
+	var owner int64
 	err := s.tx(ctx, func(tx conn) error {
-		if _, err := tx.exec(ctx, `UPDATE room_seats SET active = 0, left_game = 1 WHERE room_id = ? AND seat = ?
-			AND kind = 'human'`, roomID, seat); err != nil {
+		var leaver int64
+		err := tx.queryRow(ctx, `SELECT rs.user_id, r.owner_id FROM room_seats rs JOIN rooms r ON r.id = rs.room_id
+			WHERE rs.room_id = ? AND rs.seat = ? AND rs.kind = 'human'`, roomID, seat).Scan(&leaver, &owner)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
 			return err
+		}
+		if _, err := tx.exec(ctx, `UPDATE room_seats SET active = 0, left_game = 1 WHERE room_id = ? AND seat = ?`,
+			roomID, seat); err != nil {
+			return err
+		}
+		if leaver == owner {
+			if owner, err = transferOwner(ctx, tx, roomID, owner); err != nil {
+				return err
+			}
 		}
 		return touch(ctx, tx, roomID, time.Now().Unix())
 	})
 	if err != nil {
-		return fmt.Errorf("leave game: %w", err)
+		return 0, fmt.Errorf("leave game: %w", err)
 	}
-	return nil
+	return owner, nil
+}
+
+// transferOwner hands the room to the active human seated earliest and returns the new owner, or owner unchanged
+// when no human is left.
+func transferOwner(ctx context.Context, tx conn, roomID, owner int64) (int64, error) {
+	var next int64
+	err := tx.queryRow(ctx, `SELECT user_id FROM room_seats WHERE room_id = ? AND kind = 'human' AND active = 1
+		ORDER BY joined_at, seat LIMIT 1`, roomID).Scan(&next)
+	if errors.Is(err, sql.ErrNoRows) {
+		return owner, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	if _, err := tx.exec(ctx, `UPDATE rooms SET owner_id = ? WHERE id = ?`, next, roomID); err != nil {
+		return 0, tx.d.uniqueViolation(err)
+	}
+	return next, nil
 }
 
 // CloseRoom ends a room without a game result (closed) and frees all its seats.

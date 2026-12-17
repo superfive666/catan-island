@@ -252,15 +252,18 @@ func (a *actor) isBotSeat(seat int) bool {
 	return i < 0 || a.room.Seats[i].Kind == store.SeatBot || a.room.Seats[i].LeftGame
 }
 
-// leaveGame turns the leaver's seat into a bot for good (GAME-RULES §10). If no human remains, the game is
-// abandoned with no records.
+// leaveGame turns the leaver's seat into a bot for good (GAME-RULES §10) and frees the leaver: an owner's role
+// passes to the remaining human seated earliest (ARCHITECTURE §7). If no human remains, the game is abandoned with
+// no records.
 func (a *actor) leaveGame(userID int64, seat int) error {
 	ctx, cancel := dbCtx()
 	defer cancel()
-	if err := a.m.st.LeaveGame(ctx, a.room.ID, seat); err != nil {
+	owner, err := a.m.st.LeaveGame(ctx, a.room.ID, seat)
+	if err != nil {
 		return err
 	}
 	a.room.Seats[a.seatIndex(seat)].LeftGame = true
+	a.room.OwnerID = owner
 	a.m.setUserRoom(userID, "")
 	a.touch()
 	if len(a.members()) == 0 {

@@ -143,7 +143,9 @@ func TestRoomLifecycleAndGame(t *testing.T) {
 		Action: []byte(`{}`), State: []byte(`{}`)}); err == nil {
 		t.Fatal("duplicate version accepted")
 	}
-	must(t, s.LeaveGame(ctx, r, 1))
+	if owner, err := s.LeaveGame(ctx, r, 1); err != nil || owner != a.ID {
+		t.Fatalf("non-owner leave: owner %d %v", owner, err)
+	}
 
 	rooms, err := s.ActiveRooms(ctx)
 	must(t, err)
@@ -182,6 +184,45 @@ func TestRoomLifecycleAndGame(t *testing.T) {
 		t.Fatalf("finished room still active: %+v", rooms)
 	}
 	newRoom(t, s, a.ID, "482913") // seats and number free again
+}
+
+// TestLeaveGameTransfersOwner: an owner who leaves a running game holds nothing in it afterwards; the role goes to
+// the remaining human seated earliest, and with no human left the owner is kept until the game ends.
+func TestLeaveGameTransfersOwner(t *testing.T) {
+	s := storetest.Open(t)
+	a, _ := s.UpsertDevUser(ctx, "ada")
+	b, _ := s.UpsertDevUser(ctx, "bob")
+	c, _ := s.UpsertDevUser(ctx, "cyd")
+	r := newRoom(t, s, a.ID, "300001")
+	must(t, s.AddSeat(ctx, r, store.Seat{Seat: 1, Kind: store.SeatHuman, UserID: b.ID}))
+	must(t, s.AddSeat(ctx, r, store.Seat{Seat: 2, Kind: store.SeatHuman, UserID: c.ID}))
+	// cyd sat down before bob despite the higher seat: seating time, not seat index, decides.
+	must(t, store.ExecForTest(ctx, s, `UPDATE room_seats SET joined_at = 1 WHERE room_id = ? AND seat = 2`, r))
+	gid, err := s.StartGame(ctx, r, []store.Seat{{Seat: 3, Kind: store.SeatBot, BotName: "Bot 3"}}, []byte(`{}`),
+		[]byte(`{}`))
+	must(t, err)
+
+	steps := []struct {
+		seat  int
+		owner int64
+	}{{0, c.ID}, {2, b.ID}, {1, b.ID}} // the last human out keeps the role: the game is abandoned next
+	for _, st := range steps {
+		owner, err := s.LeaveGame(ctx, r, st.seat)
+		must(t, err)
+		rooms, _ := s.ActiveRooms(ctx)
+		if owner != st.owner || len(rooms) != 1 || rooms[0].OwnerID != st.owner {
+			t.Fatalf("seat %d left: owner %d, rooms %+v", st.seat, owner, rooms)
+		}
+	}
+	// ada and cyd left with the room still playing: both are free at once.
+	must(t, s.CloseRoom(ctx, newRoom(t, s, a.ID, "300002")))
+	must(t, s.CloseRoom(ctx, newRoom(t, s, c.ID, "300003")))
+	if _, err := s.LeaveGame(ctx, r, 3); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("bot seat leave: %v", err)
+	}
+
+	must(t, s.FinishGame(ctx, store.Game{ID: gid, RoomID: r}, store.GameAbandoned, nil, store.Records{}))
+	must(t, s.CloseRoom(ctx, newRoom(t, s, b.ID, "300004")))
 }
 
 func TestQuarantine(t *testing.T) {

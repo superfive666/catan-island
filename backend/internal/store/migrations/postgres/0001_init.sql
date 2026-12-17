@@ -36,7 +36,8 @@ CREATE UNIQUE INDEX rooms_active_number ON rooms (number) WHERE status IN ('open
 CREATE UNIQUE INDEX rooms_active_owner ON rooms (owner_id) WHERE status IN ('open', 'playing');
 
 -- left_game = 1: a human who left a running game; the seat is bot-played for good (GAME-RULES §10) but the row
--- stays, so the loss is still recorded at game end.
+-- stays, so the loss is still recorded at game end. If they owned the room, rooms.owner_id moves to the remaining
+-- human seated earliest in the same transaction, so the leaver is held by neither active-room index.
 CREATE TABLE room_seats (
   room_id   BIGINT  NOT NULL REFERENCES rooms (id),
   seat      INTEGER NOT NULL CHECK (seat BETWEEN 0 AND 3),

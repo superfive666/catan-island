@@ -301,27 +301,104 @@ func TestActorPanicQuarantines(t *testing.T) {
 }
 
 // TestOwnerLeavesRunningGame: the owner leaving a running game does not end it while another human plays; the
+// owner is freed at once (the regression: 409 already_in_room on create) and the role passes to that human. The
 // owner's loss is still recorded at the end, even if their bot-played seat wins (that win is a bot's). ARCHITECTURE
 // §7, GAME-RULES §10.
 func TestOwnerLeavesRunningGame(t *testing.T) {
 	h := newHarness(t, nil)
 	number := h.create("ada", 3, "bob")
 	h.start("ada", number)
-	if err := h.m.Leave(bg, h.user("ada").ID, number); err != nil {
+	ada, bob := h.user("ada").ID, h.user("bob").ID
+	if err := h.m.Leave(bg, ada, number); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.m.Game(bg, h.user("bob").ID, number); err != nil {
+	if _, err := h.m.Game(bg, bob, number); err != nil {
 		t.Fatalf("the game ended with the owner: %v", err)
+	}
+	if r := h.n.last(t, bob, MsgRoomState).(Room); r.OwnerID != bob {
+		t.Fatalf("owner after leave %d, want bob %d", r.OwnerID, bob)
+	}
+	if _, err := h.m.Current(bg, ada); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("leaver still has a current room: %v", err)
+	}
+	other, err := h.m.Create(bg, h.user("ada"), CreateParams{MaxPlayers: 4, MaxRounds: 60})
+	if err != nil {
+		t.Fatalf("owner not freed: %v", err)
+	}
+	if cur, err := h.m.Current(bg, ada); err != nil || cur.Number != other.Number || cur.OwnerID != ada {
+		t.Fatalf("current room %+v %v", cur, err)
+	}
+	if err := h.m.Leave(bg, ada, other.Number); err != nil {
+		t.Fatal(err)
 	}
 	h.users["ada"] = h.user("bob") // playToEnd reads the closing message of the remaining member
 	if closed := playToEnd(t, h, number); closed.Reason != ReasonFinished {
 		t.Fatalf("room.closed %+v", closed)
 	}
 	delete(h.users, "ada")
-	ada, _ := h.st.GetUser(bg, h.user("ada").ID)
-	bob, _ := h.st.GetUser(bg, h.user("bob").ID)
-	if ada.GamesPlayed != 1 || ada.Wins != 0 || ada.Losses != 1 || bob.GamesPlayed != 1 ||
-		bob.Wins+bob.Losses != 1 {
-		t.Fatalf("records ada %+v bob %+v", ada, bob)
+	ua, _ := h.st.GetUser(bg, ada)
+	ub, _ := h.st.GetUser(bg, bob)
+	if ua.GamesPlayed != 1 || ua.Wins != 0 || ua.Losses != 1 || ub.GamesPlayed != 1 || ub.Wins+ub.Losses != 1 {
+		t.Fatalf("records ada %+v bob %+v", ua, ub)
+	}
+}
+
+// TestOwnerRoleAfterLeave: the role passes to the remaining human seated earliest, survives a restart, and the new
+// owner has exactly an owner's rights: owner routes answer 409 room_not_open in a running game, not 403, while
+// other members still get 403 and the leaver 404. The last human out abandons the game and is freed too.
+func TestOwnerRoleAfterLeave(t *testing.T) {
+	h := newHarness(t, nil)
+	number := h.create("ada", 4, "bob", "cyd")
+	h.start("ada", number)
+	ada, bob, cyd := h.user("ada").ID, h.user("bob").ID, h.user("cyd").ID
+	var roomID int64
+	h.onActor(number, func(a *actor) { roomID = a.room.ID })
+	if err := h.m.Leave(bg, ada, number); err != nil {
+		t.Fatal(err)
+	}
+	h.settle()
+
+	h.m.Shutdown() // the transfer is persisted: a new process sees bob as owner
+	h.n = newNotifier()
+	h.m = NewManager(h.st, h.n, Options{Timers: defaultTimers, Clock: h.clock},
+		slog.New(slog.NewTextHandler(io.Discard, nil)))
+	t.Cleanup(h.m.Shutdown)
+	if err := h.m.Load(bg); err != nil {
+		t.Fatal(err)
+	}
+	if r, err := h.m.Get(bg, cyd, number); err != nil || r.OwnerID != bob {
+		t.Fatalf("owner after restart %+v %v", r.OwnerID, err)
+	}
+	for who, want := range map[int64]error{bob: ErrRoomNotOpen, cyd: ErrForbidden, ada: ErrNotFound} {
+		if _, err := h.m.AddBot(bg, who, number); !errors.Is(err, want) {
+			t.Fatalf("add bot by %d: %v, want %v", who, err, want)
+		}
+		if _, err := h.m.Start(bg, who, number); !errors.Is(err, want) {
+			t.Fatalf("start by %d: %v, want %v", who, err, want)
+		}
+	}
+
+	if err := h.m.Leave(bg, bob, number); err != nil {
+		t.Fatal(err)
+	}
+	if r := h.n.last(t, cyd, MsgRoomState).(Room); r.OwnerID != cyd {
+		t.Fatalf("second transfer: owner %d, want cyd %d", r.OwnerID, cyd)
+	}
+	if err := h.m.Leave(bg, cyd, number); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.m.room(number); !errors.Is(err, ErrNotFound) {
+		t.Fatal("room still active after the last human left")
+	}
+	if g, err := h.st.GameByRoom(bg, roomID); err != nil || g.Status != store.GameAbandoned {
+		t.Fatalf("game %+v %v", g.Status, err)
+	}
+	for _, name := range []string{"ada", "bob", "cyd"} {
+		if u, _ := h.st.GetUser(bg, h.user(name).ID); u.GamesPlayed != 0 {
+			t.Fatalf("abandoned game recorded for %s", name)
+		}
+		if _, err := h.m.Create(bg, h.user(name), CreateParams{MaxPlayers: 4, MaxRounds: 60}); err != nil {
+			t.Fatalf("%s not freed: %v", name, err)
+		}
 	}
 }

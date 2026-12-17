@@ -27,7 +27,7 @@ type Store interface {
 	CreateRoom(ctx context.Context, r store.Room) (int64, error)
 	AddSeat(ctx context.Context, roomID int64, st store.Seat) error
 	RemoveSeat(ctx context.Context, roomID int64, seat int) error
-	LeaveGame(ctx context.Context, roomID int64, seat int) error
+	LeaveGame(ctx context.Context, roomID int64, seat int) (int64, error)
 	CloseRoom(ctx context.Context, roomID int64) error
 	QuarantineRoom(ctx context.Context, roomID int64) error
 	ActiveRooms(ctx context.Context) ([]store.Room, error)
@@ -333,7 +333,8 @@ func (m *Manager) recordFail(user, room int64) {
 	m.fails[k] = append(m.fails[k], m.opt.Clock.Now())
 }
 
-// Leave removes the user from the room. In a running game their seat becomes a bot for good (GAME-RULES §10).
+// Leave removes the user from the room. In a running game their seat becomes a bot for good (GAME-RULES §10) and an
+// owner's role passes to the remaining human seated earliest; either way the user is free at once.
 func (m *Manager) Leave(ctx context.Context, userID int64, number string) error {
 	return m.withMember(ctx, userID, number, func(a *actor, seat int) error { return a.leave(userID, seat) })
 }
