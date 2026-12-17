@@ -95,6 +95,8 @@ android {
     }
 
     testOptions {
+        // Robolectric runs the Compose UI tests on the JVM, so `make check` exercises them without an emulator.
+        unitTests.isIncludeAndroidResources = true
         unitTests.all {
             // Contract fixtures are read straight from the repo so new examples are picked up automatically.
             val contractsDir = rootProject.file("../contracts").absolutePath
@@ -139,6 +141,7 @@ dependencies {
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.material.icons.core)
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.play.services)
     implementation(libs.google.googleid)
@@ -146,8 +149,14 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.okhttp)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.robolectric)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
 
     ktlint(libs.ktlint.cli) {
         attributes { attribute(Bundling.BUNDLING_ATTRIBUTE, objects.named(Bundling.EXTERNAL)) }
