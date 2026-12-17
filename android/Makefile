@@ -1,11 +1,13 @@
 # Android client tasks. Skips gracefully (exit 0) when the toolchain is missing unless STRICT=1.
 SHELL := /bin/bash
-.PHONY: fmt lint test build apk check
+.PHONY: fmt lint test build apk check live-smoke
 
 STRICT ?= 0
 GRADLEW := ./gradlew
 DIST_DIR := ../dist/apk
 APK_OUT := $(DIST_DIR)/catan-island.apk
+# `make live-smoke`: the server the live contract smoke runs against (start it with `make dev` from the repo root).
+LIVE_URL ?= http://localhost:8080
 # Server baked into the APK (Gradle property catan.serverUrl). Empty = the build's default, http://10.0.2.2:8080
 # (the host as seen from the emulator); a real deployment must set it, because release builds cannot change it later.
 SERVER_URL ?=
@@ -66,6 +68,11 @@ build:
 
 check:
 	@$(GUARD); $(GRADLEW) ktlintCheck lintDebug testDebugUnitTest assembleDebug
+
+# Live contract smoke: the real client stack (REST, WebSocket, repository) against a running dev server, decoding
+# responses strictly so backend fields the 1.0.0 models lack fail loudly. Not part of check (needs a server).
+live-smoke:
+	@$(GUARD); $(GRADLEW) testDebugUnitTest --tests '*LiveServerSmokeTest*' '-Pcatan.liveUrl=$(LIVE_URL)'
 
 apk:
 	@set -euo pipefail; $(GUARD); \

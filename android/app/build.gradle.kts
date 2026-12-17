@@ -102,6 +102,10 @@ android {
             val contractsDir = rootProject.file("../contracts").absolutePath
             it.systemProperty("catan.contractsDir", contractsDir)
             it.inputs.dir(contractsDir).withPropertyName("contracts")
+            // `make live-smoke`: the live-server smoke test runs only when a server URL is given, and never from cache.
+            val liveUrl = providers.gradleProperty("catan.liveUrl").getOrElse("")
+            it.systemProperty("catan.liveUrl", liveUrl)
+            if (liveUrl.isNotEmpty()) it.outputs.upToDateWhen { false }
         }
     }
 }
