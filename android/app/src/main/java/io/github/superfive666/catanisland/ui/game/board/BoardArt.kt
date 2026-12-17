@@ -71,6 +71,8 @@ fun rememberBoardArt(): BoardArt {
             put(ArtAsset.TOKEN_WOOD, detail * 2)
             put(ArtAsset.PORT_PLANKS, detail * 2)
             put(ArtAsset.PORT_ROPE, detail)
+            put(ArtAsset.UI_WALNUT, detail * 2)
+            put(ArtAsset.UI_PARCHMENT, detail * 2)
             Resource.entries.mapNotNull(::cardAsset).forEach { put(it, detail) }
         }
     }

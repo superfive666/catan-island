@@ -37,15 +37,16 @@ class BoardGeometry(island: Island) {
     /** Each port slot's two corners (by slot id): a building on either may use the port. */
     val portCorners: List<Pair<Int, Int>> = ports.map { edgeEnds[it.edge] }
 
-    /** Everything drawn: the vertices and the port markers with their radius. */
-    val bounds: Rect = (vertices + ports.map { it.at }).let { pts ->
-        Rect(
-            pts.minOf { it.x } - PORT_RADIUS,
-            pts.minOf { it.y } - PORT_RADIUS,
-            pts.maxOf { it.x } + PORT_RADIUS,
-            pts.maxOf { it.y } + PORT_RADIUS,
-        )
-    }
+    /**
+     * Everything drawn: the vertices and the ports, each a jetty head with a pennant flying above it and to one
+     * side ([PORT_RADIUS] across, [FLAG_RISE] up).
+     */
+    val bounds: Rect = Rect(
+        min(vertices.minOf { it.x }, ports.minOf { it.at.x } - PORT_RADIUS),
+        min(vertices.minOf { it.y }, ports.minOf { it.at.y } - FLAG_RISE),
+        max(vertices.maxOf { it.x }, ports.maxOf { it.at.x } + PORT_RADIUS),
+        max(vertices.maxOf { it.y }, ports.maxOf { it.at.y } + PORT_DROP),
+    )
 
     /** Midpoint of [edge]. */
     fun edgeMid(edge: Int): Offset {
@@ -57,8 +58,14 @@ class BoardGeometry(island: Island) {
         /** How far a port marker sits beyond its edge's midpoint. */
         const val PORT_OUT = 0.62f
 
-        /** Port marker radius. */
-        const val PORT_RADIUS = 0.36f
+        /** Half the width a port takes beside its jetty head (the pennant flies out to one side). */
+        const val PORT_RADIUS = 0.98f
+
+        /** How far a port's pennant rises above its jetty head. */
+        const val FLAG_RISE = 0.72f
+
+        /** How far a port's piles reach below its jetty head. */
+        const val PORT_DROP = 0.3f
 
         private val HALF_SQRT3 = sqrt(3f) / 2f
 

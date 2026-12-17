@@ -32,7 +32,7 @@ import io.github.superfive666.catanisland.ui.game.Pick
 import io.github.superfive666.catanisland.ui.game.Target
 
 /** Margin between the island's bounds and the canvas edge. */
-val BoardPadding = 12.dp
+val BoardPadding = 4.dp
 
 /**
  * Finger radius for picking: a tap selects the nearest *legal* target within it. 28 dp makes a 56 dp disc, above

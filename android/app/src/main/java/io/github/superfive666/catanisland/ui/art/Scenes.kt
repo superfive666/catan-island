@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.Path
@@ -74,7 +75,7 @@ fun SceneBackdrop(scene: Scene, modifier: Modifier = Modifier, content: @Composa
                 drawRect(Brush.verticalGradient(listOf(Color(0xFF7FA6D0), scene.haze), endY = horizon))
                 sky?.let { drawCover(it, Rect(0f, 0f, size.width, horizon), focusY = 0.7f) }
                 drawRect(
-                    Color(0xFF1C8C9A),
+                    DeepSea,
                     topLeft = Offset(0f, horizon),
                     size = Size(size.width, size.height - horizon),
                 )
@@ -101,6 +102,30 @@ fun SceneBackdrop(scene: Scene, modifier: Modifier = Modifier, content: @Composa
 }
 
 private const val HORIZON = 0.58f
+
+/** Deep water under the photo, and what shows until it decodes: a muted blue-green, not a pool's cyan. */
+val DeepSea = Color(0xFF2C5E62)
+
+/**
+ * The sea photo is a saturated tropical cyan; real open water seen from above is greyer and greener. Half the
+ * saturation, then a little less red and blue: a natural teal that lets the island be the brightest thing on the
+ * table.
+ */
+val NaturalSea: ColorFilter = ColorFilter.colorMatrix(
+    ColorMatrix().apply {
+        setToSaturation(0.48f)
+        timesAssign(
+            ColorMatrix(
+                floatArrayOf(
+                    0.74f, 0f, 0f, 0f, 0f,
+                    0f, 0.88f, 0f, 0f, 0f,
+                    0f, 0f, 0.8f, 0f, 0f,
+                    0f, 0f, 0f, 1f, 0f,
+                ),
+            ),
+        )
+    },
+)
 private const val SEA_BANDS = 28
 private const val RECEDE = 0.42f
 private const val HAZE_DEPTH = 0.12f
@@ -125,6 +150,7 @@ private fun DrawScope.drawReceding(sea: ImageBitmap, horizon: Float) {
             srcSize = IntSize(srcW.roundToInt(), (src1 - src0).roundToInt().coerceAtLeast(1)),
             dstOffset = IntOffset(0, y0.roundToInt()),
             dstSize = IntSize(size.width.roundToInt(), (y1 - y0).roundToInt() + 1),
+            colorFilter = NaturalSea,
         )
     }
     drawRect(
@@ -200,10 +226,10 @@ fun SeaTray(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> U
     val shape = RoundedCornerShape(16.dp)
     Box(modifier) {
         Canvas(Modifier.fillMaxSize().clip(shape)) {
-            drawRect(Color(0xFF1C8C9A))
+            drawRect(DeepSea)
             val t = phase.value
             sea?.let { img ->
-                drawCover(img, Rect(Offset.Zero, size), focusY = 0.5f)
+                drawCover(img, Rect(Offset.Zero, size), focusY = 0.5f, colorFilter = NaturalSea)
                 if (quality.dynamic) {
                     // A second, slightly larger copy sliding against the first: the swell moving under the light.
                     val drift = Offset(sin(t * TWO_PI) * 10f, sin(t * TWO_PI * 2) * 6f)
@@ -217,7 +243,8 @@ fun SeaTray(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> U
                             size.height + grow + drift.y,
                         ),
                         focusY = 0.5f,
-                        alpha = 0.28f,
+                        alpha = 0.22f,
+                        colorFilter = NaturalSea,
                         blendMode = BlendMode.Screen,
                     )
                 }
@@ -253,8 +280,19 @@ private fun DrawScope.sunGlints(t: Float) {
     )
 }
 
-/** The lip's shadow inside the tray (top and left), and deeper water toward the bottom right. */
+/**
+ * The lip's shadow inside the tray (top and left), deeper water toward the bottom right, and the far water darker
+ * all round, so the light pools on the island in the middle.
+ */
 private fun DrawScope.innerShade() {
+    drawRect(
+        Brush.radialGradient(
+            0.45f to Color.Transparent,
+            1f to Color(0xFF0A2328).copy(alpha = 0.5f),
+            center = Offset(size.width / 2, size.height / 2),
+            radius = max(size.width, size.height) * 0.62f,
+        ),
+    )
     val edge = 18.dp.toPx()
     drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.38f), Color.Transparent), endY = edge))
     drawRect(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.30f), Color.Transparent), endX = edge))
@@ -278,7 +316,7 @@ private fun DrawScope.trayLip(shape: RoundedCornerShape) {
 
 /**
  * Draws [image] to fill [dst] like `ContentScale.Crop`: scaled to cover, cropped around the horizontal centre and
- * [focusY] vertically.
+ * [focusY] vertically. [crop] (fractions of the image) limits the source to part of the picture first.
  */
 fun DrawScope.drawCover(
     image: ImageBitmap,
@@ -287,13 +325,17 @@ fun DrawScope.drawCover(
     alpha: Float = 1f,
     colorFilter: ColorFilter? = null,
     blendMode: BlendMode = DrawScope.DefaultBlendMode,
+    crop: Rect? = null,
 ) {
     if (dst.width <= 0f || dst.height <= 0f) return
-    val scale = max(dst.width / image.width, dst.height / image.height)
-    val srcW = (dst.width / scale).coerceAtMost(image.width.toFloat())
-    val srcH = (dst.height / scale).coerceAtMost(image.height.toFloat())
-    val srcX = (image.width - srcW) / 2f
-    val srcY = (image.height - srcH) * focusY.coerceIn(0f, 1f)
+    val area = crop?.let {
+        Rect(it.left * image.width, it.top * image.height, it.right * image.width, it.bottom * image.height)
+    } ?: Rect(0f, 0f, image.width.toFloat(), image.height.toFloat())
+    val scale = max(dst.width / area.width, dst.height / area.height)
+    val srcW = (dst.width / scale).coerceAtMost(area.width)
+    val srcH = (dst.height / scale).coerceAtMost(area.height)
+    val srcX = area.left + (area.width - srcW) / 2f
+    val srcY = area.top + (area.height - srcH) * focusY.coerceIn(0f, 1f)
     drawImage(
         image,
         srcOffset = IntOffset(srcX.roundToInt(), srcY.roundToInt()),

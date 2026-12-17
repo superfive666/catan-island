@@ -17,6 +17,8 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import io.github.superfive666.catanisland.data.net.Terrain
+import io.github.superfive666.catanisland.ui.game.board.TerrainLook
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
@@ -79,8 +81,11 @@ fun IslandVignette(modifier: Modifier = Modifier) {
             val top = corners(c, TILE).map(::project)
             val anchor = project(c) - Offset(r, r)
             if (image != null) {
-                textured(image, side, anchor, r * 2.2f, SideShade)
-                textured(image, top, anchor, r * 2.2f)
+                // The same look as the table: forest as a deep canopy, pasture as a bright meadow.
+                val terrain = terrainOf(asset)
+                val span = r * TerrainLook.span(terrain)
+                textured(image, side, anchor, span, SideShade)
+                textured(image, top, anchor, span, TerrainLook.filter(terrain))
             }
             val topPath = Path().also { addPolygon(it, top) }
             drawPath(
@@ -96,6 +101,15 @@ fun IslandVignette(modifier: Modifier = Modifier) {
             )
         }
     }
+}
+
+private fun terrainOf(asset: ArtAsset): Terrain = when (asset) {
+    ArtAsset.TERRAIN_FOREST -> Terrain.FOREST
+    ArtAsset.TERRAIN_PASTURE -> Terrain.PASTURE
+    ArtAsset.TERRAIN_FIELDS -> Terrain.FIELDS
+    ArtAsset.TERRAIN_HILLS -> Terrain.HILLS
+    ArtAsset.TERRAIN_MOUNTAINS -> Terrain.MOUNTAINS
+    else -> Terrain.DESERT
 }
 
 /** Pointy-top hex corners N, NE, SE, S, SW, NW around [c], radius [k]. */

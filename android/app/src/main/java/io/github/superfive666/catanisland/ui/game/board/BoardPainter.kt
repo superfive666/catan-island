@@ -1,24 +1,30 @@
 package io.github.superfive666.catanisland.ui.game.board
 
-import androidx.compose.ui.geometry.CornerRadius
+import android.graphics.BlurMaskFilter
+import android.graphics.DashPathEffect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -26,35 +32,38 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import io.github.superfive666.catanisland.data.net.BoardState
-import io.github.superfive666.catanisland.data.net.BuildingKind
-import io.github.superfive666.catanisland.data.net.PortType
 import io.github.superfive666.catanisland.data.net.Terrain
 import io.github.superfive666.catanisland.ui.art.ArtAsset
 import io.github.superfive666.catanisland.ui.art.castShadow
+import io.github.superfive666.catanisland.ui.art.drawResourceIcon
 import io.github.superfive666.catanisland.ui.game.Pick
 import io.github.superfive666.catanisland.ui.game.Target
 import io.github.superfive666.catanisland.ui.theme.CinzelFamily
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * Draws one frame of the island as a miniature on the table (research/05 §3.1-3.5): textured tiles with cut sides
- * and one soft shadow toward the bottom right (the key light is top-left), a lagoon and beach around the coast,
- * wooden number discs with engraved serif numbers, plank jetties with parchment flags, and painted wooden pieces.
+ * and one soft shadow toward the bottom right (the key light is top-left), shallows with surf and a beach around the
+ * coast, log-slice number discs with engraved serif numbers, plank jetties flying parchment pennants, and lacquered
+ * wooden pieces.
  * Every size is in world units (one hex radius) times the projection scale, so the art zooms as a whole. Any
  * texture still decoding falls back to flat colour.
  */
 internal class BoardPainter(
-    private val scope: DrawScope,
-    private val geometry: BoardGeometry,
+    internal val scope: DrawScope,
+    internal val geometry: BoardGeometry,
     private val projection: BoardProjection,
     private val measurer: TextMeasurer,
-    private val art: BoardArt,
+    internal val art: BoardArt,
 ) {
-    private val unit = projection.scale
+    internal val unit = projection.scale
     private val shaders = HashMap<ImageBitmap, ShaderBrush>()
 
-    private fun at(world: Offset) = projection.toScreen(world)
+    internal fun at(world: Offset) = projection.toScreen(world)
 
     fun paint(board: BoardState, pick: Pick, selected: Target?) {
         val order = geometry.hexCenters.indices.sortedWith(
@@ -64,7 +73,7 @@ internal class BoardPainter(
         )
         islandShadow()
         lagoon()
-        board.ports.forEachIndexed { slot, type -> geometry.ports.getOrNull(slot)?.let { port(it, type) } }
+        board.ports.indices.forEach { slot -> geometry.ports.getOrNull(slot)?.let { jetty(it) } }
         beach()
         order.forEach { tile(it, board.terrain.getOrElse(it) { Terrain.UNKNOWN }, it == board.robberHex) }
         order.forEach { hex ->
@@ -73,6 +82,8 @@ internal class BoardPainter(
             val token = board.tokens.getOrElse(hex) { 0 }
             if (token != 0) token(c + Offset(0f, 0.06f), token)
         }
+        // Pennants after the land: a pole planted on a jetty off the south coast flies in front of the tiles.
+        board.ports.forEachIndexed { slot, type -> geometry.ports.getOrNull(slot)?.let { pennant(it, type) } }
         if (pick is Pick.RobberHexes) pick.victims.keys.forEach { hexTarget(it, selected == Target.Hex(it)) }
         robber(board.robberHex)
         if (pick is Pick.Edges) pick.ids.forEach { edgeTarget(it, selected == Target.Edge(it)) }
@@ -95,7 +106,7 @@ internal class BoardPainter(
         return listOf(top[0], top[1], top[2] + drop, top[3] + drop, top[4] + drop, top[5])
     }
 
-    private fun screenPath(points: List<Offset>, into: Path = Path()): Path = into.apply {
+    internal fun screenPath(points: List<Offset>, into: Path = Path()): Path = into.apply {
         points.forEachIndexed { i, w ->
             val p = at(w)
             if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y)
@@ -111,14 +122,15 @@ internal class BoardPainter(
      * texture is fixed to the island and scales with the zoom. Drawn in the image's own pixel space under one
      * transform: no per-frame shader matrices.
      */
-    private fun textured(
+    internal fun textured(
         image: ImageBitmap,
         points: List<Offset>,
         anchor: Offset,
         worldPerImage: Float,
         filter: ColorFilter? = null,
         alpha: Float = 1f,
-    ) = texturedUnion(image, listOf(points), anchor, worldPerImage, filter, alpha)
+        blendMode: BlendMode = DrawScope.DefaultBlendMode,
+    ) = texturedUnion(image, listOf(points), anchor, worldPerImage, filter, alpha, blendMode)
 
     /** [textured] for several polygons filled as one shape (their union, so translucent fills never double). */
     private fun texturedUnion(
@@ -128,6 +140,7 @@ internal class BoardPainter(
         worldPerImage: Float,
         filter: ColorFilter? = null,
         alpha: Float = 1f,
+        blendMode: BlendMode = DrawScope.DefaultBlendMode,
     ) {
         val k = image.width / worldPerImage
         val local = Path().apply {
@@ -144,7 +157,7 @@ internal class BoardPainter(
         scope.withTransform({
             translate(origin.x, origin.y)
             scale(s, s, Offset.Zero)
-        }) { drawPath(local, brush(image), alpha = alpha, colorFilter = filter) }
+        }) { drawPath(local, brush(image), alpha = alpha, colorFilter = filter, blendMode = blendMode) }
     }
 
     // ---- island ----
@@ -155,21 +168,48 @@ internal class BoardPainter(
         scope.castShadow(path, Offset(0.13f, 0.18f) * unit, 0.2f * unit, SHADOW_ALPHA)
     }
 
-    /** Shallow water ringing the coast: clear water over pebbles, its edge melting into the open sea. */
+    /** All tiles grown by [inflate], as one outline (their union): the coast at that distance from the land. */
+    private fun coast(inflate: Float): Path = geometry.hexCenters.indices
+        .map { screenPath(corners(it, inflate)) }
+        .reduce { acc, p -> Path().apply { op(acc, p, PathOperation.Union) } }
+
+    /**
+     * The shallows ringing the coast, the way a real island sits in the sea: a pale green-blue glow over sand, then
+     * pebbles seen through clear water that thin out step by step into the deep teal, and a broken line of foam
+     * where the water meets the beach.
+     */
     private fun lagoon() {
-        val glow = Path()
-        geometry.hexCenters.indices.forEach { screenPath(corners(it, LAGOON + 0.1f), glow) }
-        scope.castShadow(glow, Offset.Zero, 0.3f * unit, LAGOON_GLOW, Lagoon)
-        val shallow = art[ArtAsset.SEA_SHALLOW] ?: return
-        texturedUnion(
-            shallow,
-            geometry.hexCenters.indices.map {
-                corners(it, LAGOON)
-            },
-            Offset.Zero,
-            LAGOON_TILE,
-            alpha = 0.4f,
-        )
+        scope.castShadow(coast(LAGOON + 0.18f), Offset.Zero, 0.42f * unit, LAGOON_GLOW, Lagoon)
+        art[ArtAsset.SEA_SHALLOW]?.let { shallow ->
+            SHALLOW_STEPS.forEach { (inflate, alpha) ->
+                texturedUnion(
+                    shallow,
+                    geometry.hexCenters.indices.map { corners(it, inflate) },
+                    Offset.Zero,
+                    LAGOON_TILE,
+                    filter = UnderWater,
+                    alpha = alpha,
+                )
+            }
+        }
+        val surf = coast(BEACH + 0.05f)
+        foam(surf, 0.12f, 0.5f, 0.07f)
+        foam(surf, 0.025f, 0.75f, 0f, dashed = true)
+    }
+
+    /** Surf along [outline]: a white band [width] wide, blurred by [blur] (world units), optionally broken up. */
+    private fun foam(outline: Path, width: Float, alpha: Float, blur: Float, dashed: Boolean = false) {
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.STROKE
+            strokeWidth = width * unit
+            strokeJoin = android.graphics.Paint.Join.ROUND
+            color = Foam.copy(alpha = alpha).toArgb()
+            if (blur > 0f) maskFilter = BlurMaskFilter(blur * unit, BlurMaskFilter.Blur.NORMAL)
+            if (dashed) {
+                pathEffect = DashPathEffect(floatArrayOf(0.34f * unit, 0.07f * unit, 0.16f * unit, 0.11f * unit), 0f)
+            }
+        }
+        scope.drawIntoCanvas { it.nativeCanvas.drawPath(outline.asAndroidPath(), paint) }
     }
 
     /** The sand plate the tiles sit on: shows as a light seam between them and a beach along the coast. */
@@ -189,12 +229,13 @@ internal class BoardPainter(
         val c = geometry.hexCenters[hex]
         val texture = art.terrain(terrain)
         // Each tile shows a different part of its (seamless) texture, so two forests never look stamped.
-        val anchor = c - Offset(1f, 1f) + Offset((hex * 0.37f) % 1f, (hex * 0.61f) % 1f)
+        val span = TerrainLook.span(terrain)
+        val anchor = c - Offset(1f, 1f) + Offset((hex * 0.37f) % 1f, (hex * 0.61f) % 1f) * span * 0.4f
         val side = prism(hex, TILE)
         val top = corners(hex, TILE)
         if (texture != null) {
-            textured(texture, side, anchor, TILE_SPAN, filter = SideShade)
-            textured(texture, top, anchor, TILE_SPAN)
+            textured(texture, side, anchor, span, filter = SideShade)
+            textured(texture, top, anchor, span, filter = TerrainLook.filter(terrain))
         } else {
             scope.drawPath(screenPath(side), lerp(IslandPalette.terrain(terrain), Color.Black, 0.4f))
             scope.drawPath(screenPath(top), IslandPalette.terrain(terrain))
@@ -202,6 +243,7 @@ internal class BoardPainter(
         val topPath = screenPath(top)
         val sidePath = screenPath(side)
         val bounds = sidePath.getBounds()
+        if (terrain == Terrain.FOREST) canopyDepth(hex, c, topPath)
         // The cut sides darken toward the table; the top face catches the light along its upper-left edges.
         scope.drawPath(
             sidePath,
@@ -227,89 +269,125 @@ internal class BoardPainter(
         if (robbed) scope.drawPath(topPath, Color(0xFF120C08).copy(alpha = 0.34f))
     }
 
-    /** A small stamped motif per terrain (tree, sheep, wheat, bricks, pickaxe), so colour is never the only cue. */
+    /**
+     * A wood seen from above is a canopy with depth: crowns lit on their top-left, the floor dark between them. The
+     * texture's moss clumps are scaled up to crown size by [TerrainLook]; on top of that each forest tile gets a
+     * stand of soft crown volumes (a shade below and right, a sunlit cap above and left) at fixed spots per tile,
+     * nearer crowns overlapping farther ones, plus the shade the canopy casts on itself toward the lower edge.
+     */
+    private fun canopyDepth(hex: Int, c: Offset, top: Path) {
+        scope.withTransform({ clipPath(top) }) {
+            crownsOf(hex).forEach { (p, r) ->
+                val centre = at(c + p)
+                val radius = r * unit
+                drawCircle(
+                    Brush.radialGradient(
+                        listOf(Color(0xFF020A02).copy(alpha = 0.55f), Color.Transparent),
+                        center = centre + Offset(0.3f, 0.4f) * radius,
+                        radius = radius * 1.25f,
+                    ),
+                    radius * 1.25f,
+                    centre + Offset(0.3f, 0.4f) * radius,
+                )
+                drawCircle(
+                    Brush.radialGradient(
+                        0f to CrownLight.copy(alpha = 0.6f),
+                        0.45f to CrownMid.copy(alpha = 0.35f),
+                        1f to Color.Transparent,
+                        center = centre - Offset(0.35f, 0.35f) * radius,
+                        radius = radius * 1.1f,
+                    ),
+                    radius,
+                    centre,
+                )
+            }
+        }
+        scope.drawPath(
+            top,
+            Brush.radialGradient(
+                0f to Color(0xFFFFF3C0).copy(alpha = 0.12f),
+                0.55f to Color.Transparent,
+                1f to Color(0xFF041004).copy(alpha = 0.4f),
+                center = at(c) - Offset(0.3f, 0.35f) * unit,
+                radius = 1.25f * unit,
+            ),
+        )
+    }
+
+    /** Fixed crown spots for a forest tile (offset from its centre, radius), back to front; the same every frame. */
+    private fun crownsOf(hex: Int): List<Pair<Offset, Float>> {
+        var seed = hex * 7919 + 17
+        fun next(): Float {
+            seed = (seed * 1103515245 + 12345) and 0x7fffffff
+            return (seed % 10_000) / 10_000f
+        }
+        return List(CROWNS) {
+            val a = next() * 2 * Math.PI.toFloat()
+            val d = 0.85f * sqrt(next())
+            Offset(cos(a) * d, sin(a) * d) to (0.13f + next() * 0.09f)
+        }.sortedBy { it.first.y }
+    }
+
+    /** The terrain's stamp (tree, sheep, wheat, bricks, pickaxe), so colour is never the only cue. */
     private fun glyph(terrain: Terrain, c: Offset) {
-        if (terrain == Terrain.UNKNOWN || terrain == Terrain.DESERT) return
+        val resource = TerrainLook.resource(terrain) ?: return
         val r = 0.15f
         scope.drawCircle(Color(0xFF1E140C).copy(alpha = 0.42f), r * unit, at(c))
         scope.drawCircle(Color(0xFFFFF1D6).copy(alpha = 0.35f), r * unit, at(c), style = Stroke(0.012f * unit))
-        val ink = Color(0xFFFFF1D6).copy(alpha = 0.92f)
-        val w = 0.018f * unit
-        when (terrain) {
-            Terrain.FOREST -> {
-                poly(ink, listOf(c + Offset(0f, -0.1f), c + Offset(0.07f, 0.0f), c + Offset(-0.07f, 0.0f)))
-                poly(ink, listOf(c + Offset(0f, -0.04f), c + Offset(0.09f, 0.07f), c + Offset(-0.09f, 0.07f)))
-                line(ink, c + Offset(0f, 0.07f), c + Offset(0f, 0.11f), w)
-            }
-            Terrain.PASTURE -> {
-                listOf(-0.045f, 0f, 0.045f).forEach { dx ->
-                    scope.drawCircle(ink, 0.04f * unit, at(c + Offset(dx, 0.0f)))
-                }
-                scope.drawCircle(ink, 0.03f * unit, at(c + Offset(0.085f, -0.03f)))
-                line(ink, c + Offset(-0.04f, 0.03f), c + Offset(-0.04f, 0.08f), w)
-                line(ink, c + Offset(0.04f, 0.03f), c + Offset(0.04f, 0.08f), w)
-            }
-            Terrain.FIELDS -> {
-                line(ink, c + Offset(0f, -0.1f), c + Offset(0f, 0.1f), w)
-                listOf(-0.07f, -0.02f, 0.03f).forEach { dy ->
-                    scope.drawOval(ink, at(c + Offset(-0.055f, dy - 0.015f)), Size(0.05f * unit, 0.03f * unit))
-                    scope.drawOval(ink, at(c + Offset(0.005f, dy - 0.015f)), Size(0.05f * unit, 0.03f * unit))
-                }
-            }
-            Terrain.HILLS -> listOf(-0.05f, 0.03f).forEachIndexed { row, dy ->
-                val shift = if (row == 0) 0f else 0.04f
-                listOf(-0.08f, 0f).forEach { dx ->
-                    scope.drawRect(ink, at(c + Offset(dx + shift - 0.02f, dy)), Size(0.075f * unit, 0.05f * unit))
-                }
-            }
-            Terrain.MOUNTAINS -> {
-                line(ink, c + Offset(-0.07f, 0.09f), c + Offset(0.06f, -0.06f), w * 1.3f)
-                scope.drawArc(
-                    ink,
-                    startAngle = 200f,
-                    sweepAngle = 140f,
-                    useCenter = false,
-                    topLeft = at(c + Offset(-0.03f, -0.12f)),
-                    size = Size(0.16f * unit, 0.12f * unit),
-                    style = Stroke(w * 1.4f, cap = StrokeCap.Round),
-                )
-            }
-            Terrain.DESERT, Terrain.UNKNOWN -> Unit
-        }
+        scope.drawResourceIcon(resource, at(c), 0.3f * unit * 0.85f, Color(0xFFFFF1D6).copy(alpha = 0.92f))
     }
 
-    private fun poly(color: Color, pts: List<Offset>) = scope.drawPath(screenPath(pts), color)
-
-    private fun line(color: Color, a: Offset, b: Offset, width: Float) =
-        scope.drawLine(color, at(a), at(b), width, StrokeCap.Round)
-
-    /** A sawn wooden disc: the number carved in dark serif, red and larger for 6 and 8; pips give the odds. */
+    /**
+     * A sawn slice of log: its cut edge below (the disc's thickness), the end grain with its growth rings and a dark
+     * bark rim, and the number carved in dark serif (red and larger for 6 and 8); pips give the odds.
+     */
     private fun token(c: Offset, n: Int) {
         val hot = n == HOT_LOW || n == HOT_HIGH
         val radius = TOKEN_RADIUS * unit
-        val disc = Path().apply { addOval(Rect(at(c), radius)) }
-        scope.castShadow(disc, Offset(0.05f, 0.07f) * unit, 0.06f * unit, 0.55f)
+        val centre = at(c)
+        val disc = Path().apply { addOval(Rect(centre, radius)) }
+        scope.castShadow(disc, Offset(0.05f, 0.09f) * unit, 0.06f * unit, 0.55f)
+        scope.drawCircle(Color(0xFF6A4320), radius, centre + Offset(0f, TOKEN_EDGE * unit))
+        scope.drawCircle(
+            Color(0xFF3A2410).copy(alpha = 0.5f),
+            radius,
+            centre + Offset(0f, TOKEN_EDGE * unit),
+            style = Stroke(0.012f * unit),
+        )
         val wood = art[ArtAsset.TOKEN_WOOD]
         if (wood != null) {
-            val tl = at(c) - Offset(radius, radius)
+            val tl = centre - Offset(radius, radius)
             scope.drawImage(
                 wood,
                 srcOffset = IntOffset.Zero,
                 srcSize = IntSize(wood.width, wood.height),
                 dstOffset = IntOffset(tl.x.roundToInt(), tl.y.roundToInt()),
                 dstSize = IntSize((radius * 2).roundToInt(), (radius * 2).roundToInt()),
+                colorFilter = EndGrain,
             )
         } else {
-            scope.drawCircle(Color(0xFFE2C595), radius, at(c))
+            scope.drawCircle(Color(0xFFE2C595), radius, centre)
         }
+        // Growth rings around a pith a little off centre, as in a real log: drawn over the photo so they still read
+        // at the size of a token.
+        val pith = centre + Offset(0.035f, -0.03f) * unit
+        RINGS.forEachIndexed { i, k ->
+            scope.drawCircle(
+                RingInk.copy(alpha = 0.34f + 0.06f * i),
+                radius * k,
+                pith,
+                style = Stroke(0.017f * unit),
+            )
+        }
+        scope.drawCircle(Bark, radius * 0.965f, centre, style = Stroke(radius * 0.08f))
         scope.drawCircle(
             Brush.radialGradient(
-                listOf(Color.White.copy(alpha = 0.18f), Color.Transparent, Color.Black.copy(alpha = 0.25f)),
-                center = at(c) - Offset(radius * 0.4f, radius * 0.4f),
+                listOf(Color.White.copy(alpha = 0.2f), Color.Transparent, Color.Black.copy(alpha = 0.22f)),
+                center = centre - Offset(radius * 0.4f, radius * 0.4f),
                 radius = radius * 1.8f,
             ),
             radius,
-            at(c),
+            centre,
         )
         val ink = if (hot) HotInk else WoodInk
         val size = (if (hot) TOKEN_TEXT * HOT_SCALE else TOKEN_TEXT) * unit
@@ -324,139 +402,9 @@ internal class BoardPainter(
     }
 
     /** Text cut into wood: a light lip below each stroke, the stroke itself dark. */
-    private fun engrave(value: String, center: Offset, sizePx: Float, ink: Color) {
+    internal fun engrave(value: String, center: Offset, sizePx: Float, ink: Color) {
         text(value, at(center) + Offset(0f, 0.016f * unit), sizePx, Color(0xFFFFF0D2).copy(alpha = 0.75f))
         text(value, at(center), sizePx, ink)
-    }
-
-    /** The robber: a turned charcoal pawn with a soft highlight, beside the token so the number stays readable. */
-    private fun robber(hex: Int) {
-        val c = geometry.hexCenters.getOrNull(hex) ?: return
-        val base = c + Offset(-0.52f, 0.14f)
-        val foot = Path().apply { addOval(Rect(at(base + Offset(0f, 0.2f)), 0.13f * unit)) }
-        scope.castShadow(foot, Offset(0.06f, 0.07f) * unit, 0.06f * unit, 0.6f)
-        val body = Path().apply {
-            at(base + Offset(-0.15f, 0.22f)).let { moveTo(it.x, it.y) }
-            at(base + Offset(0.15f, 0.22f)).let { lineTo(it.x, it.y) }
-            at(base + Offset(0.07f, -0.08f)).let { lineTo(it.x, it.y) }
-            at(base + Offset(-0.07f, -0.08f)).let { lineTo(it.x, it.y) }
-            close()
-        }
-        val lit = Brush.radialGradient(
-            listOf(Color(0xFF6B6570), Color(0xFF2C2830), Color(0xFF121014)),
-            center = at(base + Offset(-0.08f, -0.12f)),
-            radius = 0.4f * unit,
-        )
-        scope.drawPath(body, lit)
-        scope.drawOval(lit, at(base + Offset(-0.15f, 0.17f)), Size(0.3f * unit, 0.1f * unit))
-        scope.drawCircle(lit, 0.11f * unit, at(base + Offset(0f, -0.16f)))
-        scope.drawCircle(Color.White.copy(alpha = 0.35f), 0.03f * unit, at(base + Offset(-0.04f, -0.2f)))
-    }
-
-    /** A port: two plank walkways from its corners out to a small pier, a rope-bound post and a parchment flag. */
-    private fun port(anchor: PortAnchor, type: PortType) {
-        val (a, b) = geometry.edgeEnds[anchor.edge]
-        val planks = art[ArtAsset.PORT_PLANKS]
-        listOf(a, b).forEach { v -> walkway(geometry.vertices[v], anchor.at, planks) }
-        val deck = listOf(
-            anchor.at + Offset(-0.26f, -0.12f),
-            anchor.at + Offset(0.26f, -0.12f),
-            anchor.at + Offset(0.26f, 0.2f),
-            anchor.at + Offset(-0.26f, 0.2f),
-        )
-        val deckPath = screenPath(deck)
-        scope.castShadow(deckPath, Offset(0.05f, 0.07f) * unit, 0.05f * unit, 0.5f)
-        if (planks != null) textured(planks, deck, anchor.at, 0.7f) else scope.drawPath(deckPath, IslandPalette.Pier)
-        scope.drawPath(deckPath, Color(0xFF3A2414).copy(alpha = 0.7f), style = Stroke(0.015f * unit))
-        post(anchor.at + Offset(0.22f, 0.16f))
-        post(anchor.at + Offset(-0.22f, 0.16f))
-        flag(anchor.at + Offset(0f, -0.04f), type)
-    }
-
-    private fun walkway(from: Offset, to: Offset, planks: ImageBitmap?) {
-        val dir = (to - from).let { it / it.getDistance() }
-        val side = Offset(-dir.y, dir.x) * 0.05f
-        val start = from + dir * 0.06f
-        val pts = listOf(start + side, to + side, to - side, start - side)
-        if (planks != null) {
-            textured(planks, pts, from, 0.6f, filter = SideShade)
-        } else {
-            scope.drawPath(screenPath(pts), IslandPalette.Pier)
-        }
-    }
-
-    private fun post(at: Offset) {
-        val rope = art[ArtAsset.PORT_ROPE]
-        val r = 0.045f
-        scope.drawCircle(Color.Black.copy(alpha = 0.35f), r * unit, at(at + Offset(0.02f, 0.03f)))
-        val ring = listOf(-1f to -1f, 1f to -1f, 1f to 1f, -1f to 1f).map { (x, y) -> at + Offset(x * r, y * r) }
-        if (rope != null) {
-            textured(rope, ring, at, 0.25f)
-        } else {
-            scope.drawPath(screenPath(ring), Color(0xFFB89A6A))
-        }
-        scope.drawCircle(Color(0xFF4A3018), r * 0.55f * unit, at(at))
-    }
-
-    /** The rate on a small parchment flag; a resource port also shows its card photo. */
-    private fun flag(c: Offset, type: PortType) {
-        val photo = art.port(type)
-        val w = if (photo != null) 0.66f else 0.46f
-        val rect = Rect(at(c + Offset(-w / 2, -0.15f)), at(c + Offset(w / 2, 0.13f)))
-        val path = Path().apply {
-            addRoundRect(RoundRect(rect, CornerRadius(0.04f * unit)))
-        }
-        scope.castShadow(path, Offset(0.03f, 0.04f) * unit, 0.04f * unit, 0.45f)
-        scope.drawPath(
-            path,
-            Brush.verticalGradient(listOf(Color(0xFFF8EACB), Color(0xFFE2C994)), rect.top, rect.bottom),
-        )
-        scope.drawPath(path, Color(0xFF6E4A16), style = Stroke(0.018f * unit))
-        val label = if (type == PortType.GENERIC) "3:1" else "2:1"
-        val textCenter = if (photo != null) c + Offset(0.11f, -0.01f) else c + Offset(0f, -0.01f)
-        text(label, at(textCenter), 0.22f * unit, WoodInk)
-        if (photo != null) {
-            val pc = at(c + Offset(-0.18f, -0.01f))
-            val r = 0.105f * unit
-            val disc = Path().apply { addOval(Rect(pc, r)) }
-            scope.withTransform({ clipPath(disc) }) {
-                val side = minOf(photo.width, photo.height)
-                drawImage(
-                    photo,
-                    srcOffset = IntOffset((photo.width - side) / 2, (photo.height - side) / 2),
-                    srcSize = IntSize(side, side),
-                    dstOffset = IntOffset((pc.x - r).roundToInt(), (pc.y - r).roundToInt()),
-                    dstSize = IntSize((2 * r).roundToInt(), (2 * r).roundToInt()),
-                )
-            }
-            scope.drawCircle(Color(0xFF6E4A16), r, pc, style = Stroke(0.014f * unit))
-        }
-    }
-
-    // ---- pieces ----
-
-    private fun road(edge: Int, color: Color) {
-        val (a, b) = shortened(edge)
-        val lift = Offset(0f, 0.05f) * unit
-        scope.drawLine(
-            Color.Black.copy(alpha = 0.32f),
-            a + Offset(0.07f, 0.1f) * unit,
-            b + Offset(0.07f, 0.1f) * unit,
-            0.17f * unit,
-            StrokeCap.Round,
-        )
-        scope.drawLine(PieceEdge, a + lift, b + lift, 0.17f * unit, StrokeCap.Round)
-        scope.drawLine(lerp(color, Color.Black, 0.45f), a + lift, b + lift, 0.13f * unit, StrokeCap.Round)
-        scope.drawLine(PieceEdge, a, b, 0.17f * unit, StrokeCap.Round)
-        scope.drawLine(color, a, b, 0.13f * unit, StrokeCap.Round)
-        val shine = Offset(-0.012f, -0.025f) * unit
-        scope.drawLine(
-            lerp(color, Color.White, 0.5f).copy(alpha = 0.8f),
-            a + shine,
-            b + shine,
-            0.035f * unit,
-            StrokeCap.Round,
-        )
     }
 
     private fun shortened(edge: Int): Pair<Offset, Offset> {
@@ -465,44 +413,6 @@ internal class BoardPainter(
         val b = geometry.vertices[vb]
         val d = (b - a) * 0.16f
         return at(a + d) to at(b - d)
-    }
-
-    /**
-     * A painted wooden house (or city) as a solid block: every wall and roof edge facing away from the viewer is
-     * extruded back toward the top right, shaded by which way it faces (roofs lit, right walls in shade), then the
-     * front face goes on top with a light-to-dark gradient and a dark edge.
-     */
-    private fun building(vertex: Int, color: Color, kind: BuildingKind) {
-        val c = geometry.vertices.getOrNull(vertex) ?: return
-        val s = if (kind == BuildingKind.CITY) 0.3f else 0.23f
-        val pts = (if (kind == BuildingKind.CITY) CITY else HOUSE).map { (x, y) -> c + Offset(x * s, y * s) }
-        val front = screenPath(pts)
-        scope.castShadow(front, Offset(0.1f, 0.13f) * unit, 0.06f * unit, 0.55f)
-        val depth = Offset(0.55f, -0.32f) * s
-        val centroid = pts.reduce { acc, p -> acc + p } / pts.size.toFloat()
-        pts.indices.forEach { i ->
-            val a = pts[i]
-            val b = pts[(i + 1) % pts.size]
-            val edge = b - a
-            var n = Offset(edge.y, -edge.x).let { it / it.getDistance() }
-            if ((((a + b) / 2f) - centroid).let { it.x * n.x + it.y * n.y } < 0) n = -n
-            if (n.x * depth.x + n.y * depth.y <= 0f) return@forEach
-            val face = screenPath(listOf(a, b, b + depth, a + depth))
-            // Up-facing (roof) faces catch the light; right-facing walls fall into shade.
-            val shade = if (n.y < -0.3f) lerp(color, Color.White, 0.12f) else lerp(color, Color.Black, 0.42f)
-            scope.drawPath(face, shade)
-            scope.drawPath(face, PieceEdge, style = Stroke(0.022f * unit, join = StrokeJoin.Round))
-        }
-        val b = front.getBounds()
-        scope.drawPath(
-            front,
-            Brush.linearGradient(
-                listOf(lerp(color, Color.White, 0.3f), color, lerp(color, Color.Black, 0.18f)),
-                start = Offset(b.left, b.top),
-                end = Offset(b.right, b.bottom),
-            ),
-        )
-        scope.drawPath(front, PieceEdge, style = Stroke(0.026f * unit, join = StrokeJoin.Round))
     }
 
     // ---- legal targets ----
@@ -569,17 +479,30 @@ internal class BoardPainter(
         const val BEACH = 1.07f
         const val LAGOON = 1.24f
         const val LAGOON_TILE = 3f
-        const val LAGOON_GLOW = 0.5f
-        const val TILE_SPAN = 2.2f
+        const val LAGOON_GLOW = 0.55f
         const val SHADOW_ALPHA = 0.6f
+
+        /** The shallows, outermost first: (how far the coast is grown, opacity of the pebbles at that step). */
+        val SHALLOW_STEPS = listOf(1.52f to 0.16f, 1.4f to 0.24f, 1.29f to 0.34f, 1.18f to 0.5f)
+
         const val TOKEN_RADIUS = 0.33f
+        const val TOKEN_EDGE = 0.045f
         const val TOKEN_TEXT = 0.3f
         const val HOT_SCALE = 1.15f
 
-        val WoodInk = Color(0xFF3B2414)
+        /** Growth rings, as shares of the token's radius. */
+        val RINGS = listOf(0.18f, 0.33f, 0.48f, 0.63f, 0.78f)
+
         val HotInk = Color(0xFF9C1C12)
         val PieceEdge = Color(0xFF1E140C)
-        val Lagoon = Color(0xFFAAECE2)
+        val Lagoon = Color(0xFFA6DCCB)
+        val RingInk = Color(0xFF5A3418)
+        val Bark = Color(0xFF4A2C14).copy(alpha = 0.8f)
+
+        /** Tree crowns: sunlit leaves on top, the body of the crown below. */
+        val CrownLight = Color(0xFFB4D070)
+        val CrownMid = Color(0xFF4E7A2A)
+        const val CROWNS = 22
 
         /** Sides: the same texture 40 % darker (research/05 §3.2). */
         val SideShade = ColorFilter.lighting(Color(0xFF999999), Color.Black)
@@ -587,18 +510,24 @@ internal class BoardPainter(
         /** Beach sand: the desert texture lifted toward a pale, warm sand. */
         val SandLift = ColorFilter.lighting(Color(0xFFE0D6C0), Color(0xFF3A3020))
 
-        /** Outline points (unit box, y down) of a settlement: a house. */
-        val HOUSE = listOf(-1f to 0.8f, 1f to 0.8f, 1f to -0.2f, 0f to -1f, -1f to -0.2f)
+        /** Pebbles seen through a hand's depth of clear water: tinted toward the sea's green. */
+        val UnderWater = ColorFilter.lighting(Color(0xFFB0DCCF), Color(0xFF08201C))
 
-        /** A city: a house with a wider hall on its right. */
-        val CITY = listOf(
-            -1f to 0.8f,
-            1f to 0.8f,
-            1f to -0.1f,
-            0.2f to -0.1f,
-            0.2f to -0.5f,
-            -0.4f to -1f,
-            -1f to -0.5f,
+        /** The log slice's end grain with more contrast, so its rings survive at token size. */
+        val EndGrain = matrix(1.3f, 1.3f, 1.3f, -40f)
+
+        fun matrix(r: Float, g: Float, b: Float, offset: Float): ColorFilter = ColorFilter.colorMatrix(
+            ColorMatrix(
+                floatArrayOf(
+                    r, 0f, 0f, 0f, offset,
+                    0f, g, 0f, 0f, offset,
+                    0f, 0f, b, 0f, offset,
+                    0f, 0f, 0f, 1f, 0f,
+                ),
+            ),
         )
     }
 }
+
+internal val WoodInk = Color(0xFF3B2414)
+internal val Foam = Color(0xFFF4FBF6)
