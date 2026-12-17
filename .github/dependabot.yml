@@ -1,5 +1,5 @@
-# Base images in deploy/docker/Dockerfile are pinned by tag and digest; Dependabot keeps both current so pinning
-# never freezes out security fixes. Keep the golang tag in step with the toolchain line in backend/go.mod.
+# Base images in deploy/docker/Dockerfile and the Caddy image in deploy/compose are pinned by tag and digest;
+# Dependabot keeps them current so pinning never freezes out security fixes. Keep the golang tag in step with the toolchain line in backend/go.mod.
 version: 2
 updates:
   - package-ecosystem: docker
@@ -10,4 +10,13 @@ updates:
       prefix: build(deploy)
     groups:
       base-images:
+        patterns: ["*"]
+  - package-ecosystem: docker-compose
+    directory: /deploy/compose
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build(deploy)
+    groups:
+      compose-images:
         patterns: ["*"]
