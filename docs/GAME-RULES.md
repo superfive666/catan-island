@@ -413,6 +413,7 @@ Events are redacted per recipient:
 
 `NewGame(config, turnOrder, layout, devDeck) → (State, error)`, `Apply(State, Action) → (State, []Event, error)` and
 `ViewFor(State, seat) → GameView` are pure: no clock, no RNG, no I/O, and the input state is never mutated.
+`NewGame` rejects a bad layout with `invalid_layout` and any other bad input with `ErrInvalidInit` (§14).
 
 All randomness enters as data:
 
@@ -446,3 +447,9 @@ and deterministic too, and sees only that seat's view.
 | `trade_limit` | 5 offers this turn, or 3 responses to this offer |
 
 Every error leaves the state unchanged.
+
+These codes are for rule violations a player can cause. `NewGame` input that only a server bug can produce (a
+player count other than 3–4, `max_rounds` outside 20–100, a turn order that is not a permutation of the seats, a
+development deck that is not the §8 composition) fails with the Go sentinel `ErrInvalidInit` instead, and no game is
+created. It is a programming error, so it has no code here and never reaches a client. A bad layout is the one
+`NewGame` failure with a code (`invalid_layout`), because §2.2 defines what a valid layout is.
