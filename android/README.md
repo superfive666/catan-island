@@ -27,10 +27,10 @@ Release signing comes from the environment only: `CATAN_KEYSTORE_PATH`, `CATAN_K
 | Package | Contents |
 |---|---|
 | `data/net` | Wire models of `contracts/openapi.yaml` 1.0.0 (`ApiModels`, `GameModels`, `Actions`), codecs and request validation (`Wire`), `ApiClient` (every REST route, typed `ApiException`), `GameSocket` (Bearer WebSocket with backoff reconnect) |
-| `data` | `CatIslandRepository` (session, room, game; single source of truth), pure `reduce` for room + game snapshots, Keystore-backed `SessionStore` |
+| `data` | `CatIslandRepository` (session, room, game; single source of truth), pure `reduce` for room + game snapshots (and the finished game kept for the results), Keystore-backed `SessionStore` |
 | `domain` | Input rules mirrored from the contract (room number / password, dev username, nickname) |
-| `ui` | `AppRoot` + pure `Navigation` back stack, Login / Home / Lobby / Profile screens with their ViewModels |
-| `ui/game` | The island table: pure `table(view, selection)` (mode, legal targets, setup pass), `GameViewModel` (snapshot rendering, commands, 10 s stall rule, skew-corrected countdown, event flashes), seat rail, banner, dice, hand and the dock panels (setup confirm, roll, end turn, discard, robber) |
+| `ui` | `AppRoot` + pure `Navigation` back stack, Login / Home / Lobby / Profile / Results screens with their ViewModels |
+| `ui/game` | The island table: pure `table(view, selection, tool)` (mode, legal targets, setup pass, build tool, trade modes), pure economy (`buildOptions`, `bankRates`, `cardRows`), `TradeDraft`, `standings`; `GameViewModel` (snapshot rendering, every command, 10 s stall rule, skew-corrected countdown, event flashes); seat rail, banner, dice, hand, the dock panels (setup, roll, main phase with the build menu, free roads, discard, robber, my offer, an offer to me), the sheets over the island (bank, offer / counter, cards, monopoly, invention) and the results (`GameOverContent`) |
 | `ui/game/board` | `BoardGeometry` from `island.json`'s integer lattice, `Viewport` (pinch-zoom 1-3x, pan) + `BoardProjection`, legal-only `BoardHit`, and the Canvas `IslandBoard` in our own palette |
 
 Rules the client keeps (docs/ARCHITECTURE.md §6.3, §8):
@@ -46,6 +46,15 @@ Rules the client keeps (docs/ARCHITECTURE.md §6.3, §8):
   (stamped by the repository), so clock skew and a recreated screen never shift them.
 - No `game.state` for 10 s while one is due (connection lost, or a reconnect that has not delivered its snapshot):
   the table offers *Retry* / *Home*; Home keeps the seat.
+- Every control's *enabled* state comes from `legal_actions` (plus `pending_trade` and `timer`); the client only
+  explains a greyed control (costs, pieces left, an empty deck, a card bought this turn, one card per turn, no offers
+  left). Bank rates come from `legal_actions[bank_trade].trade_rates`; when it is not listed (not my turn, nothing
+  affordable) the panel shows the same rule derived from my buildings on the port slots' corners, for display only.
+- A read that overlapped a write of the same thing is dropped: a `GET /me` racing a nickname save, or a
+  `rooms/current` racing a create / join / leave, could otherwise land last and undo it.
+- `game_over` is followed at once by `room.closed` (reason `finished`). The reducer keeps that last view as the
+  finished game, and navigation turns the Game screen into Results in place; Home dismisses them. An action's own
+  response that lands after the close is dropped (no room is held).
 - Errors map from the stable `code`, never from the server's message. Debug builds log method, path and status
   only; tokens, passwords and bodies never reach logcat. The session token is AES-GCM encrypted with an Android
   Keystore key.
@@ -70,6 +79,31 @@ Three things together make corners and paths reliable to hit there:
 spacing and every path from 0.35 radii around its midpoint (even with all of them legal), hits stay exact under
 zoom and pan, and zoom narrows the finger.
 
+## Main phase on a landscape phone
+
+The dock (212 dp, thumb zone) holds the decision; anything that needs room opens as a sheet over the island, whose
+submit button stays pinned below its scrolling body.
+
+- **Build menu**: road / settlement / city / development card as a 2 x 2 grid with cost chips and pieces left.
+  A tile is enabled exactly when `legal_actions` lists the build, otherwise greyed with the first reason that applies
+  (*not now*, *none left*, *deck empty*, *need cards*, *no spot*). Road, settlement and city go through the same
+  pick-and-confirm flow as setup (legal targets glow, a tap selects, *Build …* submits; Cancel puts the tool away);
+  a city's targets are my settlements only. The card buys at once. A road builder's two free roads reuse the flow.
+- **Bank**: pay row with my rate per resource and where it comes from (bank 4:1, 3:1 port, 2:1 port), get row with
+  the supply; each tap of *Pay n X for 1 Y* is one `bank_trade`, and the choice stays for the next.
+- **Offer** (my main phase, no offer open): per resource, how many I give (up to my hand) and how many I want; a
+  resource is never on both sides. After 5 offers the entry greys with the reason. While my offer is open the turn
+  is frozen: the dock lists each responder's answer (counter terms shown) with *Trade with …* for exactly the seats
+  `legal_actions[confirm_trade]` lists, and *Cancel offer*; an all-declined offer closes by itself.
+- **An offer to me** (out of turn): banner on the island for every seat, and in my dock its terms from my side, my
+  current answer, answers left (3 per offer), *Accept* (greyed if I lack the cards), *Decline* and *Counter-offer…*,
+  which opens the composer pre-filled from the offer. With no answers left the dock only shows the answers.
+- **Cards**: one row per type with count, *new ×n* for cards bought this turn, the reason when not playable, and Play
+  (knight → the robber flow; road builder → free roads; monopoly and invention ask for the resources first). Victory
+  point cards only count. Playable before the roll too.
+- **Results**: winner first, then by VP (revealed at game over), each seat's settlements, cities, awards, VP cards
+  and hand; *Home* dismisses them.
+
 ## Tests
 
 `make check` runs everything on the JVM, no emulator needed:
@@ -90,6 +124,18 @@ zoom and pan, and zoom narrows the finger.
   end turn, a seven with a multi-seat discard and a steal, the stall prompt, and a reconnect that heals the table.
   `GameFlowTest` taps the real board through the same projection on an SE-class window: both settlements and roads,
   roll, end turn. `GameContentTest` renders the discard and robber panels, watching, badges and the stall prompt.
+- **The main phase.** `FakeGame` also builds, deals development cards, trades with the bank and between players
+  (offer limit 5 per turn, 3 answers per responder, the responder timeout as a hook, bots that accept when they
+  hold the cards) and ends at 10 VP, after which `FakeServer` closes the room with the result like the real server.
+  `EconomyTest` covers the pure rules over the fixtures (build reasons, tool picks, trade modes, listed and
+  port-derived rates, drafts, card rows, standings, the trade flash). `MainPhaseViewModelTest` plays sequences
+  through the real client stack: offer → accept → confirm, counter → confirm, timeout → all declined → closed, the
+  offer limit, three answers ending on a counter that is then confirmed, knight / monopoly / road builder /
+  invention one per turn, a card bought this turn, road / settlement / city / card, bank trades at the listed rate,
+  and a winning buy whose results outlive the room. `GameFlowTest` taps a whole main-phase turn in the app (roads
+  and a settlement from the build menu and the board, an offer a bot accepts and we confirm, end turn) and a win
+  into the Results screen and back home; `GameContentTest` renders the build menu, bank, counter, both sides of an
+  offer, the cards sheet and the results. `RepositoryTest` reproduces both read-after-write races.
 
 ## Run it against a local server
 
@@ -98,7 +144,10 @@ zoom and pan, and zoom narrows the finger.
 2. Optional: `make -C android live-smoke` checks the client against it: two dev users, a private room, bots, start,
    a first setup move, strict decoding of every response; then a table run through `GameViewModel` (two dev users,
    two bots): the whole snake draft, turns until our seats have rolled a non-seven and a seven and moved the robber
-   (about a minute with the default bot delay).
+   (about a minute with the default bot delay); then a whole game with three bots and `max_rounds` 20, our seat
+   building, buying and playing cards, trading with the bank and offering to the bots, until `game_over` and the
+   room's close, checking the revealed final view and the result (about 3 minutes; `CATAN_BOT_DELAY=100ms make dev`
+   shortens it).
 3. Start an emulator (any landscape-capable AVD, API 26+) and install the debug build:
    ```sh
    make -C android build
@@ -120,12 +169,22 @@ zoom and pan, and zoom narrows the finger.
    opens: tap a glowing corner, *Place settlement*, tap a glowing path, *Place road*; then roll, end the turn, and on
    a seven discard and move the robber. *Home* keeps your seat (the home card returns to it), *Leave game* gives it
    to a bot for good.
-8. Restart the app: the saved session and your room come back without signing in. *Profile* shows the record and
+8. Main phase (verified on the `pixel_7` landscape AVD, API 35, against `make dev`): after the roll the dock shows
+   the build menu with cost chips (greyed tiles say *need cards* / *no spot*), *Bank*, *Offer*, *Cards n* and
+   *End turn*, all within the landscape height. *Bank* opens the rates sheet (4:1 per resource, 2:1 / 3:1 where you
+   have a port). *Offer*: give 1 brick, ask 1 grain, *Send offer*; the dock lists Bot 1-3 as *waiting* and turns
+   them to *accepts* / *declines* at the bot pace (`CATAN_BOT_DELAY`), with *Trade with …* on an accept; an offer
+   everyone declines closes with "Everyone declined your offer". The island's banner shows the open offer to every
+   seat. Bots never propose (GAME-RULES §6.2), so an offer *to* you needs a second dev user (step 6) on a second
+   emulator; the answer, counter and answer-limit paths are covered by the JVM tests. Play a game to the end (or set a low
+   `max_rounds`): the results replace the table, stay after the server closes the room, and *Home* returns.
+9. Restart the app: the saved session and your room come back without signing in. *Profile* shows the record and
    renames you; *Sign out* revokes the session.
 
 Google sign-in appears only when the server has `CATAN_OIDC_CLIENT_IDS` configured (docs/DEPLOYMENT.md); the app
 uses the first client id from `GET /api/v1/auth/config` as Credential Manager's server client id.
 
-Status: data layer, login, home, lobby, profile, the navigation shell and the island table's first part (board,
-snake draft, roll, production, discard, robber, end turn, countdowns, reconnect) are done. Building, bank and
-player trades, development cards, the results screen and settings are next (docs/WORKPACKAGES.md).
+Status: data layer, login, home, lobby, profile, the navigation shell and the whole island table are done: board,
+snake draft, roll, production, discard, robber, building, bank and player trades (offer, answers, counters,
+confirm), development cards, end turn, countdowns, reconnect, and the results. Settings are next
+(docs/WORKPACKAGES.md).
