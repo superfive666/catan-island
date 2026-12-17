@@ -1,10 +1,16 @@
 # E2E override, NEVER for real deployments: turns on dev login and fast timers so the e2e suite can drive the
 # compose stack. Used by e2e/scripts/compose-e2e.sh together with docker-compose.yml under a throwaway project name.
+# The clocks match the server the suite bootstraps itself (bootClocks in e2e/main_test.go).
 x-e2e-env: &e2e-env
   CATAN_ENV: development
   CATAN_AUTH_DEV_LOGIN: "true"
-  CATAN_TURN_TIMEOUT: 1s
-  CATAN_TURN_HARD_CAP: 3s
+  CATAN_SETUP_TIMEOUT: 3s
+  CATAN_TURN_TIMEOUT: 3s
+  CATAN_DISCARD_TIMEOUT: 3s
+  CATAN_ROBBER_TIMEOUT: 3s
+  CATAN_TRADE_TIMEOUT: 3s
+  CATAN_TURN_HARD_CAP: 10s
+  CATAN_ANIM_GRACE: 500ms
   CATAN_BOT_DELAY: 1ms
 
 # Optional extra CA for dependency downloads during the image build (TLS-intercepting proxies); see the Dockerfile.

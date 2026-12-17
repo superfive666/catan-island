@@ -40,6 +40,12 @@ echo "== compose $variant: build + up (port $port)"
 "${compose[@]}" up -d --build --wait --wait-timeout 240 || status=$?
 if [ "$status" -eq 0 ]; then
   echo "== compose $variant: e2e"
-  (cd "$root/e2e" && CATAN_E2E_URL="http://127.0.0.1:$port" go test -count=1 -timeout 10m ./...) || status=$?
+  # The crash test kills and restarts the server container; the full game is part of deploy verification.
+  service=server
+  if [ "$variant" = postgres ]; then service=server-pg; fi
+  printf -v kill_cmd '%q ' "${compose[@]}" kill -s SIGKILL "$service"
+  printf -v start_cmd '%q ' "${compose[@]}" up -d --wait --wait-timeout 120 "$service"
+  (cd "$root/e2e" && CATAN_E2E_URL="http://127.0.0.1:$port" CATAN_E2E_FULL=1 CATAN_E2E_KILL_CMD="$kill_cmd" \
+    CATAN_E2E_START_CMD="$start_cmd" go test -count=1 -timeout 10m ./...) || status=$?
 fi
 exit "$status"
