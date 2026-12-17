@@ -63,6 +63,17 @@ class FakeServer(
     @Volatile
     var logoutDelayMs = 0L
 
+    /**
+     * Delays the `GET /me` answer (its body is read at once): a profile read that the server answered before a
+     * write, but that reaches the client after it.
+     */
+    @Volatile
+    var meDelayMs = 0L
+
+    /** Delays the `GET /rooms/current` answer (read at once), like [meDelayMs]. */
+    @Volatile
+    var currentRoomDelayMs = 0L
+
     /** While true, WebSocket upgrades fail (503): the realtime channel is down, REST still answers. */
     @Volatile
     var realtimeDown = false
@@ -150,11 +161,14 @@ class FakeServer(
                 users.values.remove(user)
                 MockResponse().setResponseCode(204).setHeadersDelay(logoutDelayMs, TimeUnit.MILLISECONDS)
             }
-            path == "/api/v1/me" && method == "GET" -> ok(user.toUser(), User.serializer())
+            path == "/api/v1/me" && method == "GET" ->
+                ok(user.toUser(), User.serializer()).setHeadersDelay(meDelayMs, TimeUnit.MILLISECONDS)
             path == "/api/v1/me" && method == "PATCH" -> updateMe(user, body(request))
             path == "/api/v1/rooms" && method == "POST" -> createRoom(user, body(request))
-            path == "/api/v1/rooms/current" -> currentOf(user)?.let { ok(it.toRoom(), Room.serializer()) }
-                ?: error(404, ErrorCode.NOT_FOUND)
+            path == "/api/v1/rooms/current" -> (
+                currentOf(user)?.let { ok(it.toRoom(), Room.serializer()) }
+                    ?: error(404, ErrorCode.NOT_FOUND)
+                ).setHeadersDelay(currentRoomDelayMs, TimeUnit.MILLISECONDS)
             path.startsWith("/api/v1/rooms/") -> roomRoute(user, method, path.removePrefix("/api/v1/rooms/"), request)
             else -> error(404, ErrorCode.NOT_FOUND)
         }

@@ -17,6 +17,7 @@ import io.github.superfive666.catanisland.data.net.RoomStatus
 import io.github.superfive666.catanisland.data.net.Session
 import io.github.superfive666.catanisland.data.net.User
 import io.github.superfive666.catanisland.data.net.WsMessage
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
@@ -82,6 +83,12 @@ class CatIslandRepository(
     private val stateLock = Mutex()
     private val islandLock = Mutex()
     private val _gameReceipts = MutableStateFlow(0L)
+
+    /** Profile writes started and finished, so a profile read racing a write can tell it is stale. */
+    private val profileWrites = AtomicLong()
+
+    /** Room membership changes (create, join, leave) started and finished, likewise for [syncRoom]. */
+    private val roomWrites = AtomicLong()
 
     @Volatile
     private var islandCache: Island? = null
@@ -187,16 +194,29 @@ class CatIslandRepository(
 
     // ---- profile ----
 
-    /** Re-fetches the profile (e.g. after a game, for the new record). */
+    /**
+     * Re-fetches the profile (e.g. after a game, for the new record). A read that overlapped a profile write is
+     * dropped: the server may have answered it before the write, and applying it last would put the old nickname
+     * back over the one the user just saved.
+     */
     suspend fun refreshMe() {
+        val writes = profileWrites.get()
         val user = api.me()
-        _auth.update { if (it is AuthState.SignedIn) AuthState.SignedIn(user) else it }
+        _auth.update {
+            if (it is AuthState.SignedIn && profileWrites.get() == writes) AuthState.SignedIn(user) else it
+        }
     }
 
     /** Updates nickname and/or gender. */
     suspend fun updateProfile(update: ProfileUpdate) {
-        val user = api.updateMe(update)
-        _auth.update { if (it is AuthState.SignedIn) AuthState.SignedIn(user) else it }
+        // Bumped before and after: any refresh in flight at either end is stale (see refreshMe).
+        profileWrites.incrementAndGet()
+        try {
+            val user = api.updateMe(update)
+            _auth.update { if (it is AuthState.SignedIn) AuthState.SignedIn(user) else it }
+        } finally {
+            profileWrites.incrementAndGet()
+        }
     }
 
     // ---- connection ----
@@ -227,7 +247,10 @@ class CatIslandRepository(
 
     /** Re-reads the caller's room (and game) over REST: at sign-in and after each `hello`. */
     suspend fun syncRoom() {
+        val writes = roomWrites.get()
         val room = api.currentRoom()
+        // A create, join or leave overlapped the read: its own answer is newer than this one, so drop this.
+        if (roomWrites.get() != writes) return
         if (room == null) {
             val held = _roomGame.value.room ?: return
             apply(RoomGameInput.Closed(held.number))
@@ -239,18 +262,18 @@ class CatIslandRepository(
     }
 
     /** Creates a room; the caller becomes owner. */
-    suspend fun createRoom(request: CreateRoomRequest): Room = api.createRoom(request).also { applyRoom(it) }
+    suspend fun createRoom(request: CreateRoomRequest): Room =
+        changingRoom { api.createRoom(request).also { applyRoom(it) } }
 
     /** Joins (or idempotently re-joins) a room. */
     suspend fun joinRoom(number: String, password: String?): Room {
-        val room = api.joinRoom(number, password)
-        applyRoom(room)
+        val room = changingRoom { api.joinRoom(number, password).also { applyRoom(it) } }
         if (room.status == RoomStatus.PLAYING) bestEffort { refreshGame(room.number) }
         return room
     }
 
     /** Leaves the current room (in a running game the seat becomes a bot for good). */
-    suspend fun leaveRoom() {
+    suspend fun leaveRoom() = changingRoom {
         val number = _roomGame.value.room?.number
         if (number != null) {
             try {
@@ -260,6 +283,16 @@ class CatIslandRepository(
             }
         }
         apply(RoomGameInput.Cleared)
+    }
+
+    /** Runs a membership change, bumping [roomWrites] before and after so an overlapping [syncRoom] is dropped. */
+    private suspend fun <T> changingRoom(block: suspend () -> T): T {
+        roomWrites.incrementAndGet()
+        try {
+            return block()
+        } finally {
+            roomWrites.incrementAndGet()
+        }
     }
 
     /** Owner: a bot takes the lowest empty seat. */

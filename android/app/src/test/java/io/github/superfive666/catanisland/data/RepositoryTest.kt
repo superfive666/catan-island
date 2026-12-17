@@ -193,4 +193,39 @@ class RepositoryTest {
         assertEquals(AuthState.SignedOut(expired = false), c.repo.auth.value)
         synchronized(seen) { assertTrue("$seen", AuthState.SignedOut(expired = true) !in seen) }
     }
+
+    @Test
+    fun aProfileReadAnsweredBeforeASave_neverRevertsTheSavedNickname() = runBlocking<Unit> {
+        val c = client()
+        c.signIn("ada")
+        server.meDelayMs = 400
+        // The server answers this read with the old nickname now; the answer lands after the save below.
+        val reads = server.calls.count { it == "GET /api/v1/me" }
+        val refresh = c.scope.launch { c.repo.refreshMe() }
+        waitUntil { server.calls.count { it == "GET /api/v1/me" } > reads }
+        server.meDelayMs = 0
+        c.repo.updateProfile(ProfileUpdate(nickname = "Ada L-2"))
+        refresh.join()
+        assertEquals("Ada L-2", (c.repo.auth.value as AuthState.SignedIn).user.nickname)
+    }
+
+    @Test
+    fun aRoomReadAnsweredBeforeACreate_neverClosesTheNewRoom() = runBlocking<Unit> {
+        val c = client()
+        c.signIn("ada")
+        await(c.repo.connection) { it == ConnectionState.Connected }
+        delay(300) // sign-in's own room reads (at sign-in and after hello) are done
+        server.currentRoomDelayMs = 400
+        val reads = server.calls.count { it.endsWith("/rooms/current") }
+        val sync = c.scope.launch { c.repo.syncRoom() } // answered "no room", delivered late
+        waitUntil { server.calls.count { it.endsWith("/rooms/current") } > reads }
+        server.currentRoomDelayMs = 0
+        val room = c.repo.createRoom(CreateRoomRequest())
+        sync.join()
+        assertEquals(room.number, c.repo.roomGame.value.room?.number)
+    }
+
+    private suspend fun waitUntil(condition: () -> Boolean) = withTimeout(2_000) {
+        while (!condition()) delay(10)
+    }
 }
