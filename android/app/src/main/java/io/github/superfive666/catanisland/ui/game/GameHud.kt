@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -48,6 +49,7 @@ import io.github.superfive666.catanisland.data.net.Phase
 import io.github.superfive666.catanisland.data.net.PlayerKind
 import io.github.superfive666.catanisland.data.net.PlayerView
 import io.github.superfive666.catanisland.data.net.Resource
+import io.github.superfive666.catanisland.ui.art.CardStrip
 import io.github.superfive666.catanisland.ui.art.Material
 import io.github.superfive666.catanisland.ui.art.MaterialInk
 import io.github.superfive666.catanisland.ui.art.MaterialPanel
@@ -178,30 +180,26 @@ fun Banner(view: GameView, table: Table, clock: ServerClock?, modifier: Modifier
         shape = RoundedCornerShape(12.dp),
         rim = true,
     ) {
-        Row(
-            Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            // One line each, ellipsized: the banner stays short so it never grows over the island, and the
-            // countdown keeps its width whatever the status says.
-            Column(Modifier.weight(1f, fill = false)) {
-                Text(
-                    roundText(view, table),
-                    style = MaterialTheme.typography.labelSmall,
-                    maxLines = 1,
-                    modifier = Modifier.testTag("game_round"),
-                )
-                Text(
-                    statusText(view, table),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.testTag("game_status"),
-                )
-            }
-            Countdown(view, clock)
+        // The round, the status in up to three lines, then the countdown: a narrow plate in the sea's corner that
+        // never grows over the island.
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) {
+            Text(
+                roundText(view, table),
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("game_round"),
+            )
+            Text(
+                statusText(view, table),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                lineHeight = 16.sp,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("game_status"),
+            )
+            Box(Modifier.align(Alignment.End)) { Countdown(view, clock) }
         }
     }
 }
@@ -426,7 +424,7 @@ fun HandRow(view: GameView, modifier: Modifier = Modifier) {
     }
 }
 
-/** A resource card showing [count] over its photograph and the resource's name on the parchment strip. */
+/** A resource card: its photograph, then [count] beside the resource's stamp on the parchment strip. */
 @Composable
 fun ResourceChip(resource: Resource, count: Int, tag: String, width: Dp = 34.dp) {
     val name = stringResource(resourceName(resource))
@@ -437,30 +435,10 @@ fun ResourceChip(resource: Resource, count: Int, tag: String, width: Dp = 34.dp)
             .testTag(tag)
             .semantics(mergeDescendants = true) { contentDescription = "$count $name" },
         empty = count == 0,
+        photoShare = CHIP_PHOTO,
     ) {
-        Text(
-            count.toString(),
-            style = raised(Color.White),
-            fontFamily = CinzelFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 16.sp,
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = width * 0.36f),
-        )
-        CardName(name, Modifier.align(Alignment.BottomCenter))
+        CardStrip(resource, count.toString(), width, CHIP_PHOTO, (width.value * 0.4f).sp)
     }
 }
 
-/** A resource's name on a card's parchment strip. */
-@Composable
-fun CardName(name: String, modifier: Modifier = Modifier) {
-    Text(
-        name,
-        color = MaterialInk.Ink,
-        fontSize = 7.5.sp,
-        lineHeight = 8.sp,
-        fontWeight = FontWeight.SemiBold,
-        maxLines = 1,
-        softWrap = false,
-        modifier = modifier.padding(bottom = 2.dp),
-    )
-}
+private const val CHIP_PHOTO = 0.6f

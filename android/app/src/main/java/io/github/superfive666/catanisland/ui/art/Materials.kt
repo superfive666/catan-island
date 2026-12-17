@@ -172,6 +172,26 @@ fun DrawScope.drawBrassRim(path: Path, widthPx: Float) {
 }
 
 /**
+ * A polished brass frame [widthPx] wide along [path], like the inlay around a plaque: a metal band whose light runs
+ * from the top left, a dark seat where it meets the surface inside, and a bright arris on its outer edge.
+ */
+fun DrawScope.drawBrassFrame(path: Path, widthPx: Float) {
+    val metal = Brush.linearGradient(
+        0f to Color(0xFFF6D98A),
+        0.18f to Color(0xFFE0AE48),
+        0.42f to Color(0xFFB8842E),
+        0.6f to Color(0xFFF2CF78),
+        0.82f to Color(0xFFA0702A),
+        1f to Color(0xFFD9A84A),
+        start = Offset.Zero,
+        end = Offset(size.width, size.height),
+    )
+    drawPath(path, metal, style = Stroke(widthPx * 2))
+    drawPath(path, MaterialInk.BrassDark.copy(alpha = 0.85f), style = Stroke(widthPx * 0.35f))
+    drawBevel(path, widthPx * 2, light = 0.2f, dark = 0.3f)
+}
+
+/**
  * A panel made of [material]: texture, a bevel, an optional brass rim and a soft shadow on the table. Content
  * colour follows the material (cream on walnut and leather, ink on parchment and brass).
  */

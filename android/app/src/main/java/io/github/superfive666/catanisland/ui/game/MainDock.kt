@@ -19,7 +19,6 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -39,14 +38,15 @@ import io.github.superfive666.catanisland.data.net.ActionType
 import io.github.superfive666.catanisland.data.net.Costs
 import io.github.superfive666.catanisland.data.net.GameView
 import io.github.superfive666.catanisland.data.net.Resource
+import io.github.superfive666.catanisland.ui.art.CardStrip
 import io.github.superfive666.catanisland.ui.art.Material
 import io.github.superfive666.catanisland.ui.art.MaterialButton
 import io.github.superfive666.catanisland.ui.art.MaterialInk
 import io.github.superfive666.catanisland.ui.art.ResourceCard
 import io.github.superfive666.catanisland.ui.art.castShadow
 import io.github.superfive666.catanisland.ui.art.drawBevel
+import io.github.superfive666.catanisland.ui.art.drawBrassFrame
 import io.github.superfive666.catanisland.ui.art.drawMaterial
-import io.github.superfive666.catanisland.ui.art.raised
 import io.github.superfive666.catanisland.ui.art.rememberMaterial
 import io.github.superfive666.catanisland.ui.common.DockButton
 import io.github.superfive666.catanisland.ui.game.board.IslandPalette
@@ -174,7 +174,8 @@ private fun BuildTile(option: BuildOption, idle: Boolean, modifier: Modifier, on
             fontWeight = FontWeight.Bold,
             maxLines = 1,
         )
-        CostChips(option.cost)
+        // Four cards (a settlement) fit the half-width tile at this size.
+        CostChips(option.cost, width = 18.dp)
         Text(
             reason ?: pluralStringResource(R.plurals.build_left, option.left, option.left),
             color = MaterialInk.Ink,
@@ -213,28 +214,23 @@ private val Blocker.label: Int
         Blocker.NO_SPOT -> R.string.blocker_no_spot
     }
 
-/** Small resource cards with counts: a cost or one side of a trade. */
+/** Small resource cards with counts: a cost or one side of a trade. The count sits on the parchment, in ink. */
 @Composable
-fun CostChips(cards: List<Pair<Resource, Int>>, modifier: Modifier = Modifier, width: Dp = 16.dp) {
+fun CostChips(cards: List<Pair<Resource, Int>>, modifier: Modifier = Modifier, width: Dp = 20.dp) {
     val names = cards.map { (r, n) -> stringResource(R.string.flash_cards, n, stringResource(resourceName(r))) }
     Row(
         modifier.semantics(mergeDescendants = true) { contentDescription = names.joinToString(", ") },
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         cards.forEach { (r, n) ->
-            ResourceCard(r, width) {
-                Text(
-                    n.toString(),
-                    style = raised(Color.White),
-                    fontSize = 10.sp,
-                    lineHeight = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.align(Alignment.Center),
-                )
+            ResourceCard(r, width, photoShare = MINI_PHOTO) {
+                CardStrip(r, n.toString(), width, MINI_PHOTO, (width.value * 0.5f).sp)
             }
         }
     }
 }
+
+private const val MINI_PHOTO = 0.5f
 
 /** Opens my cards (count on the button); the cards sheet says which can be played now. */
 @Composable
@@ -269,8 +265,11 @@ fun Hint(text: String, tag: String = "dock_hint") {
     Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag(tag))
 }
 
-/** A small parchment plate with a bevel: build tiles and card lines in the dock and the sheets. */
-fun Modifier.parchmentTile(selected: Boolean = false): Modifier = composed {
+/**
+ * A small parchment plate with a bevel: build tiles and card lines in the dock and the sheets. [framed] sets it in a
+ * polished brass frame (an entry that stands out, such as a credit that requires attribution).
+ */
+fun Modifier.parchmentTile(selected: Boolean = false, framed: Boolean = false): Modifier = composed {
     val texture = rememberMaterial(Material.PARCHMENT)
     drawWithCache {
         val outline = RoundedCornerShape(7.dp).createOutline(size, layoutDirection, this)
@@ -280,7 +279,9 @@ fun Modifier.parchmentTile(selected: Boolean = false): Modifier = composed {
             castShadow(path, Offset(px * 1.5f, px * 2f), px * 3f, 0.35f)
             drawMaterial(Material.PARCHMENT, texture, outline)
             drawBevel(path, px * 2.5f)
-            if (selected) {
+            if (framed) {
+                drawBrassFrame(path, px * 3.5f)
+            } else if (selected) {
                 drawPath(path, IslandPalette.Highlight, style = Stroke(px * 5f))
             } else {
                 drawPath(path, MaterialInk.BrassDark.copy(alpha = 0.6f), style = Stroke(px))

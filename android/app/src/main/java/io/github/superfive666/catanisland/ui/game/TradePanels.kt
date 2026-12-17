@@ -3,6 +3,7 @@ package io.github.superfive666.catanisland.ui.game
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -42,24 +43,28 @@ import io.github.superfive666.catanisland.data.net.GameView
 import io.github.superfive666.catanisland.data.net.ReplyState
 import io.github.superfive666.catanisland.data.net.Resource
 import io.github.superfive666.catanisland.data.net.TradeReply
+import io.github.superfive666.catanisland.ui.art.CardStrip
 import io.github.superfive666.catanisland.ui.art.KnobButton
 import io.github.superfive666.catanisland.ui.art.Material
 import io.github.superfive666.catanisland.ui.art.MaterialInk
 import io.github.superfive666.catanisland.ui.art.MaterialPanel
 import io.github.superfive666.catanisland.ui.art.ResourceCard
 import io.github.superfive666.catanisland.ui.art.engraved
-import io.github.superfive666.catanisland.ui.art.raised
 import io.github.superfive666.catanisland.ui.common.DockButton
 
 // ---- sheets over the island ----
 
-/** A panel over the island with a title and a close button; scrolls when the phone is short. */
+/**
+ * A panel over the island with a title, an optional [action] (the sheet's submit) and a close button in its header;
+ * the body scrolls when the phone is short, the header never does, so the submit is always in reach and never covers
+ * a row of the body.
+ */
 @Composable
 fun SheetFrame(
     title: String,
     tag: String,
     onClose: () -> Unit,
-    footer: (@Composable () -> Unit)? = null,
+    action: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     MaterialPanel(
@@ -69,14 +74,15 @@ fun SheetFrame(
         rim = true,
         shadow = 10.dp,
     ) {
-        // The header and [footer] (the sheet's submit) stay put; only the body scrolls on a short phone.
         Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     title,
                     style = MaterialTheme.typography.titleMedium.merge(engraved(MaterialInk.Ink)),
+                    maxLines = 2,
                     modifier = Modifier.weight(1f),
                 )
+                action?.let { Box(Modifier.width(ACTION_WIDTH)) { it() } }
                 val close = stringResource(R.string.close)
                 KnobButton(
                     "✕",
@@ -86,10 +92,11 @@ fun SheetFrame(
                 )
             }
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), content = content)
-            footer?.invoke()
         }
     }
 }
+
+private val ACTION_WIDTH = 132.dp
 
 /**
  * Supply trade: pick what to pay (each with my rate and where it comes from) and what to get, then trade; every tap
@@ -180,18 +187,13 @@ fun ChoiceCard(
             .semantics { this.selected = selected }
             .testTag(tag),
         highlight = selected,
+        photoShare = CHOICE_PHOTO,
     ) {
-        Text(
-            top,
-            style = raised(Color.White),
-            fontWeight = FontWeight.Bold,
-            fontSize = 12.sp,
-            maxLines = 1,
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = width * 0.42f),
-        )
-        CardName(bottom, Modifier.align(Alignment.BottomCenter))
+        CardStrip(resource, top, width, CHOICE_PHOTO, 12.sp, second = bottom)
     }
 }
+
+private const val CHOICE_PHOTO = 0.55f
 
 private const val DIM = 0.4f
 
@@ -204,16 +206,16 @@ fun TradeSheet(view: GameView, sheet: Sheet, draft: TradeDraft, idle: Boolean, a
     val hand = view.myHand ?: return
     val counter = sheet == Sheet.COUNTER
     val title = stringResource(if (counter) R.string.trade_counter_title else R.string.trade_offer_title)
-    val send = if (counter) actions.submitCounter else actions.proposeTrade
-    val footer = @Composable {
+    val submit = if (counter) actions.submitCounter else actions.proposeTrade
+    val send = @Composable {
         DockButton(
             stringResource(if (counter) R.string.trade_send_counter else R.string.trade_send_offer),
-            send,
+            submit,
             "trade_send",
             enabled = idle && draft.ready(hand),
         )
     }
-    SheetFrame(title, "trade_sheet", actions.closeSheet, footer) {
+    SheetFrame(title, "trade_sheet", actions.closeSheet, send) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Spacer(Modifier.width(RESOURCE_COLUMN))
             Text(stringResource(R.string.trade_you_give), Modifier.weight(1f), textAlign = TextAlign.Center)
@@ -230,7 +232,7 @@ private fun TradeRow(r: Resource, held: Int, draft: TradeDraft, actions: GameAct
     val give = draft.give[r] ?: 0
     val get = draft.get[r] ?: 0
     val name = stringResource(resourceName(r))
-    Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.padding(vertical = 1.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.width(RESOURCE_COLUMN), verticalAlignment = Alignment.CenterVertically) {
             ResourceChip(r, held, "trade_held_${r.wire}", width = 30.dp)
         }
@@ -427,10 +429,10 @@ fun OfferBanner(view: GameView, modifier: Modifier = Modifier) {
         shape = RoundedCornerShape(10.dp),
         rim = true,
     ) {
-        Row(
+        // Stacked, so the open offer stays a small plate in the sea's corner instead of a strip over the island.
+        Column(
             Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             val who = if (offer.fromSeat == view.you) {
                 stringResource(R.string.banner_offer_you)
@@ -438,9 +440,11 @@ fun OfferBanner(view: GameView, modifier: Modifier = Modifier) {
                 stringResource(R.string.banner_offer, proposer)
             }
             Text(who, style = MaterialTheme.typography.labelMedium)
-            CostChips(offer.give.entries())
-            Text("⇄", fontWeight = FontWeight.Bold)
-            CostChips(offer.get.entries())
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                CostChips(offer.give.entries())
+                Text("⇄", fontWeight = FontWeight.Bold)
+                CostChips(offer.get.entries())
+            }
             Text(
                 answersSummary(offer.responses),
                 style = MaterialTheme.typography.labelSmall,

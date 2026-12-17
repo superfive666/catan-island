@@ -2,6 +2,7 @@ package io.github.superfive666.catanisland.ui.game
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -199,7 +201,12 @@ fun GameContent(state: GameUiState, command: CommandState, actions: GameActions)
 
 private val RAIL_WIDTH = 116.dp
 private val DOCK_WIDTH = 206.dp
-private val BANNER_SPACE = 46.dp
+
+/** The status banner's width in the sea's top-left corner: two short lines beside the island's top row. */
+private val BANNER_WIDTH = 120.dp
+
+/** The narrowest a sheet over the sea may be: five 50 dp cards in a row plus the frame. */
+private val SHEET_MIN_WIDTH = 300.dp
 
 /** GAME-RULES §6.2, used until the island's rules have loaded. */
 private const val REPLIES_PER_OFFER = 3
@@ -219,26 +226,32 @@ private fun Stage(state: GameUiState, idle: Boolean, actions: GameActions) {
                 onSelect = actions.select,
                 description = stringResource(R.string.game_board_description),
                 fitLabel = stringResource(R.string.game_fit),
-                // Below the banner: the island never hides under it at fit (width binds on small phones anyway).
-                modifier = Modifier.fillMaxSize().padding(top = BANNER_SPACE),
+                // The island fills the sea's height; the banner and the dice sit in the open water at its corners.
+                modifier = Modifier.fillMaxSize(),
             )
-            Banner(view, table, state.clock, Modifier.align(Alignment.TopCenter).padding(top = 4.dp))
-            Dice(
-                view.lastDice,
-                state.flash?.takeIf { it.dice != null }?.version,
-                Modifier.align(Alignment.TopEnd).padding(top = 52.dp, end = 8.dp),
+            Dice(view.lastDice, state.flash?.takeIf { it.dice != null }?.version, Modifier.fillMaxSize())
+            Banner(
+                view,
+                table,
+                state.clock,
+                Modifier.align(Alignment.TopStart).padding(6.dp).width(BANNER_WIDTH),
             )
             Column(
-                Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
+                Modifier.align(Alignment.BottomStart).padding(6.dp).widthIn(max = BANNER_WIDTH + 24.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 FlashNotice(view, state.flash)
                 if (state.sheet == null) OfferBanner(view)
             }
             if (state.sheet != null) {
-                Box(Modifier.fillMaxSize().padding(top = BANNER_SPACE, start = 6.dp, end = 6.dp, bottom = 6.dp)) {
-                    Box(Modifier.align(Alignment.Center)) { SheetContent(state, state.sheet, idle, actions) }
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    // Beside the banner when the sea is wide enough, so the status and the clock stay in sight while
+                    // a sheet is open; over the whole sea on a small phone.
+                    val beside = maxWidth - BANNER_WIDTH - 18.dp >= SHEET_MIN_WIDTH
+                    val start = if (beside) BANNER_WIDTH + 12.dp else 6.dp
+                    Box(Modifier.fillMaxSize().padding(start = start, top = 6.dp, end = 6.dp, bottom = 6.dp)) {
+                        Box(Modifier.align(Alignment.Center)) { SheetContent(state, state.sheet, idle, actions) }
+                    }
                 }
             }
         } else if (!state.stalled) {
