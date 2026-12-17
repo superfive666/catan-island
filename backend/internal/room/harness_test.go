@@ -178,8 +178,9 @@ func (h *harness) user(name string) store.User {
 	return u
 }
 
-// settle waits until every actor is idle and no watchdog outcome is in flight. A policy that is still computing
-// after hungAfter is taken to hang on purpose (watchdog tests): its outcome comes from the fake clock.
+// settle waits until every actor is idle and no posted command or watchdog outcome is in flight. A policy that is
+// still computing after hungAfter is taken to hang on purpose (watchdog tests): its outcome comes from the fake
+// clock.
 func (h *harness) settle() {
 	h.t.Helper()
 	const hungAfter = 200 * time.Millisecond
@@ -188,11 +189,12 @@ func (h *harness) settle() {
 			_ = a.call(bg, func() error { return nil })
 		}
 	}
+	quiet := func() bool { return h.m.deciding.Load() == 0 && h.m.posting.Load() == 0 }
 	for start := time.Now(); time.Since(start) < hungAfter; time.Sleep(100 * time.Microsecond) {
 		barrier()
-		if h.m.deciding.Load() == 0 {
+		if quiet() {
 			barrier()
-			if h.m.deciding.Load() == 0 {
+			if quiet() {
 				return
 			}
 		}

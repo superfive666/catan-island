@@ -89,6 +89,7 @@ type Manager struct {
 	fails  map[failKey][]time.Time
 
 	deciding atomic.Int64 // bot.Decide calls whose outcome has not reached the actor yet
+	posting  atomic.Int64 // posted commands not yet taken by their actor
 }
 
 type failKey struct {

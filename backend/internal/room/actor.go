@@ -101,7 +101,11 @@ func (a *actor) send(fn func()) {
 
 // post is send without waiting, safe from the actor goroutine itself.
 func (a *actor) post(fn func()) {
-	go a.send(fn)
+	a.m.posting.Add(1)
+	go func() {
+		defer a.m.posting.Add(-1)
+		a.send(fn)
+	}()
 }
 
 // seatOf returns the active seat of a human user, or -1 when they are not a member. A human who left a running
