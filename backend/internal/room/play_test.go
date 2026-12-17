@@ -264,6 +264,42 @@ func TestCorruptGameIsQuarantined(t *testing.T) {
 	}
 }
 
+// TestActorPanicQuarantines: a panic inside a room's actor closes that room as quarantined (game abandoned, no
+// records, rows kept) instead of freezing its players or taking the server down. ARCHITECTURE §6.1, §7.
+func TestActorPanicQuarantines(t *testing.T) {
+	h := newHarness(t, nil)
+	number := h.create("ada", 3)
+	h.start("ada", number)
+	a, err := h.m.room(number)
+	if err != nil {
+		t.Fatal(err)
+	}
+	roomID := a.room.ID
+	if err := a.call(bg, func() error { panic("injected") }); !errors.Is(err, errPanicked) {
+		t.Fatalf("call after a panic: %v", err)
+	}
+	h.settle()
+	for range 1000 {
+		if _, err := h.m.room(number); errors.Is(err, ErrNotFound) {
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+	if _, err := h.m.room(number); !errors.Is(err, ErrNotFound) {
+		t.Fatal("room still active after an actor panic")
+	}
+	if c := h.n.last(t, h.user("ada").ID, MsgRoomClosed).(wire.RoomClosed); c.Reason != ReasonQuarantined ||
+		c.Result != nil {
+		t.Fatalf("room.closed %+v", c)
+	}
+	if g, err := h.st.GameByRoom(bg, roomID); err != nil || g.Status != store.GameAbandoned {
+		t.Fatalf("game %+v %v", g.Status, err)
+	}
+	if _, err := h.m.Create(bg, h.user("ada"), CreateParams{MaxPlayers: 4, MaxRounds: 60}); err != nil {
+		t.Fatalf("ada not freed: %v", err)
+	}
+}
+
 // TestOwnerLeavesRunningGame: the owner leaving a running game does not end it while another human plays; the
 // owner's loss is still recorded at the end, even if their bot-played seat wins (that win is a bot's). ARCHITECTURE
 // §7, GAME-RULES §10.
