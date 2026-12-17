@@ -7,9 +7,9 @@ room). Put TLS in front (reverse proxy / ingress) for anything public.
 The database is **SQLite** by default (a file next to the server, zero config) or **PostgreSQL** when
 `CATAN_DB_DRIVER=postgres`. Schema and behavior are identical; migrations run automatically at startup.
 
-> Scaffold status: the server currently serves probes, auth config, the island, the APK and the landing page.
-> Accounts, rooms, games and metrics arrive with wp/backend (docs/WORKPACKAGES.md); the configuration below is
-> already validated at startup.
+> v0.1.0 serves everything below: probes, auth, profile, rooms, games over REST + WebSocket, the APK and the landing
+> page. There is no Prometheus metrics listener in v0.1.0 (docs/WORKPACKAGES.md, v0.1.0 release status): monitor
+> through the JSON logs and the probes.
 
 ## 1. Configuration (env)
 
@@ -147,9 +147,8 @@ Any other dev-mode deployment: `CATAN_E2E_URL=<url> make -C e2e test`. Never ena
 ## 6. APK signing (release)
 
 ```sh
-keytool -genkeypair -v -keystore ~/catan-island-release.jks -alias catan -keyalg RSA -keysize 4096 -validity 10000
-export CATAN_KEYSTORE_PATH=~/catan-island-release.jks CATAN_KEY_ALIAS=catan \
-       CATAN_KEYSTORE_PASSWORD=… CATAN_KEY_PASSWORD=…
+# once: ~/.catan-island/release.keystore + release.env (android/README.md, "Release signing and installing")
+. ~/.catan-island/release.env
 make apk SERVER_URL=https://catan-island.example.com
 ```
 `SERVER_URL` is the server the app talks to (Gradle property `catan.serverUrl`); without it the APK points at

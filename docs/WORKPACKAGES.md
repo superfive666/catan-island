@@ -102,3 +102,41 @@ versions monotonic. Every response validated against `openapi.yaml`. Deploy veri
 
 contracts 1.0.0 (from `wp/backend`) → `wp/backend` → `wp/web-landing` → `wp/android` → `wp/integration-e2e`, each
 rebased on `main` and passing `make check` before merge. Final gate: `make check-strict`.
+
+## v0.1.0 release status
+
+Checked item by item against the definitions of done above when v0.1.0 was cut (2026-12-17). **Done** = built and
+verified; **Partial** = built, but the stated check is narrower than written; **Not in v1** = deliberately left out
+of v0.1.0 (also listed below).
+
+| Package | Item | Status |
+|---|---|---|
+| contracts | Frozen 1.0.0, one additive 1.0.1 (`contracts/CHANGELOG.md`); `make contracts-check` | Done |
+| WP1 backend | Engine, bot, store, auth (OIDC + dev login + sessions), room actors with every clock, WS hub, all REST routes, rate limits | Done |
+| WP1 backend | Engine coverage ≥ 90% | Done: `internal/game` 97.9%, `internal/bot` 97.9% |
+| WP1 backend | Determinism: "1 000 seeded all-bot games" + replay + fault-injecting `Decide` | Partial: the gate plays 100 bot games per seat count (200), replays 60 random games per seat count (120) byte-identically, and runs the fault-injecting variant; the 1 000-game run is not part of the gate |
+| WP1 backend | Prometheus metrics on an internal listener | **Not in v1** |
+| WP1 backend | Full game via `curl` against `make dev`; SECURITY.md §3 walked | Done (covered end to end by the e2e full game) |
+| WP2 android | Landscape-only client: login, home, lobby, profile, the whole island table, results; reconnect and the 10 s stall rule; Keystore-encrypted token, no tokens in logs | Done |
+| WP2 android | `make -C android check STRICT=1`; `make apk` → `dist/apk/catan-island.apk` + `.json` | Done: release-signed v0.1.0 (code 2), served by `/download` with a matching SHA-256 |
+| WP2 android | Settings screen (server URL in debug builds) | **Not in v1**: debug builds take the server from `-Pcatan.serverUrl` |
+| WP2 android | Manual emulator game: two dev users + bots to game over, a counter-offer and a reconnect mid-trade | Partial: one dev user + bots played to game over on the emulator (the README screenshots); counters and reconnect mid-trade are covered by the JVM flow tests, the live smoke and the e2e full game, not by a two-emulator session |
+| WP3 web | Landing page: hero, features, install steps, APK button with version / size / SHA-256 from `/api/v1/app/latest`, graceful 404, landscape screenshot gallery, CSP `default-src 'self'`, no trackers | Done |
+| WP3 web | PNG icons and a social card | **Not in v1** (only `favicon.svg`) |
+| WP3 web | Lighthouse (mobile) ≥ 90 | Not measured for v0.1.0 |
+| WP4 e2e | Auth, profile, rooms, isolation, hidden information, timers and hard cap, reconnect, crash recovery, a scripted human + bot game to `game_over` with W/L | Done |
+| WP4 e2e | `make -C e2e compose` (both variants), `kubectl kustomize deploy/k8s` and `deploy/k8s/postgres` | Done: compose verified in `f1612fe`; both kustomizations render |
+| all | `make check-strict` | See the v0.1.0 release report (run at release time) |
+
+### Not done and not in v1
+
+Each is a deliberate cut, not an open bug; none blocks the v0.1.0 APK or server.
+
+- **Prometheus metrics** (WP1): no `/metrics` listener; logs and probes only.
+- **`/r/{number}` invite short links** and **Android App Links** (`assetlinks.json`, verified deep links into a
+  room): players share the 6-digit number by hand.
+- **5–6 player extension** and every expansion or variant (docs/GAME-RULES.md §12).
+- **Settings screen** in the app (debug server URL override).
+- **PNG app icons / social card** for the landing page, and a recorded Lighthouse run.
+- **Bot-initiated trade offers and bot counter-offers** (docs/GAME-RULES.md §12).
+- **In-game chat**, localisation (English only), spectators, replays for players, and ranked or matchmaking play.
