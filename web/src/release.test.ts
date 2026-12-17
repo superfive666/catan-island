@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { apkUrl, DEFAULT_APK_URL, fetchRelease, formatSize, parseRelease, RELEASE_ENDPOINT } from "./release";
+import {
+  apkUrl,
+  DEFAULT_APK_URL,
+  fetchRelease,
+  formatSize,
+  parseRelease,
+  RELEASE_ENDPOINT,
+  releaseLine,
+} from "./release";
 
 const valid = {
   version_name: "0.1.0",
@@ -49,6 +57,15 @@ describe("formatSize", () => {
     [1, "1 kB"],
   ])("%d -> %s", (bytes, want) => {
     expect(formatSize(bytes)).toBe(want);
+  });
+});
+
+describe("releaseLine", () => {
+  it("shows version and size", () => {
+    expect(releaseLine(valid)).toBe("Version 0.1.0 · 8.4 MB · Android 8+");
+  });
+  it("still names the platform without a release", () => {
+    expect(releaseLine(null)).toBe("Android 8+ · release coming soon");
   });
 });
 

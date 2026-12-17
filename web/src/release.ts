@@ -50,6 +50,13 @@ export function formatSize(bytes: number): string {
   return kb < 1000 ? `${kb} kB` : `${(bytes / 1_000_000).toFixed(1)} MB`;
 }
 
+/** The line under the download button; the APK is still linked when no release metadata is available. */
+export function releaseLine(release: AppRelease | null): string {
+  return release
+    ? `Version ${release.version_name} · ${formatSize(release.size_bytes)} · Android 8+`
+    : "Android 8+ · release coming soon";
+}
+
 /** Fetches release metadata; every failure (404, network, timeout, bad body) degrades to null. */
 export async function fetchRelease(fetcher: typeof fetch, timeoutMs = 6000): Promise<AppRelease | null> {
   try {
