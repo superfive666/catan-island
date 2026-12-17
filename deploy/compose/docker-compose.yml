@@ -2,6 +2,7 @@
 #   sqlite   (default) one container, data on the catan-data volume
 #   postgres            server + PostgreSQL 18, data on the catan-pg volume; Postgres is not published to the host;
 #                       credentials come from ./secrets (git-ignored)
+# Public deployment with TLS on two hostnames: add docker-compose.domains.yml (docs/DEPLOYMENT.md §7).
 # See docs/DEPLOYMENT.md §3.
 name: catan-island
 
@@ -9,7 +10,8 @@ x-server: &server
   build:
     context: ../..
     dockerfile: deploy/docker/Dockerfile
-  image: catan-server:local
+  # Tag releases (e.g. catan-server:0.1.0) so a rollback is one .env change (docs/DEPLOYMENT.md §7.6).
+  image: ${CATAN_IMAGE:-catan-server:local}
   # Optional so `--profile` / COMPOSE_PROFILES runs work before .env exists (all settings have safe defaults).
   env_file:
     - path: .env
@@ -21,6 +23,10 @@ x-server: &server
     - "${CATAN_PORT:-8080}:8080"
   read_only: true
   restart: unless-stopped
+  # One name for whichever variant runs, so the reverse proxy in docker-compose.domains.yml needs no profile logic.
+  networks:
+    default:
+      aliases: [app]
   # distroless has no shell/curl: the binary probes itself.
   healthcheck:
     test: ["CMD", "/app/catan-server", "-healthcheck"]

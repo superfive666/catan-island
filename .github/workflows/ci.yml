@@ -2,8 +2,9 @@
 #   check         - `make check` on ubuntu: contracts + backend (lint/race tests/build) + web + e2e (SQLite).
 #   e2e-postgres  - the e2e suite against a server backed by a real PostgreSQL 18.
 #   android       - `make -C android check STRICT=1`, so a missing JDK/SDK/wrapper fails instead of skipping.
-#   deploy        - both Kustomize variants render; full e2e against both docker compose variants (built image,
-#                   healthchecks, file secrets, SQLite volume / PostgreSQL 18, container restart recovery).
+#   deploy        - both Kustomize variants render; the two-hostname Caddy overlay validates; full e2e against both
+#                   docker compose variants (built image, healthchecks, file secrets, SQLite volume /
+#                   PostgreSQL 18, container restart recovery).
 #   vuln          - `make check-vuln`: govulncheck over every Go module against the live vuln.go.dev database. Its own
 #                   job because its verdict changes as advisories are published, independent of our code.
 #
@@ -197,6 +198,18 @@ jobs:
           kubectl version --client
           kubectl kustomize deploy/k8s > /dev/null
           kubectl kustomize deploy/k8s/postgres > /dev/null
+
+      - name: Validate the two-hostname overlay and its Caddyfile
+        run: |
+          cd deploy/compose
+          for profile in sqlite postgres; do
+            ACME_EMAIL=ci@example.org COMPOSE_PROFILES=$profile docker compose --env-file /dev/null \
+              -f docker-compose.yml -f docker-compose.domains.yml config --quiet
+          done
+          caddy_image=$(sed -n 's/^ *image: \(caddy:.*\)$/\1/p' docker-compose.domains.yml)
+          docker run --rm -e SITE_DOMAIN=catan.example.org -e SERVER_DOMAIN=catan-server.example.org \
+            -e ACME_EMAIL=ci@example.org -v "$PWD/../caddy/Caddyfile:/etc/caddy/Caddyfile:ro" "$caddy_image" \
+            caddy validate --config /etc/caddy/Caddyfile
 
       - name: e2e against docker compose (SQLite)
         run: make -C e2e compose-sqlite

@@ -1,0 +1,58 @@
+# Two public hostnames in front of the one catan-server process (docs/DEPLOYMENT.md §7):
+#   {$SITE_DOMAIN}    landing page + APK download + the release metadata the page reads; nothing else of the API
+#   {$SERVER_DOMAIN}  what the Android app talks to: REST under /api/v1 and the WebSocket at /api/v1/ws
+# Caddy obtains and renews certificates for both names on its own (HTTP-01 / TLS-ALPN-01), and redirects http to
+# https. Certificates and ACME account keys live in the caddy-data volume: keep it, or a redeploy re-issues them and
+# can hit Let's Encrypt rate limits. The values come from deploy/compose/.env (see .env.example).
+{
+	email {$ACME_EMAIL}
+	# Optional: ACME_CA=https://acme-staging-v02.api.letsencrypt.org/directory for a dry run against staging.
+	acme_ca {$ACME_CA:https://acme-v02.api.letsencrypt.org/directory}
+	# No trusted_proxies on purpose: Caddy is the edge, so it overwrites any client-sent X-Forwarded-For with the
+	# peer address, and the server's CATAN_TRUSTED_PROXIES can safely trust this one hop.
+}
+
+(upstream) {
+	reverse_proxy app:8080 {
+		# WebSockets stay open across a Caddy config reload for this long instead of being cut at once; the app
+		# reconnects with backoff either way. No read timeout is applied to upgraded connections: the server's own
+		# ping/pong (docs/SECURITY.md §3) detects dead peers.
+		stream_close_delay 5m
+		# Fail fast while the server restarts (single replica); clients retry.
+		lb_try_duration 5s
+	}
+}
+
+(hardening) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+}
+
+{$SITE_DOMAIN} {
+	import hardening
+	# The landing page is same-origin with the two API paths it needs, so no CORS is involved.
+	handle /api/v1/app/latest {
+		import upstream
+	}
+	# Every other API path belongs to the game host; answer like the server's own deny-by-default 404.
+	handle /api/* {
+		header Content-Type application/json
+		respond `{"error":{"code":"not_found","message":"not found"}}` 404
+	}
+	handle {
+		import upstream
+	}
+}
+
+{$SERVER_DOMAIN} {
+	import hardening
+	# A browser that opens the game host gets the landing page instead of a bare JSON 404.
+	handle / {
+		redir https://{$SITE_DOMAIN}/ 302
+	}
+	handle {
+		import upstream
+	}
+}
