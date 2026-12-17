@@ -1,0 +1,1 @@
+{ "expected_version": 16, "action": { "type": "propose_trade", "give": { "wool": 2 }, "get": { "ore": 1 } } }

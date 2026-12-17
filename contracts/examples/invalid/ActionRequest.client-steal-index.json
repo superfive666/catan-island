@@ -1,0 +1,1 @@
+{ "expected_version": 14, "action": { "type": "move_robber", "hex": 9, "victim": 2, "steal_index": 0 } }

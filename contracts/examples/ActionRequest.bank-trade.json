@@ -1,0 +1,1 @@
+{ "expected_version": 15, "action": { "type": "bank_trade", "give": "wool", "get": "ore" } }

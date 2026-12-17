@@ -1,0 +1,73 @@
+{
+  "type": "game.state",
+  "seq": 18,
+  "data": {
+    "version": 57,
+    "server_time": "2026-12-17T08:12:04Z",
+    "view": {
+      "version": 57,
+      "you": 3,
+      "phase": "main",
+      "round": 6,
+      "max_rounds": 60,
+      "current_seat": 1,
+      "turn_order": [1, 3, 0, 2],
+      "board": {
+        "terrain": ["forest", "pasture", "fields", "hills", "mountains", "forest", "pasture", "fields", "hills",
+          "desert", "mountains", "forest", "pasture", "fields", "hills", "mountains", "forest", "pasture", "fields"],
+        "tokens": [5, 2, 6, 3, 8, 10, 9, 12, 11, 0, 4, 8, 10, 9, 4, 5, 6, 3, 11],
+        "ports": ["generic", "brick", "generic", "wool", "generic", "lumber", "ore", "generic", "grain"],
+        "robber_hex": 4,
+        "buildings": [
+          { "vertex": 19, "seat": 1, "kind": "city" },
+          { "vertex": 33, "seat": 3, "kind": "settlement" }
+        ],
+        "roads": [
+          { "edge": 30, "seat": 1 },
+          { "edge": 49, "seat": 3 }
+        ]
+      },
+      "players": [
+        { "seat": 0, "name": "Bot 1", "kind": "bot", "auto_played": false, "resource_count": 4, "dev_card_count": 1,
+          "knights_played": 1, "public_vp": 3, "route_length": 3,
+          "pieces_left": { "roads": 11, "settlements": 3, "cities": 4 } },
+        { "seat": 1, "name": "Ada", "kind": "human", "auto_played": false, "resource_count": 6, "dev_card_count": 0,
+          "knights_played": 0, "public_vp": 4, "route_length": 4,
+          "pieces_left": { "roads": 10, "settlements": 4, "cities": 3 } },
+        { "seat": 2, "name": "Lin", "kind": "human", "auto_played": true, "resource_count": 2, "dev_card_count": 0,
+          "knights_played": 0, "public_vp": 2, "route_length": 2,
+          "pieces_left": { "roads": 13, "settlements": 3, "cities": 4 } },
+        { "seat": 3, "name": "Bot 2", "kind": "bot", "auto_played": false, "resource_count": 5,
+          "resources": { "brick": 1, "lumber": 0, "wool": 1, "grain": 1, "ore": 2 },
+          "dev_card_count": 1, "dev_cards": [{ "card": "victory_point", "bought_this_turn": false }],
+          "knights_played": 0, "public_vp": 3, "vp": 4, "route_length": 2,
+          "pieces_left": { "roads": 12, "settlements": 2, "cities": 4 } }
+      ],
+      "supply": { "brick": 15, "lumber": 14, "wool": 13, "grain": 12, "ore": 16 },
+      "dev_deck_size": 23,
+      "last_dice": [4, 5],
+      "longest_route_seat": 1,
+      "pending_trade": {
+        "from_seat": 1,
+        "give": { "wool": 2 },
+        "get": { "ore": 1 },
+        "responses": [
+          { "seat": 3, "response": "pending", "responses_used": 0 },
+          { "seat": 0, "response": "counter", "give": { "wool": 3 }, "get": { "ore": 1 }, "responses_used": 1 },
+          { "seat": 2, "response": "reject", "responses_used": 1 }
+        ]
+      },
+      "timer": {
+        "kind": "trade_response",
+        "seats": [3],
+        "deadline_at": "2026-12-17T08:12:21.5Z",
+        "turn_cap_at": "2026-12-17T08:13:51.5Z"
+      },
+      "legal_actions": [{ "type": "respond_trade" }]
+    },
+    "events": [
+      { "type": "trade_proposed", "seat": 1, "cards": { "wool": 2 } },
+      { "type": "trade_responded", "seat": 0, "reason": "counter" }
+    ]
+  }
+}
