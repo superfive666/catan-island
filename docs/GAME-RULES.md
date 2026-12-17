@@ -311,7 +311,7 @@ hand. Played cards never return to the deck.
 
 | Action | Effect |
 |---|---|
-| `play_knight` | `knights_played` +1, then the robber sequence of §5 **without discard**. Then check largest army (§9). **[Official]** |
+| `play_knight` | `knights_played` +1, and largest army (§9) is checked **at once**, before anything else. Then the robber sequence of §5 **without discard**. If the award gives the player ≥10 VP, the game ends at the play (§10) and the robber does not move. **[Official: the award is taken "immediately" (rulebook p.9) and a win counts "at any point during your turn" (p.10)]** |
 | `play_monopoly{resource}` | Every other player gives the player all their cards of `resource` (zero is fine). **[Official]** |
 | `play_road_building` | Phase `road_building` with `free_roads = 2`. Each `build_road` is free and decrements it. The phase ends (returning to where it was played) when `free_roads = 0`, or immediately when the player has no road piece or no legal edge left. The player cannot end it early otherwise. **[Official intent; the early end is our Interpretation]** |
 | `play_invention{a, b}` | Take 1 `a` and 1 `b` from the supply (`a = b` allowed). Legal only if the supply holds them; otherwise → `supply_empty`, and the card is not used. **[Official effect; the shortage rule is a Variant]** |
@@ -333,9 +333,9 @@ holding an opponent's building. Branches do not add up; only the single longest 
 So a holder whose route is cut keeps the award while still ≥5 and not exceeded. Otherwise it returns to the supply
 until a single player has the longest route of ≥5.
 
-**Largest army award (2 VP).** After `play_knight` by player `p`: if `knights_played(p) ≥ 3` and either nobody
-holds it or `knights_played(p)` is greater than the holder's count, `p` takes it. Knight counts never decrease, so
-it never returns to the supply.
+**Largest army award (2 VP).** Checked the moment `play_knight` by player `p` raises `knights_played(p)`, before
+the robber moves (§8): if `knights_played(p) ≥ 3` and either nobody holds it or `knights_played(p)` is greater than
+the holder's count, `p` takes it. Knight counts never decrease, so it never returns to the supply.
 
 ## 10. Game end and winner
 
@@ -353,7 +353,8 @@ it never returns to the supply.
 
 - **During your turn.** After every action applied while seat `s` is the current player (any phase, including
   `pre_roll`), if `s` has ≥10 VP, the game ends; phase `game_over`; `s` wins. This includes VP cards bought this
-  turn. Revealing is automatic. **[Variant: officially the player chooses to reveal; it is never worse to win.]**
+  turn, and the largest army taken by a `play_knight`: that win comes at the play, before the robber moves (§8, §9).
+  Revealing is automatic. **[Variant: officially the player chooses to reveal; it is never worse to win.]**
 - **At turn start.** When `end_turn` passes the turn to a player who already has ≥10 VP, that player wins
   immediately, before rolling. They may have gained VP during another turn, for example a longest route award
   passed to them when someone cut the holder's route.
