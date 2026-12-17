@@ -1,0 +1,96 @@
+package io.github.superfive666.catanisland
+
+import android.app.Application
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.util.Log
+import io.github.superfive666.catanisland.data.CatIslandRepository
+import io.github.superfive666.catanisland.data.KeystoreSessionStore
+import io.github.superfive666.catanisland.data.SessionStore
+import io.github.superfive666.catanisland.data.net.ApiClient
+import io.github.superfive666.catanisland.data.net.GameSocket
+import io.github.superfive666.catanisland.data.net.SafeLoggingInterceptor
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
+
+/**
+ * Process-wide singletons (manual DI: the graph is small and fixed). [serverUrl] and [sessions] are parameters so
+ * tests can point the whole app at a local mock server with an in-memory session.
+ */
+class AppContainer(val serverUrl: String, sessions: SessionStore, debugLog: Boolean = false) {
+    /** Lives as long as the process. A failed background job is logged, not fatal: each has another path back. */
+    val appScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Main.immediate +
+            CoroutineExceptionHandler { _, e -> Log.e(LOG_TAG, "background job failed", e) },
+    )
+
+    private val http: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(CONNECT_TIMEOUT_S, TimeUnit.SECONDS)
+        .readTimeout(READ_TIMEOUT_S, TimeUnit.SECONDS)
+        .callTimeout(CALL_TIMEOUT_S, TimeUnit.SECONDS)
+        // Client pings find half-open sockets (after a network switch) sooner than the server's 30 s ping.
+        .pingInterval(PING_INTERVAL_S, TimeUnit.SECONDS)
+        .apply { if (debugLog) addInterceptor(SafeLoggingInterceptor { Log.d(LOG_TAG, it) }) }
+        .build()
+
+    private lateinit var repositoryRef: CatIslandRepository
+
+    /** REST client, for screens that need calls outside the repository (login options). */
+    val api = ApiClient(
+        http = http,
+        baseUrl = { serverUrl },
+        token = { repositoryRef.currentToken() },
+        onUnauthorized = { repositoryRef.onSessionRejected() },
+    )
+
+    private val socket = GameSocket(
+        http = http,
+        baseUrl = { serverUrl },
+        scope = appScope,
+        onUnauthorized = { repositoryRef.onSessionRejected() },
+    )
+
+    val repository = CatIslandRepository(
+        api,
+        socket,
+        sessions,
+        appScope,
+        onDropped = { Log.e(LOG_TAG, "realtime message dropped", it) },
+    ).also { repositoryRef = it }
+
+    private companion object {
+        const val LOG_TAG = "CatIslandNet"
+        const val CONNECT_TIMEOUT_S = 10L
+        const val READ_TIMEOUT_S = 20L
+        const val CALL_TIMEOUT_S = 30L
+        const val PING_INTERVAL_S = 20L
+    }
+}
+
+/** Owns the [AppContainer]; reconnects realtime as soon as the network comes back. */
+class CatIslandApp : Application() {
+    lateinit var container: AppContainer
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        container = AppContainer(BuildConfig.DEFAULT_SERVER_URL, KeystoreSessionStore(this), BuildConfig.DEBUG)
+        container.appScope.launch { container.repository.restore() }
+        getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(
+            object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    container.appScope.launch { container.repository.reconnectNow() }
+                }
+            },
+        )
+    }
+}
+
+/** The [AppContainer] from any context. */
+val Context.container: AppContainer get() = (applicationContext as CatIslandApp).container
