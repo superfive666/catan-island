@@ -1,5 +1,8 @@
 # Deployment
 
+The production setup for **catan.superfive.org** (landing) and **catan-server.superfive.org** (game server) is
+§7: Docker Compose, with Caddy for TLS.
+
 One process serves API, WebSocket, landing page and APK. **Always exactly one replica, whichever database you
 choose**: live games are in memory in that process (a second replica would run a second, divergent copy of each
 room). Put TLS in front (reverse proxy / ingress) for anything public.
@@ -47,9 +50,10 @@ Invalid or contradictory values fail startup with every problem listed at once; 
 Login endpoints are rate-limited per client IP. Behind a reverse proxy or ingress the TCP peer is the proxy, so
 without configuration **all clients share one bucket**. Set `CATAN_TRUSTED_PROXIES` to the CIDR(s) the proxy
 connects from: the ingress controller **pod CIDR** on Kubernetes (default in `deploy/k8s/base/kustomization.yaml`:
-`10.244.0.0/16`, marked `CHANGE ME`), `127.0.0.1/32` for nginx/Caddy on the same host, the compose network gateway
-for a proxy on a compose host (the compose file defaults to `172.16.0.0/12`). The server takes the right-most
-`X-Forwarded-For` entry that is not itself a trusted proxy. Leave it empty when clients connect directly.
+`10.244.0.0/16`, marked `CHANGE ME`), `127.0.0.1/32` for nginx/Caddy on the same host, the compose network for
+a proxy inside compose such as the Caddy of §7, or the compose network gateway for a proxy on a compose host (the
+compose file defaults to `172.16.0.0/12`, which covers both on Docker's default subnets). The server takes the
+right-most `X-Forwarded-For` entry that is not itself a trusted proxy. Leave it empty when clients connect directly.
 
 ### 1.2 PostgreSQL notes
 
@@ -83,6 +87,9 @@ make apk                                             # optional: bake the APK in
 cp deploy/compose/.env.example deploy/compose/.env   # fill CATAN_OIDC_CLIENT_IDS, pick COMPOSE_PROFILES
 docker compose -f deploy/compose/docker-compose.yml up -d --build --wait
 ```
+This is the plain variant: the server alone on `:8080`, no TLS (local use, or behind a proxy you run yourself).
+With `-f`, the `COMPOSE_FILE` line that `.env.example` sets is ignored. The public two-hostname variant with
+automatic TLS adds `docker-compose.domains.yml` (§7).
 
 | Profile | Services | Data |
 |---|---|---|
@@ -149,8 +156,163 @@ Any other dev-mode deployment: `CATAN_E2E_URL=<url> make -C e2e test`. Never ena
 ```sh
 # once: ~/.catan-island/release.keystore + release.env (android/README.md, "Release signing and installing")
 . ~/.catan-island/release.env
-make apk SERVER_URL=https://catan-island.example.com
+make apk SERVER_URL=https://catan-server.superfive.org   # the production game host (§7.3)
 ```
 `SERVER_URL` is the server the app talks to (Gradle property `catan.serverUrl`); without it the APK points at
 `http://10.0.2.2:8080` (an emulator on the build host). Without the keystore variables the release APK is
 debug-signed. Keep the keystore outside the repo and backed up: losing it means users must uninstall to upgrade.
+
+## 7. Production on two hostnames (catan.superfive.org / catan-server.superfive.org)
+
+### 7.1 Architecture
+
+```
+                 ┌──────────────────────── one Docker host ─────────────────────────┐
+ browsers ──────▶│ :80/:443  caddy ── catan.superfive.org ─────────┐                 │
+                 │           (TLS)    /, /assets/*, /download/*,    │                 │
+                 │                    /api/v1/app/latest           ▼                 │
+ Android app ───▶│                ── catan-server.superfive.org ──▶ app:8080 ──▶ postgres
+ (REST + WSS)    │                    /api/v1/*, /api/v1/ws        (catan-server)   (private)
+                 └───────────────────────────────────────────────────────────────────┘
+```
+
+| Hostname | Serves | Everything else |
+|---|---|---|
+| `catan.superfive.org` (`SITE_DOMAIN`) | landing page, `/download/catan-island.apk`, `/api/v1/app/latest` | other `/api/*` → JSON 404 |
+| `catan-server.superfive.org` (`SERVER_DOMAIN`) | the whole API, WebSocket `/api/v1/ws`, probes | `/` → 302 to the landing host |
+
+Files: `deploy/compose/docker-compose.yml` (server, PostgreSQL) + `deploy/compose/docker-compose.domains.yml`
+(Caddy overlay) + `deploy/caddy/Caddyfile` + `deploy/compose/.env` (from `.env.example`).
+
+**Why the Go server keeps hosting the landing page** (rather than a separate static host or Caddy `file_server`):
+the server already serves the page, the APK and the APK metadata from one image, so all three always match. The
+page reads `/api/v1/app/latest` same-origin, so there is no CORS and no second build or upload pipeline. Caddy only
+terminates TLS and routes by hostname. That is three containers in production (caddy, server, postgres) and two
+for the PoC (caddy, server), with nothing else to keep in sync.
+
+**WebSockets:** Caddy proxies the upgrade natively. It sets no read timeout on upgraded connections, and the server's
+ping/pong detects dead peers. On a Caddy config reload, open sockets are kept for 5 minutes (`stream_close_delay`)
+instead of being cut. A server restart closes them with 1001, and the app reconnects with backoff (§4).
+
+**Client IPs:** Caddy is the edge. It overwrites any client-sent `X-Forwarded-For` with the real peer address, and
+the server trusts that one hop through `CATAN_TRUSTED_PROXIES` (§1.1; default `172.16.0.0/12`, which covers
+Docker's default compose subnets). If `docker network inspect catan-island_default` shows a subnet outside it (for
+example `192.168.x.0/20` on a host with many networks), set `CATAN_TRUSTED_PROXIES` to that subnet. Only Caddy
+publishes ports; the server and PostgreSQL are reachable on the compose network only.
+
+### 7.2 DNS records (superfive.org zone)
+
+| Name | Type | Value | Notes |
+|---|---|---|---|
+| `catan.superfive.org` | `A` | public IPv4 of the Docker host | |
+| `catan-server.superfive.org` | `CNAME` | `catan.superfive.org` | or a second `A` to the same IPv4 |
+| both | `AAAA` | the host's IPv6 | **only** if the host is really reachable over IPv6 on 80/443; Let's Encrypt prefers IPv6, and a broken AAAA fails issuance |
+| `superfive.org` | `CAA` | `0 issue "letsencrypt.org"` | only needed if the zone already has CAA records; otherwise leave it |
+
+- TTL 300 s for the first rollout makes a host move cheap.
+- Behind a DNS provider's proxy (for example Cloudflare's orange cloud), set both records to **DNS only**.
+  Otherwise the provider terminates TLS itself, and Caddy's validation and the client IP (§7.1) no longer work as
+  described.
+- Host firewall / security group: inbound `80/tcp`, `443/tcp`, `443/udp` (HTTP/3, optional). Nothing else.
+
+### 7.3 First rollout
+
+Host: Linux with Docker Engine and Compose **v2.24+** (`!reset` and optional `depends_on` in the overlay).
+
+1. **APK for the production server**, built where the Android SDK and the release keystore live (§6):
+   ```sh
+   . ~/.catan-island/release.env
+   make apk SERVER_URL=https://catan-server.superfive.org
+   ```
+   The URL is compiled into the APK. A release APK refuses cleartext, so it must be the `https://` game host. Copy
+   `dist/apk/catan-island.apk` and `catan-island.apk.json` into `dist/apk/` of the checkout on the Docker host; the
+   image build bakes them in.
+2. **Secrets** (PostgreSQL password + DSN, git-ignored, never in `.env`): the commands under §3, Docker Compose.
+3. **Settings**: `cp deploy/compose/.env.example deploy/compose/.env` and fill in `ACME_EMAIL`. Set
+   `CATAN_OIDC_CLIENT_IDS` once §5 is done (it can be empty for the first boot; Google sign-in is then off).
+   `CATAN_IMAGE` names the release (for example `catan-server:0.1.0`, §7.6).
+4. **DNS** (§7.2). Wait until `dig +short catan.superfive.org catan-server.superfive.org` returns the host's IP.
+5. **Start** (from `deploy/compose/`, where `.env` puts both compose files and the profile in effect):
+   ```sh
+   cd deploy/compose
+   docker compose build
+   docker compose up -d --wait
+   docker compose logs caddy | grep -i 'certificate obtained'   # one line per hostname
+   ```
+   TLS needs no further steps. Caddy obtains and renews Let's Encrypt certificates for both names as soon as DNS
+   points at the host, and redirects http to https. To rehearse first without touching rate limits, set
+   `ACME_CA=https://acme-staging-v02.api.letsencrypt.org/directory` in `.env`, then unset it and
+   `docker compose up -d caddy`.
+6. **Check**:
+   ```sh
+   curl -sI https://catan.superfive.org/ | head -1                    # HTTP/2 200
+   curl -s https://catan.superfive.org/api/v1/app/latest              # version, sha256, size
+   curl -s https://catan-server.superfive.org/readyz                  # {"status":"ok"}
+   curl -s https://catan-server.superfive.org/api/v1/auth/config      # dev_login_enabled must be false
+   ```
+   Then sign in from the APK. The 6-digit room flow and the WebSocket run against `catan-server.superfive.org`.
+7. **Google sign-in** (§5): add the Android OAuth client with the **release** certificate's SHA-1, set
+   `CATAN_OIDC_CLIENT_IDS` to the Web client id, then run `docker compose up -d --wait`.
+
+**Rehearsal on a laptop:** set `SITE_DOMAIN=catan.localhost`, `SERVER_DOMAIN=catan-server.localhost`,
+`HTTP_PORT=8088` and `HTTPS_PORT=8443` in `.env`. Caddy then issues certificates from its internal CA. Test with
+`curl -k --resolve catan.localhost:8443:127.0.0.1 https://catan.localhost:8443/`, and the same for the game host.
+
+### 7.4 PostgreSQL: database, migrations, credentials
+
+- **Database and role:** on the first start with an empty `catan-pg` volume, the `postgres:18-alpine` image creates
+  role `catan` (password from `secrets/pg_password`) and database `catan`, which that role owns. No manual
+  `CREATE DATABASE` is needed.
+- **Migrations:** automatic. The server applies its embedded migrations at startup in one transaction each, under
+  an advisory lock, and records them in `schema_migrations`. Inspect with
+  `docker compose exec postgres psql -U catan -d catan -c 'table schema_migrations'`.
+- **Password rotation:** `POSTGRES_PASSWORD_FILE` is read only when the volume is initialised. To rotate, run
+  `ALTER ROLE catan PASSWORD '…'` in `psql`, then rewrite `secrets/pg_password` and `secrets/db_dsn`, then
+  `docker compose up -d --wait --force-recreate server-pg`.
+- The DSN uses `sslmode=disable` because traffic never leaves the private compose network (§1.2). PostgreSQL has no
+  published port.
+
+### 7.5 Backups, and PoC (SQLite) → production (PostgreSQL)
+
+Backups contain the deck order of running games: store them like the database itself (SECURITY.md §1).
+
+| What | How | Restore |
+|---|---|---|
+| PostgreSQL (prod) | `docker compose exec -T postgres pg_dump -U catan -d catan -Fc > catan-$(date +%F).dump` (online; daily via cron, keep off-host) | `docker compose stop server-pg`, then `docker compose exec -T postgres pg_restore -U catan -d catan --clean --if-exists < file.dump`, then `docker compose start server-pg` |
+| SQLite (PoC) | `docker compose stop server`, then `docker run --rm -v catan-island_catan-data:/data:ro -v "$PWD":/backup alpine:3 tar czf /backup/catan-data-$(date +%F).tgz -C /data .`, then `docker compose start server` (a clean stop checkpoints the WAL into the single `.db`) | the same `docker run`, extracting into the volume with the server stopped |
+| Secrets and settings | `deploy/compose/secrets/`, `deploy/compose/.env`, the release keystore (§6) | copy back |
+| Certificates | `caddy-data` volume, optional: Caddy re-issues if it is lost (mind Let's Encrypt's rate limits on repeats) | |
+
+**PoC → production.** The PoC is the same stack with `COMPOSE_PROFILES=sqlite`: same hostnames, same Caddy, same
+APK. Only the database differs, so switching changes no DNS and needs no new APK.
+
+1. `docker compose down` (keeps every volume, including `catan-data` as a fallback). Do not skip this step: both
+   variants answer to the same internal name `app`, so they must never run side by side.
+2. Create the secrets (§3), set `COMPOSE_PROFILES=postgres` in `.env`, then run `docker compose up -d --wait`.
+
+v0.1.0 has **no automatic data copy** from SQLite to PostgreSQL. A fresh PostgreSQL database means accounts are
+recreated on the next Google sign-in (same Google account, new profile: nickname and win/loss record start over),
+existing sessions log out, and open rooms are gone. For a PoC that is the intended trade-off. Copying rows by hand
+is possible because both dialects have the same tables (`backend/internal/store/migrations/`), but it is untested,
+so do it only from a backup. To fall back, run `down`, set the profile back to `sqlite` and run `up`; the old
+volume is untouched.
+
+### 7.6 Releases and rollback
+
+```sh
+# release: back up first (§7.5), then build under a new tag
+sed -i 's/^CATAN_IMAGE=.*/CATAN_IMAGE=catan-server:0.1.1/' .env
+docker compose build && docker compose up -d --wait
+# rollback: point back at the previous tag (still in the local image store) and recreate
+sed -i 's/^CATAN_IMAGE=.*/CATAN_IMAGE=catan-server:0.1.0/' .env
+docker compose up -d --wait
+```
+
+- The APK and landing page are inside the image, so a rollback also rolls back the download. Phones that already
+  installed a newer `version_code` keep it, because Android does not downgrade.
+- Migrations only move forward. An older binary applies only the migrations it knows and ignores newer rows in
+  `schema_migrations`, so rolling back works while new migrations are additive. If a release's migration changed
+  existing tables, restore the pre-release backup instead (§7.5).
+- A restart drops live WebSockets (clients reconnect), and in-progress games resume from the database (crash
+  recovery). Deploy between games when possible.
+- Never `docker compose down -v` on the production host: `-v` deletes the database and certificate volumes.

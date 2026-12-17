@@ -63,8 +63,9 @@ Android: `scripts/setup-android.sh` once (JDK 17 + SDK 35 + Gradle wrapper; `--w
 `catan-island` AVD). `make apk` signs with the release key when the `CATAN_KEYSTORE_*` variables are set
 ([android/README.md](android/README.md#release-signing-and-installing)), otherwise with the debug key. The default
 APK talks to `http://10.0.2.2:8080` (an emulator on this machine); for a real server use
-`make apk SERVER_URL=https://…`. `make dev` serves the APK at `/download/catan-island.apk` and its metadata at
-`/api/v1/app/latest`, which the landing page's download button and version line use.
+`make apk SERVER_URL=https://…` (production: `https://catan-server.superfive.org`, docs/DEPLOYMENT.md §7).
+`make dev` serves the APK at `/download/catan-island.apk` and its metadata at `/api/v1/app/latest`, which the
+landing page's download button and version line use.
 
 `make check-strict` is the full gate: Android required, the e2e suite verbose (including the full game), and
 `govulncheck`. Deployment (binary, Docker Compose, Kubernetes) and Google Cloud setup:
