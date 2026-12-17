@@ -1,11 +1,12 @@
 # E2E targets; owned by the integration-and-e2e workpackage.
-# The suite bootstraps its own server (builds ../backend, runs it with dev login on a free port), so `test`/`check`
-# run for real with no setup. Env knobs (see main_test.go): CATAN_E2E_DB_DSN (PostgreSQL instead of SQLite),
-# CATAN_E2E_URL (test an already running server instead).
+# The suite bootstraps its own server (builds ../backend, runs it with dev login and fast clocks on a free port), so
+# `test`/`check` run for real with no setup. Env knobs (see main_test.go): CATAN_E2E_DB_DSN (PostgreSQL instead of
+# SQLite), CATAN_E2E_URL (test an already running server instead), CATAN_E2E_FULL=1 (include the complete
+# human + bot game, which `check` skips to keep the everyday gate fast).
 GO ?= go
 TEST_FLAGS ?= -count=1 -timeout 10m
 
-.PHONY: fmt lint test check run compose-sqlite compose-postgres compose
+.PHONY: fmt lint test check run run-full compose-sqlite compose-postgres compose
 
 fmt:
 	gofmt -w .
@@ -20,9 +21,13 @@ test:
 
 check: lint test
 
-# Verbose run (used by the root check-strict target).
+# Verbose run of everything, the full game included (used by the root check-strict target).
 run:
-	$(GO) test $(TEST_FLAGS) -v ./...
+	CATAN_E2E_FULL=1 $(GO) test $(TEST_FLAGS) -v ./...
+
+# Only the complete game: two scripted humans and two bots from room creation to game_over and records.
+run-full:
+	CATAN_E2E_FULL=1 $(GO) test $(TEST_FLAGS) -v -run 'TestFullGame' ./...
 
 # Full suite against the docker compose deployment variants (needs Docker).
 compose-sqlite:
