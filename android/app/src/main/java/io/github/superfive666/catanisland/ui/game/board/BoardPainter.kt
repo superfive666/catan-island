@@ -12,7 +12,6 @@ import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -73,6 +72,7 @@ internal class BoardPainter(
         )
         islandShadow()
         lagoon()
+        shore()
         board.ports.indices.forEach { slot -> geometry.ports.getOrNull(slot)?.let { jetty(it) } }
         beach()
         order.forEach { tile(it, board.terrain.getOrElse(it) { Terrain.UNKNOWN }, it == board.robberHex) }
@@ -85,10 +85,11 @@ internal class BoardPainter(
         // Pennants after the land: a pole planted on a jetty off the south coast flies in front of the tiles.
         board.ports.forEachIndexed { slot, type -> geometry.ports.getOrNull(slot)?.let { pennant(it, type) } }
         if (pick is Pick.RobberHexes) pick.victims.keys.forEach { hexTarget(it, selected == Target.Hex(it)) }
-        robber(board.robberHex)
         if (pick is Pick.Edges) pick.ids.forEach { edgeTarget(it, selected == Target.Edge(it)) }
         board.roads.forEach { road(it.edge, IslandPalette.seat(it.seat)) }
         board.buildings.forEach { building(it.vertex, IslandPalette.seat(it.seat), it.kind) }
+        // The robber stands inside its tile, in front of the pieces on the tile's corners: never hidden by them.
+        robber(board.robberHex)
         if (pick is Pick.Vertices) pick.ids.forEach { vertexTarget(it, selected == Target.Vertex(it)) }
     }
 
@@ -99,11 +100,11 @@ internal class BoardPainter(
         return geometry.hexCorners[hex].map { c + (geometry.vertices[it] - c) * inflate }
     }
 
-    /** The tile's top face and its cut sides seen from the front: the corners SE, S, SW pushed down. */
+    /** The tile's top face and its cut sides under the island's camera: the top face and its copy at the table. */
     private fun prism(hex: Int, inflate: Float): List<Offset> {
         val top = corners(hex, inflate)
-        val drop = Offset(0f, THICKNESS)
-        return listOf(top[0], top[1], top[2] + drop, top[3] + drop, top[4] + drop, top[5])
+        val drop = BoardCamera.Rise * (-THICKNESS / -BoardCamera.Rise.y)
+        return convexHull(top + top.map { it + drop })
     }
 
     internal fun screenPath(points: List<Offset>, into: Path = Path()): Path = into.apply {
@@ -168,23 +169,19 @@ internal class BoardPainter(
         scope.castShadow(path, Offset(0.13f, 0.18f) * unit, 0.2f * unit, SHADOW_ALPHA)
     }
 
-    /** All tiles grown by [inflate], as one outline (their union): the coast at that distance from the land. */
-    private fun coast(inflate: Float): Path = geometry.hexCenters.indices
-        .map { screenPath(corners(it, inflate)) }
-        .reduce { acc, p -> Path().apply { op(acc, p, PathOperation.Union) } }
-
     /**
-     * The shallows ringing the coast, the way a real island sits in the sea: a pale green-blue glow over sand, then
-     * pebbles seen through clear water that thin out step by step into the deep teal, and a broken line of foam
-     * where the water meets the beach.
+     * The water around the coast, deep to shallow: a pale green glow over sand far out, then pebbles seen through
+     * clear water, thinning step by step into the deep teal along shorelines that wander like a real coast
+     * ([Coast]), never along the tiles' hexagons.
      */
     private fun lagoon() {
-        scope.castShadow(coast(LAGOON + 0.18f), Offset.Zero, 0.42f * unit, LAGOON_GLOW, Lagoon)
+        val coast = Coast.of(geometry)
+        scope.castShadow(screenPath(coast.line(1.5f, 0.12f, 1)), Offset.Zero, 0.42f * unit, LAGOON_GLOW, Lagoon)
         art[ArtAsset.SEA_SHALLOW]?.let { shallow ->
-            SHALLOW_STEPS.forEach { (inflate, alpha) ->
+            SHALLOW_STEPS.forEachIndexed { i, (inflate, alpha) ->
                 texturedUnion(
                     shallow,
-                    geometry.hexCenters.indices.map { corners(it, inflate) },
+                    listOf(coast.line(inflate, 0.1f, i + 2)),
                     Offset.Zero,
                     LAGOON_TILE,
                     filter = UnderWater,
@@ -192,22 +189,52 @@ internal class BoardPainter(
                 )
             }
         }
-        val surf = coast(BEACH + 0.05f)
-        foam(surf, 0.12f, 0.5f, 0.07f)
-        foam(surf, 0.025f, 0.75f, 0f, dashed = true)
+        // Light through shallow water over sand: turquoise near the beach, fading out to sea.
+        scope.castShadow(screenPath(coast.line(1.3f, 0.07f, 9)), Offset.Zero, 0.16f * unit, 0.35f, Shallows)
     }
 
-    /** Surf along [outline]: a white band [width] wide, blurred by [blur] (world units), optionally broken up. */
-    private fun foam(outline: Path, width: Float, alpha: Float, blur: Float, dashed: Boolean = false) {
+    /**
+     * The shore: an irregular sand beach around the tiles, darker where the sea has wet it, and surf along it as broken
+     * lines of foam of uneven width, a brighter one where the waves break and fainter ones farther out.
+     */
+    private fun shore() {
+        val coast = Coast.of(geometry)
+        val beach = coast.line(1.16f, 0.045f, 7)
+        val beachPath = screenPath(beach)
+        val sand = art.terrain(Terrain.DESERT)
+        if (sand != null) {
+            texturedUnion(sand, listOf(beach), Offset.Zero, 2.4f, filter = SandLift)
+        } else {
+            scope.drawPath(beachPath, Color(0xFFE9D7A8))
+        }
+        scope.withTransform({ clipPath(beachPath) }) {
+            foam(beachPath, 0.09f, 0.5f, 0.04f, WetSand)
+        }
+        foam(beachPath, 0.045f, 0.95f, 0.008f, Foam, dashes = SURF)
+        foam(screenPath(coast.line(1.23f, 0.07f, 11)), 0.05f, 0.4f, 0.03f, Foam, dashes = SWELL)
+        foam(screenPath(coast.line(1.32f, 0.08f, 13)), 0.035f, 0.2f, 0.03f, Foam, dashes = SWELL)
+    }
+
+    /**
+     * A line of [color] along [outline], [width] wide and blurred by [blur] (world units), broken into [dashes]
+     * (world units, on and off) when given.
+     */
+    private fun foam(
+        outline: Path,
+        width: Float,
+        alpha: Float,
+        blur: Float,
+        color: Color,
+        dashes: FloatArray? = null,
+    ) {
         val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             style = android.graphics.Paint.Style.STROKE
             strokeWidth = width * unit
             strokeJoin = android.graphics.Paint.Join.ROUND
-            color = Foam.copy(alpha = alpha).toArgb()
+            strokeCap = android.graphics.Paint.Cap.ROUND
+            this.color = color.copy(alpha = alpha).toArgb()
             if (blur > 0f) maskFilter = BlurMaskFilter(blur * unit, BlurMaskFilter.Blur.NORMAL)
-            if (dashed) {
-                pathEffect = DashPathEffect(floatArrayOf(0.34f * unit, 0.07f * unit, 0.16f * unit, 0.11f * unit), 0f)
-            }
+            if (dashes != null) pathEffect = DashPathEffect(FloatArray(dashes.size) { dashes[it] * unit }, 0f)
         }
         scope.drawIntoCanvas { it.nativeCanvas.drawPath(outline.asAndroidPath(), paint) }
     }
@@ -266,7 +293,7 @@ internal class BoardPainter(
             style = Stroke(0.04f * unit, join = StrokeJoin.Round),
         )
         scope.drawPath(sidePath, Color(0xFF2A1A0C).copy(alpha = 0.45f), style = Stroke(0.012f * unit))
-        if (robbed) scope.drawPath(topPath, Color(0xFF120C08).copy(alpha = 0.34f))
+        if (robbed) scope.drawPath(topPath, Color(0xFF120C08).copy(alpha = 0.24f))
     }
 
     /**
@@ -477,13 +504,16 @@ internal class BoardPainter(
         const val THICKNESS = 0.2f
         const val TILE = 0.972f
         const val BEACH = 1.07f
-        const val LAGOON = 1.24f
         const val LAGOON_TILE = 3f
         const val LAGOON_GLOW = 0.55f
         const val SHADOW_ALPHA = 0.6f
 
         /** The shallows, outermost first: (how far the coast is grown, opacity of the pebbles at that step). */
-        val SHALLOW_STEPS = listOf(1.52f to 0.16f, 1.4f to 0.24f, 1.29f to 0.34f, 1.18f to 0.5f)
+        val SHALLOW_STEPS = listOf(1.6f to 0.14f, 1.48f to 0.22f, 1.37f to 0.32f, 1.26f to 0.48f)
+
+        /** Breaking surf along the beach, and the swell's broken lines farther out (on, off, ... in world units). */
+        val SURF = floatArrayOf(0.5f, 0.06f, 0.22f, 0.1f, 0.8f, 0.05f, 0.14f, 0.12f)
+        val SWELL = floatArrayOf(0.3f, 0.16f, 0.12f, 0.22f, 0.45f, 0.2f)
 
         const val TOKEN_RADIUS = 0.33f
         const val TOKEN_EDGE = 0.045f
@@ -496,6 +526,8 @@ internal class BoardPainter(
         val HotInk = Color(0xFF9C1C12)
         val PieceEdge = Color(0xFF1E140C)
         val Lagoon = Color(0xFFA6DCCB)
+        val Shallows = Color(0xFF7FD6C4)
+        val WetSand = Color(0xFF8A7552)
         val RingInk = Color(0xFF5A3418)
         val Bark = Color(0xFF4A2C14).copy(alpha = 0.8f)
 

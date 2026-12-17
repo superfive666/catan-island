@@ -20,8 +20,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -60,7 +62,7 @@ import io.github.superfive666.catanisland.ui.theme.CinzelFamily
  * [fallback] is drawn until the texture has decoded.
  */
 enum class Material(val asset: ArtAsset, val tint: ColorFilter?, val fallback: Color) {
-    WALNUT(ArtAsset.UI_WALNUT, ColorFilter.lighting(Color(0xFFC88E62), Color(0xFF120804)), Color(0xFF7E5232)),
+    WALNUT(ArtAsset.UI_WALNUT, ColorFilter.lighting(Color(0xFFB27450), Color(0xFF0E0503)), Color(0xFF6E4028)),
     LEATHER(ArtAsset.UI_LEATHER, ColorFilter.lighting(Color(0xFFE8C2A0), Color(0xFF0A0400)), Color(0xFF5E3518)),
     PARCHMENT(ArtAsset.UI_PARCHMENT, ColorFilter.lighting(Color(0xFFFFF4E0), Color(0xFF1A1206)), Color(0xFFE6CD9C)),
     BRASS(ArtAsset.UI_BRASS, ColorFilter.lighting(Color(0xFFFFD48A), Color(0xFF100800)), Color(0xFFD1A447)),
@@ -234,6 +236,23 @@ fun inkOn(material: Material): Color = when (material) {
     Material.WALNUT, Material.LEATHER -> MaterialInk.Cream
     Material.PARCHMENT, Material.BRASS -> MaterialInk.Ink
 }
+
+/**
+ * A soft smoked shade behind a caption standing on the sky: a dark warm blur with no hard edge, deep enough that
+ * cream or brass text reads on the brightest part of the sky.
+ */
+fun Modifier.captionShade(alpha: Float = CAPTION_SHADE): Modifier = drawWithCache {
+    val r = size.height * 0.5f
+    val path = Path().apply {
+        addRoundRect(
+            RoundRect(Rect(Offset.Zero, size), CornerRadius(r)),
+        )
+    }
+    val blur = minOf(size.height * 0.35f, 14.dp.toPx())
+    onDrawBehind { castShadow(path, Offset.Zero, blur, alpha, Color(0xFF1E1208)) }
+}.padding(horizontal = 14.dp, vertical = 2.dp)
+
+private const val CAPTION_SHADE = 0.55f
 
 /** Text stamped into a surface: a light edge below the glyphs reads as an engraving under a top light. */
 fun engraved(color: Color, light: Color = Color.White.copy(alpha = 0.45f)): TextStyle =

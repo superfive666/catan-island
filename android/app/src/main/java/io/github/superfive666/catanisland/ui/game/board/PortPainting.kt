@@ -24,7 +24,8 @@ import kotlin.math.roundToInt
 private fun BoardPainter.reach(anchor: PortAnchor): Triple<Offset, Offset, Offset> {
     val root = geometry.edgeMid(anchor.edge)
     val out = (anchor.at - root).let { it / it.getDistance() }
-    return Triple(root + out * 0.02f, anchor.at + out * 0.12f, out)
+    // The deck starts under the tile's edge, so it always meets the sand whatever the shore does there.
+    return Triple(root - out * 0.06f, anchor.at + out * 0.12f, out)
 }
 
 /** A port, part one: a plank jetty from the beach out into the sea on two pairs of piles. */
@@ -169,8 +170,8 @@ private fun BoardPainter.flag(foot: Offset, type: PortType, flyRight: Boolean) {
     val label = if (type == PortType.GENERIC) "3:1" else "2:1"
     val mid = near + Offset(dir * w / 2, h / 2)
     if (resource != null) {
-        val pc = mid + Offset(-0.22f, 0f)
-        val r = 0.15f * unit
+        val pc = mid + Offset(-0.25f, 0f)
+        val r = 0.2f * unit
         photo?.let { img ->
             val clip = Path().apply { addOval(Rect(at(pc), r)) }
             scope.withTransform({ clipPath(clip) }) {
@@ -185,7 +186,7 @@ private fun BoardPainter.flag(foot: Offset, type: PortType, flyRight: Boolean) {
             }
         } ?: scope.drawCircle(IslandPalette.resource(resource), r, at(pc))
         scope.drawCircle(Brass, r, at(pc), style = Stroke(0.02f * unit))
-        engrave(label, mid + Offset(0.14f, -0.01f), FLAG_TEXT * unit, WoodInk)
+        engrave(label, mid + Offset(0.19f, -0.01f), FLAG_TEXT * unit, WoodInk)
     } else {
         engrave(label, mid + Offset(0f, -0.01f), FLAG_TEXT * unit, WoodInk)
     }
@@ -207,9 +208,9 @@ private const val POLE = 0.62f
 
 private const val FLAG_W = 0.66f
 
-private const val FLAG_W_RESOURCE = 0.96f
+private const val FLAG_W_RESOURCE = 1f
 
-private const val FLAG_H = 0.42f
+private const val FLAG_H = 0.48f
 
 private const val FLAG_TEXT = 0.32f
 

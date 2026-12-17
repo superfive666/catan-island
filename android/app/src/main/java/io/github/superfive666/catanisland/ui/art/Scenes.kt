@@ -35,11 +35,13 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -178,8 +180,9 @@ private fun DrawScope.sunPath(scene: Scene, horizon: Float) {
 }
 
 /**
- * The game table: tinted walnut lit by a warm lamp at the top left, falling off toward the bottom right, so the
- * frame around the island reads as a real tabletop rather than a dark felt.
+ * The game table: a pale, weathered oak top (the walnut photo bleached toward grey-beige, so it never matches the
+ * walnut and leather pieces standing on it) under a warm lamp hung over the island: the light pools in the middle
+ * and falls off toward the edges, making the board the brightest, most saturated thing on screen.
  */
 @Composable
 fun TableBackdrop(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit = {}) {
@@ -187,23 +190,23 @@ fun TableBackdrop(modifier: Modifier = Modifier, content: @Composable BoxScope.(
     Box(
         modifier.drawWithCache {
             val lamp = Brush.radialGradient(
-                listOf(Color(0xFFFFE7B8).copy(alpha = 0.34f), Color.Transparent),
-                center = Offset(size.width * 0.12f, -size.height * 0.1f),
-                radius = max(size.width, size.height) * 0.9f,
+                listOf(Color(0xFFFFEFCC).copy(alpha = 0.3f), Color(0xFFFFE2B0).copy(alpha = 0.1f), Color.Transparent),
+                center = Offset(size.width * 0.5f, size.height * 0.42f),
+                radius = max(size.width, size.height) * 0.62f,
             )
-            val falloff = Brush.linearGradient(
-                0.4f to Color.Transparent,
-                1f to Color.Black.copy(alpha = 0.22f),
-                start = Offset.Zero,
-                end = Offset(size.width, size.height),
+            val falloff = Brush.radialGradient(
+                0.5f to Color.Transparent,
+                1f to Color(0xFF1A1008).copy(alpha = 0.38f),
+                center = Offset(size.width * 0.5f, size.height * 0.45f),
+                radius = max(size.width, size.height) * 0.68f,
             )
             onDrawBehind {
                 if (walnut == null) {
-                    drawRect(Material.WALNUT.fallback)
+                    drawRect(TableOak)
                 } else {
                     drawRect(
                         ShaderBrush(ImageShader(walnut, TileMode.Repeated, TileMode.Repeated)),
-                        colorFilter = Material.WALNUT.tint,
+                        colorFilter = TableTint,
                     )
                 }
                 drawRect(lamp)
@@ -214,46 +217,150 @@ fun TableBackdrop(modifier: Modifier = Modifier, content: @Composable BoxScope.(
     )
 }
 
+/** The table top's tone: the walnut photo bleached to a light grey-beige oak. */
+private val TableTint = ColorFilter.lighting(Color(0xFFB4A390), Color(0xFF1C150E))
+
+private val TableOak = Color(0xFF8E7C68)
+
 /**
- * The recessed sea the island sits in: open water filling the whole board area, a raised walnut lip around it and
- * the lip's shadow falling inward along the top-left edges. On the high tier the light on the water drifts.
+ * The recessed sea the island sits in: open water filling the whole board area, its swell magnified and its ripples
+ * lifted so the surface reads as water, not cloth; clear turquoise over the shelf in the middle shading to deep teal
+ * toward the edges; wave crests and the sun's glitter catching the key light; a raised walnut lip around it with its
+ * shadow falling inward along the top-left edges. On the high tier the swell and the glitter drift.
  */
 @Composable
 fun SeaTray(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val quality = LocalArtQuality.current
     val sea by rememberArt(ArtAsset.SEA_OPEN, backdropPx())
     val phase = if (quality.dynamic) seaPhase() else remember { mutableFloatStateOf(0f) }
+    val sparkles = remember { Sparkle.scatter() }
     val shape = RoundedCornerShape(16.dp)
     Box(modifier) {
         Canvas(Modifier.fillMaxSize().clip(shape)) {
             drawRect(DeepSea)
             val t = phase.value
             sea?.let { img ->
-                drawCover(img, Rect(Offset.Zero, size), focusY = 0.5f, colorFilter = NaturalSea)
+                val full = Rect(Offset.Zero, size)
+                drawCover(img, full, focusY = 0.5f, colorFilter = NaturalSea, crop = SWELL_CROP)
+                // The ripples again in grey at high contrast, overlaid: crests lighter, troughs darker.
+                drawCover(
+                    img,
+                    full,
+                    alpha = 0.55f,
+                    colorFilter = Ripples,
+                    blendMode = BlendMode.Overlay,
+                    crop = SWELL_CROP,
+                )
                 if (quality.dynamic) {
                     // A second, slightly larger copy sliding against the first: the swell moving under the light.
                     val drift = Offset(sin(t * TWO_PI) * 10f, sin(t * TWO_PI * 2) * 6f)
                     val grow = size.width * 0.03f
                     drawCover(
                         img,
-                        Rect(
-                            -grow + drift.x,
-                            -grow + drift.y,
-                            size.width + grow + drift.x,
-                            size.height + grow + drift.y,
-                        ),
+                        Rect(-grow, -grow, size.width + grow, size.height + grow).translate(drift),
                         focusY = 0.5f,
                         alpha = 0.22f,
                         colorFilter = NaturalSea,
                         blendMode = BlendMode.Screen,
+                        crop = SWELL_CROP,
                     )
                 }
             }
+            shelf()
             sunGlints(t)
+            crests(sparkles, t)
             innerShade()
         }
         content()
         Canvas(Modifier.fillMaxSize()) { trayLip(shape) }
+    }
+}
+
+/** The part of the sea photo the tray shows: about two thirds of it, so its swell is large enough to read. */
+private val SWELL_CROP = Rect(0.12f, 0.08f, 0.68f, 0.92f)
+
+/** The sea photo as grey ripples at high contrast around mid grey, for an overlay. */
+private val Ripples: ColorFilter = ColorFilter.colorMatrix(
+    ColorMatrix(
+        floatArrayOf(
+            0.9f, 1.8f, 0.6f, 0f, -265f,
+            0.9f, 1.8f, 0.6f, 0f, -265f,
+            0.9f, 1.8f, 0.6f, 0f, -265f,
+            0f, 0f, 0f, 1f, 0f,
+        ),
+    ),
+)
+
+/** Clear turquoise water over the shallow shelf the island stands on, giving way to the deep toward the edges. */
+private fun DrawScope.shelf() {
+    drawRect(
+        Brush.radialGradient(
+            0f to Color(0xFF5CC2B2).copy(alpha = 0.42f),
+            0.4f to Color(0xFF3FA79C).copy(alpha = 0.2f),
+            0.75f to Color.Transparent,
+            center = Offset(size.width / 2, size.height / 2),
+            radius = max(size.width, size.height) * 0.6f,
+        ),
+    )
+}
+
+/** A light on the water: a wave crest (a short arc) or a glint of the sun, in tray fractions. */
+private class Sparkle(val x: Float, val y: Float, val length: Float, val bright: Float, val glint: Boolean) {
+    companion object {
+        private const val CRESTS = 160
+        private const val GLINTS = 70
+
+        /** A fixed scatter: crests all over the water, glints gathered under the sun at the top left. */
+        fun scatter(): List<Sparkle> {
+            var seed = 2_917
+            fun next(): Float {
+                seed = (seed * 1_103_515_245 + 12_345) and 0x7fffffff
+                return (seed % 10_000) / 10_000f
+            }
+            val crests = List(CRESTS) {
+                Sparkle(next(), next(), 0.006f + next() * 0.012f, 0.35f + next() * 0.65f, glint = false)
+            }
+            val glints = List(GLINTS) {
+                val r = next() * next()
+                val a = next() * TWO_PI
+                Sparkle(
+                    0.28f + r * 0.4f * cos(a),
+                    0.2f + r * 0.3f * sin(a),
+                    0.004f + next() * 0.01f,
+                    next(),
+                    glint = true,
+                )
+            }
+            return crests + glints
+        }
+    }
+}
+
+/** Wave crests catching the light as short pale arcs, and the sun's glitter as bright flecks that twinkle on [t]. */
+private fun DrawScope.crests(sparkles: List<Sparkle>, t: Float) {
+    val w = size.width
+    val h = size.height
+    sparkles.forEachIndexed { i, s ->
+        val flicker = 0.55f + 0.45f * sin((t * 6f + i * 0.37f) * TWO_PI)
+        val c = Offset(s.x * w + sin((t + i * 0.13f) * TWO_PI) * 4f, s.y * h)
+        val len = s.length * w
+        if (s.glint) {
+            drawOval(
+                Color(0xFFFFF8E0).copy(alpha = (0.85f * s.bright * flicker).coerceIn(0f, 1f)),
+                topLeft = c - Offset(len, len * 0.3f),
+                size = Size(len * 2, len * 0.6f),
+            )
+        } else {
+            val arc = Path().apply {
+                moveTo(c.x - len, c.y + len * 0.12f)
+                quadraticTo(c.x, c.y - len * 0.14f, c.x + len, c.y + len * 0.12f)
+            }
+            // The trough's shade just below the crest, then the crest's lit edge: small, like the photo's own ripples.
+            translate(0f, 1.dp.toPx()) {
+                drawPath(arc, Color(0xFF0B3B3A).copy(alpha = 0.14f * s.bright), style = Stroke(1.dp.toPx()))
+            }
+            drawPath(arc, Color(0xFFE6FFF6).copy(alpha = 0.16f * s.bright), style = Stroke(1.dp.toPx()))
+        }
     }
 }
 
