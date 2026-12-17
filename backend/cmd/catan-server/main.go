@@ -124,9 +124,11 @@ func run() error {
 		<-ctx.Done()
 		log.Info("shutting down")
 		draining.Store(true)
-		hub.Shutdown()
 		httpCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 		defer cancel()
+		if err := hub.Shutdown(httpCtx); err != nil {
+			log.Warn("websocket drain incomplete", "err", err)
+		}
 		if err := srv.Shutdown(httpCtx); err != nil {
 			log.Warn("http drain incomplete, closing remaining connections", "err", err)
 			_ = srv.Close()
