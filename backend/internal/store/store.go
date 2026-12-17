@@ -1,9 +1,10 @@
 // Package store persists users, sessions, rooms and games in SQLite or PostgreSQL (docs/ARCHITECTURE.md §3).
 //
 // Both dialects share one set of queries through database/sql: queries are written once with portable SQL and `?`
-// placeholders, which are rebound to `$n` for PostgreSQL. Only DDL differs, so each dialect has its own migration
-// directory with identically named files. All SQL is static and parameterized. This skeleton opens the database and
-// applies migrations; the repositories are added by wp/backend.
+// placeholders, which are rebound to `$n` for PostgreSQL, and new ids come from `INSERT … RETURNING id`. Only DDL
+// differs, so each dialect has its own migration directory with identically named files. Every other difference
+// (placeholders, unique-violation mapping, migration lock) lives in the dialect value. All SQL is static and
+// parameterized; the one-active-room invariants are partial unique indexes in both dialects.
 package store
 
 import (
@@ -17,13 +18,16 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	_ "github.com/jackc/pgx/v5/stdlib" // registers the "pgx" database/sql driver
-	_ "modernc.org/sqlite"             // registers the "sqlite" database/sql driver
+	"modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
 )
 
 //go:embed migrations/sqlite/*.sql migrations/postgres/*.sql
@@ -33,6 +37,14 @@ var migrations embed.FS
 const (
 	DriverSQLite   = "sqlite"
 	DriverPostgres = "postgres"
+)
+
+// Store errors. Unique violations are mapped to these so callers never parse driver errors.
+var (
+	ErrNotFound      = errors.New("not found")
+	ErrAlreadyInRoom = errors.New("user already holds an active seat or owns an active room")
+	ErrNumberTaken   = errors.New("room number in use")
+	ErrSeatTaken     = errors.New("seat taken")
 )
 
 // Options selects and tunes the database.
@@ -48,21 +60,9 @@ type Options struct {
 
 // Store is the SQL repository.
 type Store struct {
-	db      *sql.DB
-	dialect dialect
+	conn
+	db *sql.DB
 }
-
-// dialect holds every difference between the databases; shared queries never branch on the driver.
-type dialect struct {
-	name string
-	// lockSQL serializes concurrent migrators (empty for SQLite, whose immediate transactions already do).
-	lockSQL string
-}
-
-var (
-	sqliteDialect   = dialect{name: DriverSQLite}
-	postgresDialect = dialect{name: DriverPostgres, lockSQL: "SELECT pg_advisory_xact_lock(7240001)"}
-)
 
 // Open connects to the configured database and applies pending migrations.
 func Open(ctx context.Context, o Options) (*Store, error) {
@@ -84,7 +84,7 @@ func Open(ctx context.Context, o Options) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Store{db: db, dialect: d}
+	s := &Store{conn: conn{q: db, d: d}, db: db}
 	if err := s.migrate(ctx); err != nil {
 		_ = db.Close()
 		return nil, err
@@ -134,6 +134,8 @@ func openPostgres(ctx context.Context, o Options) (*sql.DB, error) {
 	}
 	db.SetMaxOpenConns(maxConns)
 	db.SetMaxIdleConns(maxConns)
+	db.SetConnMaxLifetime(30 * time.Minute) // rotate through failovers / DNS changes
+	db.SetConnMaxIdleTime(5 * time.Minute)
 	timeout := o.ConnectTimeout
 	if timeout <= 0 {
 		timeout = defaultConnectTimeout
@@ -163,7 +165,7 @@ func waitReachable(ctx context.Context, db *sql.DB, timeout time.Duration) error
 }
 
 // Driver names the database in use.
-func (s *Store) Driver() string { return s.dialect.name }
+func (s *Store) Driver() string { return s.d.name }
 
 // Ping checks the database is reachable (readiness probe).
 func (s *Store) Ping(ctx context.Context) error { return s.db.PingContext(ctx) }
@@ -171,13 +173,53 @@ func (s *Store) Ping(ctx context.Context) error { return s.db.PingContext(ctx) }
 // Close releases the database.
 func (s *Store) Close() error { return s.db.Close() }
 
+// dialect holds every difference between the databases; shared queries never branch on the driver.
+type dialect struct {
+	name        string
+	dollarBinds bool // rebind `?` to `$1, $2, …`
+	// lockSQL serializes concurrent migrators (empty for SQLite, whose immediate transactions already do).
+	lockSQL string
+	// constraint names the violated unique constraint of a driver error, or "" if err is not one.
+	constraint func(error) string
+}
+
+// pgMigrationLockKey is an arbitrary app-wide key for pg_advisory_xact_lock.
+const pgMigrationLockKey = 7240001
+
+var (
+	sqliteDialect = dialect{
+		name: DriverSQLite,
+		constraint: func(err error) string {
+			var se *sqlite.Error
+			if !errors.As(err, &se) || se.Code() != sqlite3.SQLITE_CONSTRAINT_UNIQUE &&
+				se.Code() != sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY {
+				return ""
+			}
+			return se.Error() // "UNIQUE constraint failed: rooms.number"
+		},
+	}
+	postgresDialect = dialect{
+		name:        DriverPostgres,
+		dollarBinds: true,
+		lockSQL:     "SELECT pg_advisory_xact_lock(" + strconv.Itoa(pgMigrationLockKey) + ")",
+		constraint: func(err error) string {
+			var pe *pgconn.PgError
+			if !errors.As(err, &pe) || pe.Code != "23505" { // unique_violation
+				return ""
+			}
+			return pe.ConstraintName
+		},
+	}
+)
+
 // rebind turns portable `?` placeholders into the dialect's form. Queries are static, so no `?` ever appears inside
 // a string literal.
 func (d dialect) rebind(q string) string {
-	if d.name != DriverPostgres {
+	if !d.dollarBinds || !strings.Contains(q, "?") {
 		return q
 	}
 	var b strings.Builder
+	b.Grow(len(q) + 8)
 	n := 0
 	for _, r := range q {
 		if r == '?' {
@@ -188,6 +230,88 @@ func (d dialect) rebind(q string) string {
 		b.WriteRune(r)
 	}
 	return b.String()
+}
+
+// uniqueViolations maps constraint identifiers to domain errors: SQLite reports "table.column", PostgreSQL the
+// constraint or index name (both fixed by the migrations).
+var uniqueViolations = []struct {
+	match []string
+	err   error
+}{
+	{[]string{"rooms.number", "rooms_active_number"}, ErrNumberTaken},
+	{[]string{"rooms.owner_id", "rooms_active_owner", "room_seats.user_id", "room_seats_active_user"},
+		ErrAlreadyInRoom},
+	{[]string{"room_seats.room_id", "room_seats_pkey"}, ErrSeatTaken},
+}
+
+// uniqueViolation maps a unique constraint failure to a domain error, or returns err unchanged.
+func (d dialect) uniqueViolation(err error) error {
+	c := d.constraint(err)
+	if c == "" {
+		return err
+	}
+	names := constraintNames(c)
+	for _, v := range uniqueViolations {
+		for _, m := range v.match {
+			if slices.Contains(names, m) {
+				return v.err
+			}
+		}
+	}
+	return err
+}
+
+// constraintNames splits a constraint identifier into names: a PostgreSQL constraint name as is, or the columns of
+// a SQLite message "… UNIQUE constraint failed: t.a, t.b (2067)".
+func constraintNames(c string) []string {
+	const marker = "constraint failed: "
+	i := strings.LastIndex(c, marker)
+	if i < 0 {
+		return []string{c}
+	}
+	cols, _, _ := strings.Cut(c[i+len(marker):], " (")
+	return strings.Split(cols, ", ")
+}
+
+// querier is satisfied by *sql.DB and *sql.Tx.
+type querier interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+// conn runs portable queries on a database or transaction, rebinding placeholders for the dialect.
+type conn struct {
+	q querier
+	d dialect
+}
+
+func (c conn) exec(ctx context.Context, query string, args ...any) (sql.Result, error) {
+	return c.q.ExecContext(ctx, c.d.rebind(query), args...)
+}
+
+func (c conn) query(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
+	return c.q.QueryContext(ctx, c.d.rebind(query), args...)
+}
+
+func (c conn) queryRow(ctx context.Context, query string, args ...any) *sql.Row {
+	return c.q.QueryRowContext(ctx, c.d.rebind(query), args...)
+}
+
+// tx runs fn in one transaction, committing on a nil error.
+func (s *Store) tx(ctx context.Context, fn func(conn) error) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin: %w", err)
+	}
+	if err := fn(conn{q: tx, d: s.d}); err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit: %w", err)
+	}
+	return nil
 }
 
 // migrationNames lists a dialect's migration files in order.
@@ -206,11 +330,7 @@ func migrationNames(dialectName string) ([]string, error) {
 
 // migrate applies every pending migration, each in its own transaction, recording it in schema_migrations.
 func (s *Store) migrate(ctx context.Context) error {
-	const create = `CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at BIGINT NOT NULL)`
-	if _, err := s.db.ExecContext(ctx, create); err != nil {
-		return fmt.Errorf("create schema_migrations: %w", err)
-	}
-	names, err := migrationNames(s.dialect.name)
+	names, err := migrationNames(s.d.name)
 	if err != nil {
 		return err
 	}
@@ -222,35 +342,34 @@ func (s *Store) migrate(ctx context.Context) error {
 	return nil
 }
 
+// applyMigration applies one migration in its own transaction. On PostgreSQL an advisory transaction lock is taken
+// first, so servers starting at once wait for each other and then see the migration as applied.
 func (s *Store) applyMigration(ctx context.Context, name string) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }()
-	if s.dialect.lockSQL != "" {
-		if _, err := tx.ExecContext(ctx, s.dialect.lockSQL); err != nil {
+	return s.tx(ctx, func(c conn) error {
+		if s.d.lockSQL != "" {
+			if _, err := c.exec(ctx, s.d.lockSQL); err != nil {
+				return err
+			}
+		}
+		if _, err := c.exec(ctx,
+			`CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at BIGINT NOT NULL)`,
+		); err != nil {
+			return fmt.Errorf("create schema_migrations: %w", err)
+		}
+		var applied int
+		if err := c.queryRow(ctx, `SELECT COUNT(*) FROM schema_migrations WHERE name = ?`, name).
+			Scan(&applied); err != nil || applied > 0 {
 			return err
 		}
-	}
-	var applied int
-	q := s.dialect.rebind(`SELECT COUNT(*) FROM schema_migrations WHERE name = ?`)
-	if err := tx.QueryRowContext(ctx, q, name).Scan(&applied); err != nil {
+		body, err := migrations.ReadFile(path.Join("migrations", s.d.name, name))
+		if err != nil {
+			return err
+		}
+		if _, err := c.exec(ctx, string(body)); err != nil {
+			return err
+		}
+		_, err = c.exec(ctx, `INSERT INTO schema_migrations (name, applied_at) VALUES (?, ?)`, name,
+			time.Now().Unix())
 		return err
-	}
-	if applied > 0 {
-		return nil
-	}
-	body, err := migrations.ReadFile(path.Join("migrations", s.dialect.name, name))
-	if err != nil {
-		return err
-	}
-	if _, err := tx.ExecContext(ctx, string(body)); err != nil {
-		return err
-	}
-	ins := s.dialect.rebind(`INSERT INTO schema_migrations (name, applied_at) VALUES (?, ?)`)
-	if _, err := tx.ExecContext(ctx, ins, name, time.Now().Unix()); err != nil {
-		return err
-	}
-	return tx.Commit()
+	})
 }
