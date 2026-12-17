@@ -6,6 +6,54 @@ import (
 	"testing"
 )
 
+// scramble changes everything about seat o that other seats must not see: its hand composition (same total), its
+// dev card types and bought marks (same count), and the deck order (GAME-RULES §11).
+func scramble(s State, o int) State {
+	x := s.clone()
+	h := x.Players[o].Hand
+	if from := slices.IndexFunc(h[:], func(n int) bool { return n > 0 }); from >= 0 {
+		h[from]--
+		h[(from+1)%5]++
+		x.Players[o].Hand = h
+	}
+	for i, c := range x.Players[o].DevCards {
+		c.Card = map[DevCard]DevCard{Knight: VictoryPoint, VictoryPoint: MonopolyCard, MonopolyCard: Invention,
+			Invention: RoadBuilding, RoadBuilding: Knight}[c.Card]
+		c.BoughtThisTurn = !c.BoughtThisTurn
+		x.Players[o].DevCards[i] = c
+	}
+	slices.Reverse(x.DevDeck)
+	return x
+}
+
+// TestViewHidesOtherSeats: across many states of seeded games, a seat's view is byte-identical whatever the other
+// seats' hand composition, dev cards and the deck order are (GAME-RULES §11).
+func TestViewHidesOtherSeats(t *testing.T) {
+	for seed := uint64(1); seed <= 4; seed++ {
+		in, log, _ := playRandomGame(t, 4, seed)
+		s, err := NewGame(in.Config, in.TurnOrder, in.Layout, in.DevDeck)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, a := range log {
+			if s, _, err = Apply(s, a); err != nil {
+				t.Fatal(err)
+			}
+			if i%7 != 0 || s.Phase == PhaseGameOver || s.Trade != nil {
+				continue // an open offer pins hands; scrambling would build an unreachable state
+			}
+			for viewer := range s.Players {
+				want := toJSON(t, ViewFor(s, viewer))
+				for o := range s.Players {
+					if o != viewer && toJSON(t, ViewFor(scramble(s, o), viewer)) != want {
+						t.Fatalf("seed %d step %d: seat %d's view leaks seat %d", seed, i, viewer, o)
+					}
+				}
+			}
+		}
+	}
+}
+
 // TestViewContents: owners see their counts, cards and total VP; others see totals and public VP only; nobody sees
 // the deck; everything is revealed at game_over (GAME-RULES §11).
 func TestViewContents(t *testing.T) {

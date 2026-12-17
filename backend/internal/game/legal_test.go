@@ -87,3 +87,48 @@ func TestLegalRobberTargets(t *testing.T) {
 }
 
 // TestPlacementTargetsComplete: in states from seeded games, a placement is accepted exactly when its target is
+// listed (GAME-RULES §1, §7), so clients never need their own placement rules.
+func TestPlacementTargetsComplete(t *testing.T) {
+	in, log, _ := playRandomGame(t, 4, 11)
+	s, err := NewGame(in.Config, in.TurnOrder, in.Layout, in.DevDeck)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checked := map[ActionType]int{}
+	for i, a := range log {
+		seat := actorOf(s)
+		for _, typ := range []ActionType{ActPlaceSettlement, ActBuildSettlement, ActBuildCity} {
+			la, listed := legal(s, seat, typ)
+			for v := range NumVertices {
+				_, _, err := Apply(s, Action{Type: typ, Seat: seat, Vertex: v})
+				if (err == nil) != (listed && slices.Contains(la.Vertices, v)) {
+					t.Fatalf("step %d %s vertex %d: listed %v, apply err %v", i, typ, v, la.Vertices, err)
+				}
+				if err == nil {
+					checked[typ]++
+				}
+			}
+		}
+		for _, typ := range []ActionType{ActPlaceRoad, ActBuildRoad} {
+			la, listed := legal(s, seat, typ)
+			for e := range NumEdges {
+				_, _, err := Apply(s, Action{Type: typ, Seat: seat, Edge: e})
+				if (err == nil) != (listed && slices.Contains(la.Edges, e)) {
+					t.Fatalf("step %d %s edge %d: listed %v, apply err %v", i, typ, e, la.Edges, err)
+				}
+				if err == nil {
+					checked[typ]++
+				}
+			}
+		}
+		if s, _, err = Apply(s, a); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, typ := range []ActionType{ActPlaceSettlement, ActPlaceRoad, ActBuildRoad, ActBuildSettlement,
+		ActBuildCity} {
+		if checked[typ] == 0 {
+			t.Errorf("%s never exercised", typ)
+		}
+	}
+}
