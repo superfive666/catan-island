@@ -1,5 +1,8 @@
 {
   "token": "q0bU1rN0Ad3vZ8cX2mJ4yP6tL9wE5sK7hG1fD3aB0cQ",
   "expires_at": "2027-01-16T12:00:00Z",
-  "user": { "id": 7, "nickname": "Ada", "gender": "unspecified", "stats": { "games_played": 0, "wins": 0, "losses": 0 } }
+  "user": {
+    "id": 7, "nickname": "Ada", "gender": "unspecified",
+    "stats": { "games_played": 0, "wins": 0, "losses": 0 }
+  }
 }
