@@ -5,6 +5,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net"
 	"net/netip"
 	"os"
 	"strconv"
@@ -192,6 +193,9 @@ func (c Config) validate() []error {
 	}
 	if c.DevLogin && c.Env != EnvDevelopment {
 		errs = append(errs, errors.New("CATAN_AUTH_DEV_LOGIN=true requires CATAN_ENV=development"))
+	}
+	if _, port, err := net.SplitHostPort(c.HTTPAddr); err != nil || port == "" {
+		errs = append(errs, errors.New("CATAN_HTTP_ADDR: must be host:port or :port"))
 	}
 	if !strings.HasPrefix(c.OIDCIssuer, "https://") {
 		errs = append(errs, errors.New("CATAN_OIDC_ISSUER: must be an https URL"))

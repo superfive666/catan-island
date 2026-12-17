@@ -48,6 +48,7 @@ func TestRejects(t *testing.T) {
 		"bad cidr":                {"CATAN_TRUSTED_PROXIES": "10.0.0.0/33"},
 		"max conns":               {"CATAN_DB_MAX_CONNS": "0"},
 		"log level":               {"CATAN_LOG_LEVEL": "trace"},
+		"addr without port":       {"CATAN_HTTP_ADDR": "localhost"},
 	}
 	for name, m := range cases {
 		t.Run(name, func(t *testing.T) {
