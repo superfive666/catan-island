@@ -75,3 +75,46 @@ func LoadIsland() (Island, error) {
 func IslandJSON() []byte {
 	return append([]byte(nil), islandJSON...)
 }
+
+// board is the island plus lookup tables derived from it once. It is immutable after package init.
+type board struct {
+	Island
+	hexNeighbors [NumHexes][]int  // hexes sharing an edge (red rule, GAME-RULES §2.2)
+	vertexPort   [NumVertices]int // port slot on the vertex, or -1 (no vertex is on two slots, §2.1)
+}
+
+// isle is the one island every game is played on.
+var isle = mustBoard()
+
+func mustBoard() *board {
+	is, err := LoadIsland()
+	if err != nil {
+		panic(err) // the embedded file is a build input checked by TestLoadIsland
+	}
+	b := &board{Island: is}
+	for _, e := range is.Edges {
+		if len(e.Hexes) == 2 {
+			h0, h1 := e.Hexes[0], e.Hexes[1]
+			b.hexNeighbors[h0] = append(b.hexNeighbors[h0], h1)
+			b.hexNeighbors[h1] = append(b.hexNeighbors[h1], h0)
+		}
+	}
+	for v := range b.vertexPort {
+		b.vertexPort[v] = -1
+	}
+	for _, p := range is.PortSlots {
+		for _, v := range is.Edges[p.Edge].Vertices {
+			b.vertexPort[v] = p.ID
+		}
+	}
+	return b
+}
+
+// otherEnd is the vertex of edge e that is not v.
+func (b *board) otherEnd(e, v int) int {
+	ends := b.Edges[e].Vertices
+	if ends[0] == v {
+		return ends[1]
+	}
+	return ends[0]
+}
