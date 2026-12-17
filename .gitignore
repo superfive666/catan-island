@@ -1,0 +1,36 @@
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Machine-local config (never commit)
+.env
+.env.*
+!.env.example
+.npmrc
+local.properties
+*.jks
+*.keystore
+
+# Build outputs
+dist/*
+!dist/apk/
+dist/apk/*
+!dist/apk/.gitkeep
+bin/
+coverage.out
+*.test
+
+# Runtime data
+/data/
+*.db
+*.db-shm
+*.db-wal
+
+# Node
+node_modules/
+web/dist/
+
+# Agent worktrees
+.worktrees/
