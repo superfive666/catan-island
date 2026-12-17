@@ -4,8 +4,11 @@ import io.github.superfive666.catanisland.data.net.Room
 import io.github.superfive666.catanisland.data.net.RoomStatus
 import io.github.superfive666.catanisland.data.net.WsGameState
 
-/** A game snapshot tied to the room it belongs to. */
-data class GameFeed(val roomNumber: String, val state: WsGameState) {
+/**
+ * A game snapshot tied to the room it belongs to. [receivedAtMs] is the local monotonic time it arrived: with the
+ * snapshot's `server_time` it anchors countdowns, however long after arrival a screen first shows it.
+ */
+data class GameFeed(val roomNumber: String, val state: WsGameState, val receivedAtMs: Long = 0) {
     val version: Int get() = state.version
 }
 
@@ -18,7 +21,8 @@ sealed interface RoomGameInput {
     data class RoomSnapshot(val room: Room) : RoomGameInput
 
     /** A full game snapshot (WS `game.state`, `GET …/game` or an action response). */
-    data class GameSnapshot(val roomNumber: String, val state: WsGameState) : RoomGameInput
+    data class GameSnapshot(val roomNumber: String, val state: WsGameState, val receivedAtMs: Long = 0) :
+        RoomGameInput
 
     /** `room.closed`, or the server reports the caller is in no room any more. */
     data class Closed(val number: String) : RoomGameInput
@@ -44,7 +48,7 @@ fun reduce(current: RoomGame, input: RoomGameInput): RoomGame = when (input) {
         when {
             current.room != null && current.room.number != input.roomNumber -> current
             held != null && held.roomNumber == input.roomNumber && input.state.version <= held.version -> current
-            else -> current.copy(game = GameFeed(input.roomNumber, input.state))
+            else -> current.copy(game = GameFeed(input.roomNumber, input.state, input.receivedAtMs))
         }
     }
     is RoomGameInput.Closed -> if (current.room == null || current.room.number == input.number) RoomGame() else current

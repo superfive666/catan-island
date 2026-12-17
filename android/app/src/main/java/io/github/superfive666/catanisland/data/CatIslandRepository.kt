@@ -10,6 +10,7 @@ import io.github.superfive666.catanisland.data.net.CreateRoomRequest
 import io.github.superfive666.catanisland.data.net.ErrorCode
 import io.github.superfive666.catanisland.data.net.GameResult
 import io.github.superfive666.catanisland.data.net.GameSocket
+import io.github.superfive666.catanisland.data.net.Island
 import io.github.superfive666.catanisland.data.net.ProfileUpdate
 import io.github.superfive666.catanisland.data.net.Room
 import io.github.superfive666.catanisland.data.net.RoomStatus
@@ -69,6 +70,8 @@ class CatIslandRepository(
     private val scope: CoroutineScope,
     /** Told about a realtime message that was dropped because handling it failed (logging only). */
     private val onDropped: (Throwable) -> Unit = {},
+    /** Local monotonic clock stamped on every game snapshot as it arrives. */
+    private val monotonicMs: () -> Long = { System.nanoTime() / NANOS_PER_MS },
 ) {
     private val _auth = MutableStateFlow<AuthState>(AuthState.Restoring)
     private val _roomGame = MutableStateFlow(RoomGame())
@@ -77,6 +80,11 @@ class CatIslandRepository(
         onBufferOverflow = BufferOverflow.DROP_OLDEST,
     )
     private val stateLock = Mutex()
+    private val islandLock = Mutex()
+    private val _gameReceipts = MutableStateFlow(0L)
+
+    @Volatile
+    private var islandCache: Island? = null
 
     @Volatile
     private var token: String? = null
@@ -93,6 +101,13 @@ class CatIslandRepository(
 
     /** One-off notices. */
     val notices: SharedFlow<Notice> = _notices.asSharedFlow()
+
+    /**
+     * Counts every `game.state` push received, including duplicates the reducer drops: proof the realtime channel
+     * delivers game snapshots, for the game screen's stall detection (a reconnect that resends the held version
+     * still counts).
+     */
+    val gameReceipts: StateFlow<Long> = _gameReceipts.asStateFlow()
 
     /** Realtime connection state. */
     val connection: StateFlow<ConnectionState> get() = socket.state
@@ -273,6 +288,7 @@ class CatIslandRepository(
                 RoomGameInput.GameSnapshot(
                     game.roomNumber,
                     api.act(game.roomNumber, ActionRequest(game.version, action)),
+                    monotonicMs(),
                 ),
             )
         } catch (e: ApiException.Server) {
@@ -281,7 +297,13 @@ class CatIslandRepository(
         }
     }
 
-    private suspend fun refreshGame(number: String) = apply(RoomGameInput.GameSnapshot(number, api.game(number)))
+    /** The static island topology (`GET /api/v1/island`), fetched once per process: it never changes. */
+    suspend fun island(): Island = islandCache ?: islandLock.withLock {
+        islandCache ?: api.island().also { islandCache = it }
+    }
+
+    private suspend fun refreshGame(number: String) =
+        apply(RoomGameInput.GameSnapshot(number, api.game(number), monotonicMs()))
 
     // ---- realtime ----
 
@@ -293,8 +315,9 @@ class CatIslandRepository(
                 is WsMessage.Hello -> scope.launch { bestEffort { syncRoom() } }
                 is WsMessage.RoomState -> apply(RoomGameInput.RoomSnapshot(message.room))
                 is WsMessage.GameState -> {
+                    _gameReceipts.update { it + 1 }
                     val number = _roomGame.value.room?.number ?: return
-                    apply(RoomGameInput.GameSnapshot(number, message.state))
+                    apply(RoomGameInput.GameSnapshot(number, message.state, monotonicMs()))
                 }
                 is WsMessage.RoomClosed -> onRoomClosed(message)
                 is WsMessage.Unknown -> Unit
@@ -325,6 +348,7 @@ class CatIslandRepository(
 
     private companion object {
         const val NOTICE_BUFFER = 8
+        const val NANOS_PER_MS = 1_000_000L
     }
 }
 
