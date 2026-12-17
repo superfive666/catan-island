@@ -50,9 +50,10 @@ private const val SECOND_DIE_LAG = 0.08f
 
 /**
  * Where each die is thrown from, in die sizes from its slot: low on the player's (right) side of the sea, so the
- * pair tumbles up the open water beside the island and never crosses the status banner on the left.
+ * pair tumbles up the open water beside the island and never crosses the status banner on the left. Set a little
+ * right of the line it travels, because a die in the air rises toward the top left (the table's up, on screen).
  */
-private val THROW_FROM = listOf(Offset(-0.3f, 6.2f), Offset(-1.1f, 6.9f))
+private val THROW_FROM = listOf(Offset(0.4f, 6.2f), Offset(-0.4f, 6.9f))
 
 /** The resting cube's edge on screen. */
 private val DIE_EDGE = 34.dp
@@ -75,8 +76,10 @@ private const val TRAIL_STEP = 0.022f
 fun Dice(dice: List<Int>?, rolledVersion: Int?, modifier: Modifier = Modifier) {
     val progress = remember { Animatable(1f) }
     var thrown by remember { mutableStateOf<Int?>(null) }
-    LaunchedEffect(rolledVersion) {
-        if (rolledVersion == null) return@LaunchedEffect
+    // Keyed on the latest roll, not the flash: when another event replaces the roll's flash mid-throw (a bot acts at
+    // once), the version goes null, and restarting here would cancel the throw and leave the dice hanging in the air.
+    LaunchedEffect(rolledVersion ?: thrown) {
+        if (rolledVersion == null || rolledVersion == thrown) return@LaunchedEffect
         progress.snapTo(0f)
         thrown = rolledVersion
         progress.animateTo(1f, tween(ROLL_MS, easing = LinearEasing))
@@ -97,8 +100,8 @@ fun Dice(dice: List<Int>?, rolledVersion: Int?, modifier: Modifier = Modifier) {
             val edge = DIE_EDGE.toPx()
             val margin = SLOT_MARGIN.toPx()
             val slots = listOf(
-                Offset(size.width - margin - edge * 2.3f, margin + edge * 0.75f),
-                Offset(size.width - margin - edge * 0.75f, margin + edge * 0.95f),
+                Offset(size.width - margin - edge * 2.4f, margin + edge * 0.8f),
+                Offset(size.width - margin - edge * 0.95f, margin + edge * 1f),
             )
             dice.forEachIndexed { i, value ->
                 fun progressOf(r: Float) = ((r - i * SECOND_DIE_LAG) / (1f - SECOND_DIE_LAG)).coerceIn(0f, 1f)
@@ -124,7 +127,7 @@ fun Dice(dice: List<Int>?, rolledVersion: Int?, modifier: Modifier = Modifier) {
             fontSize = 26.sp,
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(top = SLOT_MARGIN + DIE_EDGE * 1.6f, end = SLOT_MARGIN + DIE_EDGE * 0.9f)
+                .padding(top = SLOT_MARGIN + DIE_EDGE * 1.6f, end = SLOT_MARGIN + DIE_EDGE * 1.1f)
                 .alpha(((roll - LANDED) / (1f - LANDED)).coerceIn(0f, 1f))
                 .testTag("dice_total"),
         )
@@ -152,7 +155,7 @@ private fun DrawScope.dieAt(
     // A slight curve: the die drifts sideways first, then runs straight into its slot.
     val from = THROW_FROM[die]
     val at = slot + Offset(from.x * frame.travel * frame.travel, from.y * frame.travel) * edge
-    drawDie(at, edge, rotation, frame.height, ivory, shadow)
+    drawDie(at, edge, rotation, frame.height, ivory, shadow, yaw)
 }
 
 private const val SEVEN = 7

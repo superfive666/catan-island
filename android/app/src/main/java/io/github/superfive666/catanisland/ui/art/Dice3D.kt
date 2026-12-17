@@ -24,6 +24,7 @@ import kotlin.math.sqrt
 /** A vector in die space: x right, y down the screen, z toward the viewer. */
 data class Vec3(val x: Float, val y: Float, val z: Float) {
     operator fun plus(o: Vec3) = Vec3(x + o.x, y + o.y, z + o.z)
+    operator fun minus(o: Vec3) = Vec3(x - o.x, y - o.y, z - o.z)
     operator fun times(k: Float) = Vec3(x * k, y * k, z * k)
     infix fun dot(o: Vec3) = x * o.x + y * o.y + z * o.z
 
@@ -111,8 +112,14 @@ val PipLayout: List<List<Pair<Float, Float>>> = run {
 
 /** Die poses: the resting orientation that shows a value on top, and the tumbling pose on the way there. */
 object DiePose {
-    /** The camera's view of the table: a little from the front and the right, so two side faces show. */
-    private val Tilt = Mat3.rotX(0.48f) * Mat3.rotY(-0.38f)
+    /**
+     * The camera's view of the table, the same as the island's: looking down at about 45 degrees from the front and a
+     * little from the right, so the top face is foreshortened and the near and right sides show below and beside it.
+     */
+    val Tilt = Mat3.rotX(0.7f) * Mat3.rotY(-0.3f)
+
+    /** The table's up direction on screen (x right, y down, z toward the viewer): mostly up, leaning a little left. */
+    val TableUp: Vec3 = Tilt * Vec3(0f, 0f, 1f)
 
     /** Rotation that turns [value]'s face toward the viewer. */
     fun faceUp(value: Int): Mat3 = when (value.coerceIn(1, 6)) {
@@ -184,18 +191,18 @@ private const val FACE_PX = 256f
 private const val CORNER = 0.18f
 private const val SHININESS = 18
 
-/** Brightness of a face turned to [n]: the top stays bright, the two visible sides fall about 20 % and 40 %. */
-fun faceShade(n: Vec3): Float = (0.42f + 0.62f * (n dot Light)).coerceIn(0.32f, 1f)
+/** Brightness of a face turned to [n]: the top stays bright, the near side falls to about 60 % and the right to 45 %. */
+fun faceShade(n: Vec3): Float = (0.55f + 0.45f * (n dot Light)).coerceIn(0.4f, 1f)
 
 /** Strength of the specular highlight on a face turned to [n]: polished ivory catches the key light. */
 fun faceGloss(n: Vec3): Float = (n dot Half).coerceAtLeast(0f).let { g -> (1..SHININESS).fold(1f) { a, _ -> a * g } }
 
 /**
- * Draws one ivory die of edge [sizePx] at [center] under [rotation], [height] die sizes above the table: a contact
- * shadow that spreads and fades as it rises ([shadow] false for motion-trail copies), the rounded body lit from the
- * top left, and each visible face with the ivory texture, Lambert shading, a specular sheen and concave pips (dark
- * wall on the lit side, a lit lip on the far side). Corners are projected in perspective, so a die close to the
- * camera shows its faces converging.
+ * Draws one ivory die of edge [sizePx] resting at [center] (turned [yaw] on the table) under [rotation], [height]
+ * die sizes above the table: its shadow on the table ([shadow] false for motion-trail copies), the rounded body lit
+ * from the top left, and each visible face with the ivory texture, Lambert shading, a specular sheen and concave pips
+ * (dark wall on the lit side, a lit lip on the far side). A raised die rises along the table's up direction under
+ * the same camera as the island, and corners are projected in perspective, so a falling die visibly grows.
  */
 fun DrawScope.drawDie(
     center: Offset,
@@ -204,12 +211,15 @@ fun DrawScope.drawDie(
     height: Float,
     ivory: ImageBitmap?,
     shadow: Boolean = true,
+    yaw: Float = 0f,
 ) {
+    val up = DiePose.TableUp
+    val lifted = center + Offset(up.x, up.y) * (height * sizePx)
     fun project(p: Vec3): Offset {
-        val k = CAMERA / (CAMERA - (p.z + height))
-        return center + Offset(p.x, p.y) * (sizePx * k)
+        val k = CAMERA / (CAMERA - (p.z + height * up.z))
+        return lifted + Offset(p.x, p.y) * (sizePx * k)
     }
-    if (shadow) contactShadow(center, sizePx, height)
+    if (shadow) tableShadow(center, sizePx, height, yaw)
     val corners = buildList {
         for (x in listOf(-0.5f, 0.5f)) for (y in listOf(-0.5f, 0.5f)) for (z in listOf(-0.5f, 0.5f)) add(Vec3(x, y, z))
     }.map { project(rotation * it) }
@@ -231,22 +241,24 @@ fun DrawScope.drawDie(
 
 private const val VISIBLE = 0.02f
 
-/** Ambient occlusion right under the die plus its soft cast shadow, which drifts and fades as the die rises. */
-private fun DrawScope.contactShadow(center: Offset, sizePx: Float, height: Float) {
+/**
+ * The die's shadow on the table under the key light (top left, high): the footprint of the cube, stretched toward
+ * the bottom right as far as its top casts, soft-edged; plus a dark contact line where it touches. Both spread and
+ * fade as the die rises.
+ */
+private fun DrawScope.tableShadow(center: Offset, sizePx: Float, height: Float, yaw: Float) {
     val lift = height.coerceAtLeast(0f)
-    val spread = 1f + lift * 0.35f
-    val cast = Path().apply {
-        addOval(
-            Rect(
-                center = center + Offset(0.18f + lift * 0.55f, 0.26f + lift * 0.7f) * sizePx,
-                radius = sizePx * 0.6f * spread,
-            ),
-        )
+    val floor = DiePose.Tilt * Mat3.rotZ(yaw)
+    val foot = listOf(-0.5f to -0.5f, 0.5f to -0.5f, 0.5f to 0.5f, -0.5f to 0.5f).map { (x, y) ->
+        val p = floor * Vec3(x, y, -0.5f)
+        center + Offset(p.x, p.y) * sizePx
     }
-    castShadow(cast, Offset.Zero, sizePx * (0.14f + lift * 0.22f), (0.55f / (1f + lift)).coerceIn(0.14f, 0.55f))
+    val reach = Offset(0.42f + lift * 0.5f, 0.3f + lift * 0.4f) * sizePx
+    val cast = convexHull(foot + foot.map { it + reach })
+    castShadow(cast, Offset.Zero, sizePx * (0.1f + lift * 0.25f), (0.5f / (1f + lift)).coerceIn(0.12f, 0.5f))
     if (lift < 0.3f) {
-        val contact = Path().apply { addOval(Rect(center + Offset(0.08f, 0.12f) * sizePx, sizePx * 0.52f)) }
-        castShadow(contact, Offset.Zero, sizePx * 0.06f, 0.5f * (1f - lift / 0.3f))
+        val contact = convexHull(foot)
+        castShadow(contact, Offset(0.03f, 0.05f) * sizePx, sizePx * 0.05f, 0.62f * (1f - lift / 0.3f))
     }
 }
 
