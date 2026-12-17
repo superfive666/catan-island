@@ -15,24 +15,28 @@
   </head>
   <body>
     <header class="hero">
-      <svg class="hero-island" viewBox="0 0 200 174" aria-hidden="true" focusable="false">
-        <g class="hex-sea"><path d="M100 2 196 46v82L100 172 4 128V46Z" /></g>
-        <g class="hex-land">
-          <path class="t-forest" d="M70 38 92 51v25L70 89 48 76V51Z" />
-          <path class="t-fields" d="M114 38l22 13v25l-22 13-22-13V51Z" />
-          <path class="t-hills" d="M48 76l22 13v25L48 127 26 114V89Z" />
-          <path class="t-desert" d="M92 76l22 13v25L92 127 70 114V89Z" />
-          <path class="t-pasture" d="M136 76l22 13v25l-22 13-22-13V89Z" />
-          <path class="t-mountains" d="M70 114l22 13v25L70 165 48 152v-25Z" />
-          <path class="t-forest" d="M114 114l22 13v25l-22 13-22-13v-25Z" />
-        </g>
-      </svg>
       <div class="hero-copy">
         <h1>CatIsland</h1>
         <p class="tagline">Settle the coast. Trade with your friends. Build your way to 10 points.</p>
         <a id="download" class="cta" href="/download/catan-island.apk" download>Download for Android</a>
         <p id="release" class="release" aria-live="polite">Android 8+</p>
         <p class="fingerprint" hidden>SHA-256 <code id="apk-sha"></code></p>
+      </div>
+      <div class="hero-shots">
+        <img
+          class="shot-back"
+          src="./src/gallery/android-v2-home.jpg"
+          width="1200"
+          height="540"
+          alt="The CatIsland home screen: the title over a sunlit sea, a small island of textured hexes and the room buttons"
+        />
+        <img
+          class="shot-front"
+          src="./src/gallery/android-v2-dice-roll.jpg"
+          width="1200"
+          height="540"
+          alt="A turn on the island: two ivory dice mid-throw beside the board, with the seat rail and your hand of cards"
+        />
       </div>
     </header>
 
@@ -53,63 +57,93 @@
         <div class="gallery">
           <figure>
             <img
-              src="./src/gallery/android-home.jpg"
+              src="./src/gallery/android-v2-home.jpg"
               width="1200"
               height="540"
               loading="lazy"
-              alt="Home after a developer sign-in: your record, create or join a room"
+              alt="Home: the title over a sunlit sea, your record, and Create room, Join room, Profile and Art credits"
             />
             <figcaption>Home</figcaption>
           </figure>
           <figure>
             <img
-              src="./src/gallery/android-lobby.jpg"
+              src="./src/gallery/android-v2-lobby.jpg"
               width="1200"
               height="540"
               loading="lazy"
-              alt="A room lobby with a host, a second player and a bot; open seats become bots at the start"
+              alt="A room lobby: the host, two bots with remove crosses and an open seat that becomes a bot at the start"
             />
             <figcaption>Lobby</figcaption>
           </figure>
           <figure>
             <img
-              src="./src/gallery/android-setup.jpg"
+              src="./src/gallery/android-v2-setup.jpg"
               width="1200"
               height="540"
               loading="lazy"
-              alt="The snake-draft setup: legal corners glow, the picked one is gold until you confirm"
+              alt="The snake-draft setup: every legal corner glows on the island while the countdown runs"
             />
             <figcaption>Setup</figcaption>
           </figure>
           <figure>
             <img
-              src="./src/gallery/android-board-midgame.jpg"
+              src="./src/gallery/android-v2-dice-roll.jpg"
               width="1200"
               height="540"
               loading="lazy"
-              alt="Mid-game: four owner colours on roads and settlements, the robber dimming a grain tile"
+              alt="Two ivory dice mid-throw beside the island while the log reports who collects what"
+            />
+            <figcaption>Rolling the dice</figcaption>
+          </figure>
+          <figure>
+            <img
+              src="./src/gallery/android-v2-board-midgame.jpg"
+              width="1200"
+              height="540"
+              loading="lazy"
+              alt="Round 18: roads and settlements in four colours, the last roll of 6, and Roll dice waiting for you"
             />
             <figcaption>Mid-game</figcaption>
           </figure>
           <figure>
             <img
-              src="./src/gallery/android-trade.jpg"
+              src="./src/gallery/android-v2-trade.jpg"
               width="1200"
               height="540"
               loading="lazy"
-              alt="An offer to the table: each answer shows in the dock and the offer banner on the island"
+              alt="The offer sheet: give 2 lumber, get 1 grain, with steppers for each resource and Send offer"
             />
             <figcaption>Trading</figcaption>
           </figure>
           <figure>
             <img
-              src="./src/gallery/android-results.jpg"
+              src="./src/gallery/android-v2-results.jpg"
               width="1200"
               height="540"
               loading="lazy"
-              alt="Game over: the winner first, then every seat by points with buildings and awards"
+              alt="Game over: a gold medal for the winner, then every seat by points with buildings, awards and hand"
             />
             <figcaption>Results</figcaption>
+          </figure>
+          <figure>
+            <img
+              src="./src/gallery/android-v2-standard-tier.jpg"
+              width="1200"
+              height="540"
+              loading="lazy"
+              alt="The same table on the standard graphics tier the app picks on phones with less memory"
+            />
+            <figcaption>Standard graphics</figcaption>
+          </figure>
+          <figure>
+            <img
+              src="./src/gallery/android-v2-credits.jpg"
+              width="1200"
+              height="540"
+              loading="lazy"
+              alt="The in-app Art &amp; type credits: every photo, texture and font with its author and licence"
+            />
+            <figcaption>Art credits</figcaption>
           </figure>
         </div>
         <p class="gallery-note">Screenshots from the Android app on an emulator, in landscape as it is played.</p>
@@ -122,6 +156,43 @@
           <li>Open the downloaded file; allow your browser to install unknown apps when asked.</li>
           <li>Open CatIsland and sign in with Google.</li>
         </ol>
+      </section>
+
+      <section aria-labelledby="credits-title">
+        <h2 id="credits-title">Credits</h2>
+        <p>The app and the screenshots above show photographs, textures and a typeface their authors shared freely.</p>
+        <ul class="credits">
+          <li>
+            Grain card: &ldquo;<a
+              href="https://commons.wikimedia.org/wiki/File:Ripe_wheat_ears.jpg"
+              rel="noopener noreferrer"
+              >Ripe wheat ears</a
+            >&rdquo; by Jazzmaster1997, licensed under
+            <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener noreferrer">CC BY 4.0</a>. Cropped and
+            scaled.
+          </li>
+          <li>
+            Ore card: &ldquo;<a
+              href="https://commons.wikimedia.org/wiki/File:Nanisivik_Ore.jpg"
+              rel="noopener noreferrer"
+              >Nanisivik Ore</a
+            >&rdquo; by Mike Beauregard, licensed under
+            <a href="https://creativecommons.org/licenses/by/2.0/" rel="noopener noreferrer">CC BY 2.0</a>. Cropped and
+            scaled.
+          </li>
+          <li>
+            Titles, buttons and number tokens:
+            <a href="https://github.com/googlefonts/Cinzel" rel="noopener noreferrer">Cinzel</a> by Natanael Gama, The
+            Cinzel Project Authors, under the
+            <a href="https://openfontlicense.org/open-font-license-official-text/" rel="noopener noreferrer"
+              >SIL Open Font License 1.1</a
+            >. Unmodified.
+          </li>
+        </ul>
+        <p class="gallery-note">
+          Every other texture and photo is CC0 or public domain, from Poly Haven, ambientCG and Wikimedia Commons; the
+          app lists each one with its author under Art credits.
+        </p>
       </section>
     </main>
 

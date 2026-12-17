@@ -14,7 +14,11 @@ if (/<script(?![^>]*\bsrc=)[^>]*>/i.test(html)) fail("index.html: inline <script
 if (/<style[\s>]/i.test(html)) fail("index.html: inline <style>");
 if (/\sstyle=/i.test(html)) fail("index.html: style attribute");
 if (/\son[a-z]+=/i.test(html)) fail("index.html: inline event handler");
-if (/(?:src|href)="(?:https?:)?\/\//i.test(html)) fail("index.html: cross-origin src/href");
+if (/\ssrc="(?:https?:)?\/\//i.test(html)) fail("index.html: cross-origin src");
+// Outbound https links (the licence credits) are navigation, not loads; any other cross-origin href is a load.
+for (const [, tag, url] of html.matchAll(/<([a-z]+)\b[^>]*\shref="((?:[a-z]+:)?\/\/[^"]*)"/gi)) {
+  if (tag.toLowerCase() !== "a" || !url.startsWith("https://")) fail(`index.html: cross-origin <${tag}> href ${url}`);
+}
 if (!html.includes(`http-equiv="Content-Security-Policy"`)) fail("index.html: CSP meta tag missing");
 if (/catan/i.test(html.replace(/catan-island\.apk/g, ""))) fail("index.html: official game name in player-facing copy");
 

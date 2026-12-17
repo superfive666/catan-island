@@ -4,12 +4,6 @@
   --sand: #f6ecd2;
   --ink: #1d2a30;
   --gold: #e8c46a;
-  --forest: #2f6b3a;
-  --pasture: #8cc265;
-  --fields: #e3b53e;
-  --hills: #b8573a;
-  --mountains: #8a8f96;
-  --desert: #dcc38f;
   font-family:
     system-ui,
     -apple-system,
@@ -40,40 +34,29 @@ body {
   background: linear-gradient(160deg, var(--sea), var(--sea-deep));
 }
 
-.hero-island {
-  width: min(70vw, 280px);
+.hero-shots {
+  position: relative;
+  width: min(100%, 36rem);
+  padding-bottom: 12%;
+}
+
+.hero-shots img {
+  display: block;
   height: auto;
+  border-radius: 0.75rem;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 45%);
 }
 
-.hex-sea path {
-  fill: #13708f;
-  stroke: #9fd3e6;
-  stroke-width: 2;
+.shot-back {
+  width: 82%;
 }
 
-.hex-land path {
-  stroke: var(--sand);
-  stroke-width: 2.5;
-  stroke-linejoin: round;
-}
-
-.t-forest {
-  fill: var(--forest);
-}
-.t-pasture {
-  fill: var(--pasture);
-}
-.t-fields {
-  fill: var(--fields);
-}
-.t-hills {
-  fill: var(--hills);
-}
-.t-mountains {
-  fill: var(--mountains);
-}
-.t-desert {
-  fill: var(--desert);
+.shot-front {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 62%;
+  outline: 3px solid var(--gold);
 }
 
 .hero-copy {
@@ -147,10 +130,15 @@ footer {
   color: #4d5b62;
 }
 
+/* Wider than the text column so nine landscape shots sit three to a row on a desktop. */
 .gallery {
+  position: relative;
+  left: 50%;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
+  width: min(72rem, calc(100vw - 3rem));
+  grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
   gap: 1rem;
+  transform: translateX(-50%);
 }
 
 .gallery figure {
@@ -173,4 +161,17 @@ footer {
 .gallery-note {
   font-size: 0.85rem;
   color: #4d5b62;
+}
+
+.credits {
+  padding-left: 1.25rem;
+  font-size: 0.95rem;
+}
+
+.credits li {
+  margin: 0.5rem 0;
+}
+
+.credits a {
+  color: var(--sea);
 }
