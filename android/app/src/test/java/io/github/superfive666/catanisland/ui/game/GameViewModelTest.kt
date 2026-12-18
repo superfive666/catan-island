@@ -83,7 +83,8 @@ class GameViewModelTest {
         vm.select(edge)
         await(vm.command) { !it.busy }
         assertNull(vm.command.value.error)
-        assertEquals(edge, vm.state.value.table!!.selected)
+        await(vm.state) { it.table?.selected == edge }
+        Unit
     }
 
     @Test
@@ -106,7 +107,7 @@ class GameViewModelTest {
 
         vm.submitDiscard() // nothing chosen: not sent
         repeat(5) { vm.adjustDiscard(Resource.GRAIN, 1) }
-        assertEquals(mapOf(Resource.GRAIN to 4), vm.state.value.discard) // capped at the required 4
+        await(vm.state) { it.discard == mapOf(Resource.GRAIN to 4) } // capped at the required 4
         vm.adjustDiscard(Resource.GRAIN, -1)
         vm.adjustDiscard(Resource.BRICK, 1)
         vm.submitDiscard()
@@ -119,7 +120,7 @@ class GameViewModelTest {
         vm.select(Target.Hex(robber.view.board.robberHex)) // not a legal tile: ignored
         assertNull(vm.state.value.table!!.selected)
         vm.select(Target.Hex(hex))
-        assertEquals(seats, vm.state.value.table!!.victims)
+        await(vm.state) { it.table?.victims == seats }
         val victimCards = robber.view.players[seats.first()].resourceCount
         vm.moveRobber(seats.first())
 
@@ -144,7 +145,7 @@ class GameViewModelTest {
 
         server.realtimeDown = false
         vm.retry()
-        assertEquals(false, vm.state.value.stalled)
+        await(vm.state) { !it.stalled }
         await(client.repo.connection) { it == ConnectionState.Connected }
         vm.idle { !it.stalled && it.view != null }
         Thread.sleep(500) // past another stall period: the reconnect's game.state ended the wait
@@ -183,7 +184,12 @@ class GameViewModelTest {
         assertTrue(System.nanoTime() / 1_000_000 - clock.receivedAtMs >= 300)
     }
 
-    /** Waits for a state matching [predicate] with no command in flight (the dock enables controls only then). */
+    /**
+     * Waits for a state matching [predicate] with no command in flight (the dock enables controls only then). Under the
+     * unconfined test Main, a push can be mid-combine on a socket thread when the test changes something locally, so
+     * `state` may show that change a moment later: assertions on a local change wait for it (await) instead of reading
+     * `state.value` at once.
+     */
     private suspend fun GameViewModel.idle(predicate: (GameUiState) -> Boolean): GameUiState {
         await(command) { !it.busy }
         return await(state) { predicate(it) }.also { await(command) { !it.busy } }
@@ -197,7 +203,7 @@ class GameViewModelTest {
             val vertex = (settle.table.pick as Pick.Vertices).ids.min()
             vm.confirmPlacement() // nothing picked yet: not sent
             vm.select(Target.Vertex(vertex))
-            assertEquals(Target.Vertex(vertex), vm.state.value.table!!.selected)
+            await(vm.state) { it.table?.selected == Target.Vertex(vertex) }
             vm.confirmPlacement()
 
             val road = vm.idle { it.table?.mode == Mode.SETUP_ROAD }
