@@ -365,11 +365,17 @@ func (m *Manager) RemoveBot(ctx context.Context, userID int64, number string, se
 	return out, err
 }
 
-// Start fills empty seats with bots, draws the game's randomness and begins setup (owner only, open room).
-func (m *Manager) Start(ctx context.Context, userID int64, number string) (Room, error) {
+// TurnClockBounds are the turn clocks an owner may pick at start with this manager's timers.
+func (m *Manager) TurnClockBounds() (lo, hi time.Duration) {
+	return TurnClockBounds(m.opt.Timers)
+}
+
+// Start fills empty seats with bots, draws the game's randomness and begins setup with the owner's turn clock
+// (owner only, open room). The clock is locked for the game: it is stored with it and survives a restart.
+func (m *Manager) Start(ctx context.Context, userID int64, number string, p StartParams) (Room, error) {
 	var out Room
 	err := m.withOwner(ctx, userID, number, func(a *actor) error {
-		if err := a.startGame(); err != nil {
+		if err := a.startGame(p); err != nil {
 			return err
 		}
 		out = a.view()

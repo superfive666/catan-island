@@ -1,9 +1,11 @@
 package httpapi
 
 import (
+	"errors"
 	"net/http"
 	"regexp"
 	"strconv"
+	"time"
 
 	"github.com/superfive666/catan-island/backend/internal/game"
 	"github.com/superfive666/catan-island/backend/internal/room"
@@ -125,8 +127,33 @@ func (s *server) removeBot(w http.ResponseWriter, r *http.Request) {
 	s.withRoom(w, r, func(n string) (any, error) { return s.rooms.RemoveBot(r.Context(), userFrom(r).ID, n, seat) })
 }
 
+// startGame starts the game with the owner's optional turn clock (contracts StartGameRequest). Only the body's
+// shape is checked here; the room checks ownership first and the server's bounds after, so a non-member still gets
+// 404 and a non-owner 403 whatever the value.
 func (s *server) startGame(w http.ResponseWriter, r *http.Request) {
-	s.withRoom(w, r, func(n string) (any, error) { return s.rooms.Start(r.Context(), userFrom(r).ID, n) })
+	var req struct {
+		TurnSeconds *int `json:"turn_seconds"`
+	}
+	if err := decodeJSON(w, r, &req, true); err != nil {
+		writeError(w, r, s.log, err)
+		return
+	}
+	var p room.StartParams
+	if req.TurnSeconds != nil {
+		if *req.TurnSeconds < 1 {
+			writeError(w, r, s.log, badRequest("turn_seconds must be a positive number of seconds"))
+			return
+		}
+		p.TurnSeconds = *req.TurnSeconds
+	}
+	s.withRoom(w, r, func(n string) (any, error) {
+		out, err := s.rooms.Start(r.Context(), userFrom(r).ID, n, p)
+		if errors.Is(err, room.ErrTurnClock) {
+			lo, hi := s.rooms.TurnClockBounds()
+			return nil, badRequest("turn_seconds must be %d-%d", wire.Seconds(lo), int(hi/time.Second))
+		}
+		return out, err
+	})
 }
 
 func (s *server) getGame(w http.ResponseWriter, r *http.Request) {

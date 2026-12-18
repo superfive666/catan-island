@@ -247,7 +247,7 @@ func (h *harness) create(owner string, players int, others ...string) string {
 
 func (h *harness) start(owner, number string) {
 	h.t.Helper()
-	if _, err := h.m.Start(bg, h.user(owner).ID, number); err != nil {
+	if _, err := h.m.Start(bg, h.user(owner).ID, number, StartParams{}); err != nil {
 		h.t.Fatal(err)
 	}
 	h.settle()

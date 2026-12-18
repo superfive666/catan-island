@@ -143,6 +143,9 @@ func (a *actor) view() Room {
 	r := Room{Number: a.room.Number, Status: a.room.Status, OwnerID: a.room.OwnerID,
 		HasPassword: a.room.PasswordHash != "", MaxPlayers: a.room.MaxPlayers, MaxRounds: a.room.MaxRounds,
 		Seats: []Seat{}}
+	if a.g != nil {
+		r.TurnSeconds = wire.Seconds(a.g.turn)
+	}
 	for i := range a.room.MaxPlayers {
 		seat := Seat{Seat: i, Kind: "empty"}
 		if j := a.seatIndex(i); j >= 0 {

@@ -52,17 +52,18 @@ type PlayerView struct {
 	AutoPlayed bool     `json:"auto_played"`
 }
 
-// GameView is game.ViewFor decorated by the room (contracts GameView): its Players shadow the engine's, and the
-// timer is always present, null once no clock runs.
+// GameView is game.ViewFor decorated by the room (contracts GameView): its Players shadow the engine's, the
+// timer is always present, null once no clock runs, and TurnSeconds is the game's turn clock.
 type GameView struct {
 	game.View
-	Players []PlayerView `json:"players"`
-	Timer   *Timer       `json:"timer"`
+	Players     []PlayerView `json:"players"`
+	Timer       *Timer       `json:"timer"`
+	TurnSeconds int          `json:"turn_seconds,omitempty"`
 }
 
-// NewGameView decorates v with seats (indexed by seat) and the running timer, or nil.
-func NewGameView(v game.View, seats []SeatInfo, timer *Timer) GameView {
-	gv := GameView{View: v, Timer: timer, Players: make([]PlayerView, len(v.Players))}
+// NewGameView decorates v with seats (indexed by seat), the running timer, or nil, and the game's turn clock.
+func NewGameView(v game.View, seats []SeatInfo, timer *Timer, turn time.Duration) GameView {
+	gv := GameView{View: v, Timer: timer, TurnSeconds: Seconds(turn), Players: make([]PlayerView, len(v.Players))}
 	for i, p := range v.Players {
 		gv.Players[i] = PlayerView{PlayerView: p}
 		if p.Seat < len(seats) {
@@ -71,6 +72,11 @@ func NewGameView(v game.View, seats []SeatInfo, timer *Timer) GameView {
 		}
 	}
 	return gv
+}
+
+// Seconds is d in whole seconds, rounded up (contracts TurnSeconds), so a positive clock is never reported as 0.
+func Seconds(d time.Duration) int {
+	return int((d + time.Second - 1) / time.Second)
 }
 
 // GameState is the data of a game.state push and the body of GET …/game and of an applied action (contracts

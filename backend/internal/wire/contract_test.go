@@ -306,7 +306,7 @@ func playAndValidate(t *testing.T, players int, seed uint64, cov *coverage) {
 			}
 			redacted := game.EventsFor(events, p)
 			cov.record(redacted, p)
-			validate(t, "WsGameState", NewGameState(NewGameView(view, seatInfo, timerFor(s, now)), redacted, now))
+			validate(t, "WsGameState", NewGameState(NewGameView(view, seatInfo, timerFor(s, now), time.Minute), redacted, now))
 		}
 	}
 	validate(t, "WsRoomClosed", RoomClosed{Number: "482913", Reason: "finished",

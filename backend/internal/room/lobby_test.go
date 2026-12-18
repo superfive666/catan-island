@@ -50,7 +50,7 @@ func TestNonMembersSeeNothing(t *testing.T) {
 		"leave":  func(n string) error { return h.m.Leave(bg, eve, n) },
 		"bots":   func(n string) error { _, err := h.m.AddBot(bg, eve, n); return err },
 		"remove": func(n string) error { _, err := h.m.RemoveBot(bg, eve, n, 1); return err },
-		"start":  func(n string) error { _, err := h.m.Start(bg, eve, n); return err },
+		"start":  func(n string) error { _, err := h.m.Start(bg, eve, n, StartParams{}); return err },
 		"game":   func(n string) error { _, err := h.m.Game(bg, eve, n); return err },
 		"act": func(n string) error {
 			_, err := h.m.Act(bg, eve, n, func(int) (int, game.Action, error) {
@@ -115,7 +115,7 @@ func TestOwnerRoutesAndLeave(t *testing.T) {
 	if _, err := h.m.AddBot(bg, bob, number); !errors.Is(err, ErrForbidden) {
 		t.Fatalf("non-owner add bot: %v", err)
 	}
-	if _, err := h.m.Start(bg, bob, number); !errors.Is(err, ErrForbidden) {
+	if _, err := h.m.Start(bg, bob, number, StartParams{}); !errors.Is(err, ErrForbidden) {
 		t.Fatalf("non-owner start: %v", err)
 	}
 	r, err := h.m.AddBot(bg, ada, number)

@@ -98,6 +98,67 @@ func TestRoomRoutes(t *testing.T) {
 	a.createRoom(bob, `{}`)
 }
 
+// TestStartTurnClock: the optional start body picks the turn clock. Shape errors are 400 before anything else,
+// ownership comes before the bounds (403 / 404 whatever the value), out-of-bounds values are 400 with the bounds,
+// and the accepted clock shows in the room and the game view and stays locked (409 on a second start).
+func TestStartTurnClock(t *testing.T) {
+	a := newAPI(t, func(c *config.Config) {
+		slowHumans(c)
+		c.Timers.Turn, c.Timers.TurnHardCap = 60*time.Second, 180*time.Second
+	})
+	ada, bob, eve := a.login("ada"), a.login("bob"), a.login("eve")
+	r := a.createRoom(ada, `{"max_players":3}`)
+	base := "/api/v1/rooms/" + r.Number
+	a.expect(http.MethodPost, base+"/join", bob, `{}`, http.StatusOK, "")
+	for _, body := range []string{`{"turn_seconds":0}`, `{"turn_seconds":-30}`, `{"turn_seconds":"60"}`,
+		`{"turn_seconds":45.5}`, `{"turn_seconds":1e30}`, `{"turn":60}`, `[]`} {
+		a.expect(http.MethodPost, base+"/start", ada, body, http.StatusBadRequest, "invalid_argument")
+	}
+	a.expect(http.MethodPost, base+"/start", eve, `{"turn_seconds":29}`, http.StatusNotFound, "not_found")
+	a.expect(http.MethodPost, base+"/start", bob, `{"turn_seconds":29}`, http.StatusForbidden, "forbidden")
+	for _, body := range []string{`{"turn_seconds":29}`, `{"turn_seconds":181}`} {
+		raw := a.expect(http.MethodPost, base+"/start", ada, body, http.StatusBadRequest, "invalid_argument")
+		if !strings.Contains(string(raw), "turn_seconds must be 30-180") {
+			t.Fatalf("%s: message %s", body, raw)
+		}
+	}
+	var started struct {
+		Status      string
+		TurnSeconds int `json:"turn_seconds"`
+	}
+	mustJSON(t, a.expect(http.MethodPost, base+"/start", ada, `{"turn_seconds":90}`, http.StatusOK, ""), &started)
+	if started.Status != "playing" || started.TurnSeconds != 90 {
+		t.Fatalf("started room %+v", started)
+	}
+	a.expect(http.MethodPost, base+"/start", ada, `{"turn_seconds":30}`, http.StatusConflict, "room_not_open")
+	var gs wire.GameState
+	mustJSON(t, a.expect(http.MethodGet, base+"/game", bob, "", http.StatusOK, ""), &gs)
+	mustJSON(t, a.expect(http.MethodGet, base, bob, "", http.StatusOK, ""), &started)
+	if gs.View.TurnSeconds != 90 || started.TurnSeconds != 90 {
+		t.Fatalf("bob sees view %d s, room %d s", gs.View.TurnSeconds, started.TurnSeconds)
+	}
+}
+
+// TestStartWithoutBodyKeepsDefault: a start with no body or {} runs on the server default, reported as such.
+func TestStartWithoutBodyKeepsDefault(t *testing.T) {
+	a := newAPI(t, func(c *config.Config) {
+		slowHumans(c)
+		c.Timers.Turn, c.Timers.TurnHardCap = 60*time.Second, 180*time.Second
+	})
+	for i, body := range []string{"", `{}`} {
+		tok := a.login("ada" + itoa(i))
+		r := a.createRoom(tok, `{"max_players":3}`)
+		var started struct {
+			TurnSeconds int `json:"turn_seconds"`
+		}
+		mustJSON(t, a.expect(http.MethodPost, "/api/v1/rooms/"+r.Number+"/start", tok, body, http.StatusOK, ""),
+			&started)
+		if started.TurnSeconds != 60 {
+			t.Fatalf("start with %q: turn_seconds %d, want the default 60", body, started.TurnSeconds)
+		}
+	}
+}
+
 // actionBody builds an ActionRequest body.
 func actionBody(version int, action string) string {
 	return `{"expected_version":` + itoa(version) + `,"action":` + action + `}`

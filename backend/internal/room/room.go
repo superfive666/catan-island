@@ -22,6 +22,10 @@ import (
 const (
 	numberMin  = 100000
 	numberSpan = 900000 // 100000..999999
+
+	// minTurnClock is the shortest turn clock an owner may pick: a shorter one is more likely a mis-tap than a
+	// choice, and leaves no time to trade.
+	minTurnClock = 30 * time.Second
 )
 
 var (
@@ -63,6 +67,29 @@ func CheckPassword(hash, pw string) bool {
 		return pw == ""
 	}
 	return bcrypt.CompareHashAndPassword([]byte(hash), []byte(pw)) == nil
+}
+
+// TurnClockBounds are the turn clocks an owner may pick at start: from 30 s (or the configured default, if an
+// operator set a shorter one, as fast test clocks do) up to the turn hard cap, which keeps bounding every turn.
+func TurnClockBounds(t config.Timers) (lo, hi time.Duration) {
+	return min(minTurnClock, t.Turn), t.TurnHardCap
+}
+
+// TurnClock resolves an owner's pick in whole seconds into the game's turn clock; 0 is the configured default.
+// Seconds are compared before multiplying, so no value can overflow into the bounds.
+func TurnClock(t config.Timers, seconds int) (time.Duration, error) {
+	if seconds == 0 {
+		return t.Turn, nil
+	}
+	lo, hi := TurnClockBounds(t)
+	if seconds < 0 || int64(seconds) > int64(hi/time.Second) {
+		return 0, ErrTurnClock
+	}
+	d := time.Duration(seconds) * time.Second
+	if d < lo {
+		return 0, ErrTurnClock
+	}
+	return d, nil
 }
 
 // TurnCapAt is when a turn that started (was pushed) at start is cut off, pauses included (ARCHITECTURE §6.2).

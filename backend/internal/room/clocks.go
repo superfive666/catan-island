@@ -18,9 +18,10 @@ import (
 // and keeps its deadline while it lasts (another seat's discard does not restart yours). A human deadline is the
 // clock's length plus the animation grace after that push (§6.4), and never later than the turn's hard cap (§6.2).
 //
-// The turn clock is a budget of CATAN_TURN_TIMEOUT per turn that runs only while it is the running clock: it pauses
-// while a trade offer is open (GAME-RULES §6.2) and, since those phases have their own clocks, during the turn's
-// discard and robber phases; it resumes with what was left. The hard cap counts everything.
+// The turn clock is a budget per turn (the game's own, picked by the owner at start; CATAN_TURN_TIMEOUT by default)
+// that runs only while it is the running clock: it pauses while a trade offer is open (GAME-RULES §6.2) and, since
+// those phases have their own clocks, during the turn's discard and robber phases; it resumes with what was left.
+// The hard cap counts everything.
 //
 // When a clock runs out, the server acts for the seats it waits on: setup, discard and robber via bot.Decide; the
 // turn clock marks the seat auto_played and bot.Decide plays the rest of that turn at bot pace; a pending trade
@@ -112,7 +113,7 @@ func (a *actor) schedule() {
 	now := a.m.opt.Clock.Now()
 	t := a.m.opt.Timers
 	if key := turnKeyOf(g.state); key != g.turnKey {
-		g.turnKey, g.budget, g.turnRunning, g.autoSeat, g.capped = key, t.Turn, false, -1, false
+		g.turnKey, g.budget, g.turnRunning, g.autoSeat, g.capped = key, g.turn, false, -1, false
 		g.capAt = TurnCapAt(now, t) // a new turn starts at this push
 	}
 	kind, seats := clockFor(g.state)

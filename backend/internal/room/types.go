@@ -17,6 +17,7 @@ var (
 	ErrVersionConflict = errors.New("version_conflict")
 	ErrRateLimited     = errors.New("rate_limited")
 	ErrInvalidArgument = errors.New("invalid_argument")
+	ErrTurnClock       = errors.New("turn clock outside the server's bounds") // also a 400 invalid_argument
 	ErrUnavailable     = errors.New("unavailable")
 
 	errCorrupt  = errors.New("stored game cannot be resumed")
@@ -53,6 +54,8 @@ type Room struct {
 	HasPassword bool   `json:"has_password"`
 	MaxPlayers  int    `json:"max_players"`
 	MaxRounds   int    `json:"max_rounds"`
+	// TurnSeconds is the running game's turn clock, absent while the room is open (contracts Room).
+	TurnSeconds int    `json:"turn_seconds,omitempty"`
 	Seats       []Seat `json:"seats"`
 }
 
@@ -71,6 +74,12 @@ type CreateParams struct {
 	Password   string
 	MaxPlayers int
 	MaxRounds  int
+}
+
+// StartParams are the owner's choices at start (contracts StartGameRequest). TurnSeconds 0 means the server
+// default; anything else must lie within TurnClockBounds.
+type StartParams struct {
+	TurnSeconds int
 }
 
 // Clock is the time source of every server clock (ARCHITECTURE §6); tests substitute a fake one.

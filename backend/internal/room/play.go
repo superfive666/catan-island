@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/superfive666/catan-island/backend/internal/game"
 	"github.com/superfive666/catan-island/backend/internal/store"
@@ -14,11 +15,15 @@ import (
 )
 
 // gameInit is stored as games.init_json: NewGame's inputs plus the user in each human seat at start, which decides
-// the records at game end even after players leave (GAME-RULES §10). It holds the deck order, so it is read only
-// here and never leaves the server (SECURITY.md §1).
+// the records at game end even after players leave (GAME-RULES §10), and the turn clock the owner picked. It holds
+// the deck order, so it is read only here and never leaves the server (SECURITY.md §1).
 type gameInit struct {
 	game.Init
 	Users map[int]int64 `json:"users"`
+	// TurnClock is the owner's turn clock in nanoseconds, locked for the game. It is absent when the owner kept
+	// the default (and in games stored before it existed): such a game runs on CATAN_TURN_TIMEOUT, as it did
+	// before owners could pick, including after a restart with another configuration.
+	TurnClock time.Duration `json:"turn_clock,omitempty"`
 }
 
 // liveGame is a running game: its engine state plus the clocks the actor runs around it (clocks.go).
@@ -26,18 +31,30 @@ type liveGame struct {
 	id    int64
 	init  gameInit
 	state game.State
+	turn  time.Duration // the game's turn clock: the owner's pick, else the configured default
 	clocks
 }
 
-func newLiveGame(id int64, in gameInit, s game.State) *liveGame {
-	return &liveGame{id: id, init: in, state: s, clocks: clocks{autoSeat: -1}}
+func newLiveGame(id int64, in gameInit, s game.State, def time.Duration) *liveGame {
+	turn := in.TurnClock
+	if turn <= 0 {
+		turn = def
+	}
+	return &liveGame{id: id, init: in, state: s, turn: turn, clocks: clocks{autoSeat: -1}}
 }
 
 // startGame seats bots in every empty seat, draws the game's randomness with crypto/rand and starts setup
 // (ARCHITECTURE §7 start). One human is enough: the rest are bots.
-func (a *actor) startGame() error {
+func (a *actor) startGame(p StartParams) error {
 	if a.room.Status != store.RoomOpen {
 		return ErrRoomNotOpen
+	}
+	var locked time.Duration // zero when the owner keeps the default: the game follows CATAN_TURN_TIMEOUT
+	if p.TurnSeconds != 0 {
+		var err error
+		if locked, err = TurnClock(a.m.opt.Timers, p.TurnSeconds); err != nil {
+			return err
+		}
 	}
 	in, err := newInit(a.room.MaxPlayers, a.room.MaxRounds)
 	if err != nil {
@@ -47,7 +64,7 @@ func (a *actor) startGame() error {
 	if err != nil {
 		return fmt.Errorf("new game: %w", err)
 	}
-	gi := gameInit{Init: in, Users: map[int]int64{}}
+	gi := gameInit{Init: in, Users: map[int]int64{}, TurnClock: locked}
 	var bots []store.Seat
 	for seat := range a.room.MaxPlayers {
 		i := a.seatIndex(seat)
@@ -75,7 +92,7 @@ func (a *actor) startGame() error {
 	a.room.Seats = append(a.room.Seats, bots...)
 	slices.SortFunc(a.room.Seats, func(x, y store.Seat) int { return x.Seat - y.Seat })
 	a.room.Status = store.RoomPlaying
-	a.g = newLiveGame(id, gi, state)
+	a.g = newLiveGame(id, gi, state, a.m.opt.Timers.Turn)
 	a.touch()
 	a.broadcastRoom()
 	a.schedule()
@@ -104,7 +121,7 @@ func (a *actor) loadGame(ctx context.Context) error {
 	if err := a.checkSnapshot(s, g.Version); err != nil {
 		return fmt.Errorf("%w: %w", errCorrupt, err)
 	}
-	a.g = newLiveGame(g.ID, in, s)
+	a.g = newLiveGame(g.ID, in, s, a.m.opt.Timers.Turn)
 	return nil
 }
 
@@ -183,7 +200,7 @@ func (a *actor) apply(act game.Action, actor string) ([]game.Event, error) {
 	}
 	a.g.state = next
 	if actor == store.ActorHuman && act.Seat == a.g.autoSeat {
-		a.g.takeBack(a.m.opt.Timers.Turn) // the player is back: they control the rest of their turn
+		a.g.takeBack(a.g.turn) // the player is back: they control the rest of their turn
 	}
 	events = append(a.g.takeRoomEvents(), events...)
 	a.touch()
@@ -224,7 +241,7 @@ func (a *actor) seatInfos() []wire.SeatInfo {
 // stateFor is seat's complete game.state (ARCHITECTURE §6.3): its own ViewFor, decorated with the seats and the
 // running timer, and the events redacted for it.
 func (a *actor) stateFor(seat int, events []game.Event) wire.GameState {
-	view := wire.NewGameView(game.ViewFor(a.g.state, seat), a.seatInfos(), a.g.timer)
+	view := wire.NewGameView(game.ViewFor(a.g.state, seat), a.seatInfos(), a.g.timer, a.g.turn)
 	return wire.NewGameState(view, game.EventsFor(events, seat), a.m.opt.Clock.Now().UTC())
 }
 

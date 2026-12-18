@@ -373,7 +373,7 @@ func TestOwnerRoleAfterLeave(t *testing.T) {
 		if _, err := h.m.AddBot(bg, who, number); !errors.Is(err, want) {
 			t.Fatalf("add bot by %d: %v, want %v", who, err, want)
 		}
-		if _, err := h.m.Start(bg, who, number); !errors.Is(err, want) {
+		if _, err := h.m.Start(bg, who, number, StartParams{}); !errors.Is(err, want) {
 			t.Fatalf("start by %d: %v, want %v", who, err, want)
 		}
 	}
