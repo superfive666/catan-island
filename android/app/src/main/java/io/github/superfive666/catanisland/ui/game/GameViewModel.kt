@@ -2,6 +2,9 @@ package io.github.superfive666.catanisland.ui.game
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.superfive666.catanisland.audio.NoSounds
+import io.github.superfive666.catanisland.audio.Sound
+import io.github.superfive666.catanisland.audio.Sounds
 import io.github.superfive666.catanisland.data.CatIslandRepository
 import io.github.superfive666.catanisland.data.GameFeed
 import io.github.superfive666.catanisland.data.net.Action
@@ -78,13 +81,15 @@ data class GameUiState(
 /**
  * The island table for room [number]. Renders purely from the repository's latest `GameView`; the local state is
  * only what the player is composing ([Composing]) and is dropped as soon as a new view no longer allows it. Every
- * command goes to the server as an action; the server's answer (or its push) is the new truth.
+ * command goes to the server as an action; the server's answer (or its push) is the new truth. A live push also
+ * plays its [cuesOf] through [sounds], timed from its arrival like the production show.
  */
 class GameViewModel(
     private val repo: CatIslandRepository,
     private val number: String,
     private val stallAfterMs: Long = STALL_AFTER_MS,
     private val monotonicMs: () -> Long = { System.nanoTime() / NANOS_PER_MS },
+    private val sounds: Sounds = NoSounds,
 ) : ViewModel() {
     private val runner = CommandRunner(viewModelScope)
     private val local = MutableStateFlow(Composing())
@@ -95,6 +100,7 @@ class GameViewModel(
     private val feedState = MutableStateFlow(FeedState())
     private val harvest = MutableStateFlow<Harvest?>(null)
     private var harvestEnd: Job? = null
+    private var harvestNotes: Job? = null
 
     private val feed = repo.roomGame.map { rg -> rg.game?.takeIf { it.roomNumber == number } }
 
@@ -308,6 +314,7 @@ class GameViewModel(
     /** Ends the production show now (a tap on it, or the player moving on); the table was never locked by it. */
     fun skipHarvest() {
         harvestEnd?.cancel()
+        harvestNotes?.cancel()
         harvest.value = null
     }
 
@@ -360,12 +367,16 @@ class GameViewModel(
     private fun onFeed(feed: GameFeed?) {
         val previous = feedState.value.feed
         if (feed == null) {
+            // The closing room took the game with it; its last push, if missed, is the finished game's (game over).
+            repo.roomGame.value.finished?.feed?.takeIf { it.roomNumber == number }?.let { cueLive(previous, it, null) }
             feedState.value = FeedState()
             skipHarvest()
             return
         }
         if (previous != null && previous.version == feed.version) return
-        stagedHarvest(previous, feed, monotonicMs())?.let(::stage)
+        val show = stagedHarvest(previous, feed, monotonicMs())
+        show?.let(::stage)
+        cueLive(previous, feed, show)
         val newer = previous != null && feed.version > previous.version
         feedState.value = FeedState(
             feed = feed,
@@ -394,6 +405,26 @@ class GameViewModel(
             delay(show.remainingMs(monotonicMs()))
             if (harvest.value?.version == show.version) harvest.value = null
         }
+    }
+
+    /** Plays [feed]'s sounds if it is a newer live push than [previous] (the same gate as the production show). */
+    private fun cueLive(previous: GameFeed?, feed: GameFeed, show: Harvest?) {
+        if (previous == null || !feed.live || feed.version <= previous.version) return
+        val (notes, others) = cuesOf(feed.state, show).partition { it.sound == Sound.HARVEST }
+        others.forEach { cue -> viewModelScope.launch { playAt(cue, feed.receivedAtMs) } }
+        if (notes.isNotEmpty()) {
+            harvestNotes?.cancel()
+            // Skipping the show (or the next roll) silences the notes not yet dealt.
+            harvestNotes = viewModelScope.launch { notes.forEach { playAt(it, feed.receivedAtMs) } }
+        }
+    }
+
+    /** Plays [cue] on time from [receivedAtMs]; one already overdue by [CUE_LATE_MS] is dropped, not played late. */
+    private suspend fun playAt(cue: Cue, receivedAtMs: Long) {
+        val wait = receivedAtMs + cue.atMs - monotonicMs()
+        if (wait < -CUE_LATE_MS) return
+        delay(wait.coerceAtLeast(0))
+        sounds.play(cue.sound, cue.rate)
     }
 
     private fun loadIsland() {
@@ -455,6 +486,9 @@ class GameViewModel(
     companion object {
         /** No `game.state` for this long while one is due -> Retry / Home (WORKPACKAGES wp/android). */
         const val STALL_AFTER_MS = 10_000L
+
+        /** A sound this late no longer matches what the table shows. */
+        const val CUE_LATE_MS = 500L
         private const val NANOS_PER_MS = 1_000_000L
     }
 }

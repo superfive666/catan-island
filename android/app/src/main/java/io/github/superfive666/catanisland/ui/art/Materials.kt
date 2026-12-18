@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -54,6 +55,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.superfive666.catanisland.audio.NoSounds
+import io.github.superfive666.catanisland.audio.Sound
+import io.github.superfive666.catanisland.audio.play
 import io.github.superfive666.catanisland.ui.theme.CinzelFamily
 
 /**
@@ -263,9 +267,16 @@ fun raised(color: Color): TextStyle =
     TextStyle(color = color, shadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(2f, 3f), 4f))
 
 /**
+ * Where the app's sound effects go. Defaults to [NoSounds], so previews and UI tests that compose a screen directly
+ * stay silent; MainActivity provides the app's [io.github.superfive666.catanisland.audio.SoundBoard].
+ */
+val LocalSounds = staticCompositionLocalOf { NoSounds }
+
+/**
  * A pressable material button, 48 dp minimum. [primary] is polished brass with engraved ink; otherwise leather with
  * a thin brass rim and cream text. Pressing sinks it (inner shade, no drop shadow); disabled dims it. Material's
- * button keeps only its behaviour here: click, role and enabled semantics.
+ * button keeps only its behaviour here: click, role and enabled semantics. A press ticks ([Sound.TAP]) after its
+ * action, so the switch that turns sound on answers with the first tick.
  */
 @Composable
 fun MaterialButton(
@@ -284,6 +295,7 @@ fun MaterialButton(
     val pressed by interaction.collectIsPressedAsState()
     val shape = RoundedCornerShape(8.dp)
     val ink = if (primary) MaterialInk.Ink else MaterialInk.Cream
+    val sounds = LocalSounds.current
     Box(
         modifier
             .heightIn(min = 48.dp)
@@ -319,7 +331,10 @@ fun MaterialButton(
                 indication = null,
                 enabled = enabled,
                 role = Role.Button,
-                onClick = onClick,
+                onClick = {
+                    onClick()
+                    sounds.play(Sound.TAP)
+                },
             )
             .let { if (tag != null) it.testTag(tag) else it }
             .padding(horizontal = 10.dp, vertical = 6.dp),

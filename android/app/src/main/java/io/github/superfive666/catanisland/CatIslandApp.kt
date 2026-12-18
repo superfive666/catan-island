@@ -5,8 +5,13 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.util.Log
+import io.github.superfive666.catanisland.audio.SilentOutput
+import io.github.superfive666.catanisland.audio.SoundBoard
+import io.github.superfive666.catanisland.audio.SoundPoolOutput
 import io.github.superfive666.catanisland.data.CatIslandRepository
 import io.github.superfive666.catanisland.data.KeystoreSessionStore
+import io.github.superfive666.catanisland.data.MemorySettingsStore
+import io.github.superfive666.catanisland.data.PrefsSettingsStore
 import io.github.superfive666.catanisland.data.SessionStore
 import io.github.superfive666.catanisland.data.net.ApiClient
 import io.github.superfive666.catanisland.data.net.GameSocket
@@ -21,9 +26,15 @@ import okhttp3.OkHttpClient
 
 /**
  * Process-wide singletons (manual DI: the graph is small and fixed). [serverUrl] and [sessions] are parameters so
- * tests can point the whole app at a local mock server with an in-memory session.
+ * tests can point the whole app at a local mock server with an in-memory session; [sounds] defaults to a silent
+ * board with in-memory settings for the same reason.
  */
-class AppContainer(val serverUrl: String, sessions: SessionStore, debugLog: Boolean = false) {
+class AppContainer(
+    val serverUrl: String,
+    sessions: SessionStore,
+    debugLog: Boolean = false,
+    val sounds: SoundBoard = SoundBoard(MemorySettingsStore(), SilentOutput),
+) {
     /** Lives as long as the process. A failed background job is logged, not fatal: each has another path back. */
     val appScope = CoroutineScope(
         SupervisorJob() + Dispatchers.Main.immediate +
@@ -80,7 +91,12 @@ class CatIslandApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        container = AppContainer(BuildConfig.DEFAULT_SERVER_URL, KeystoreSessionStore(this), BuildConfig.DEBUG)
+        container = AppContainer(
+            BuildConfig.DEFAULT_SERVER_URL,
+            KeystoreSessionStore(this),
+            BuildConfig.DEBUG,
+            SoundBoard(PrefsSettingsStore(this), SoundPoolOutput(this)),
+        )
         container.appScope.launch { container.repository.restore() }
         getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(
             object : ConnectivityManager.NetworkCallback() {

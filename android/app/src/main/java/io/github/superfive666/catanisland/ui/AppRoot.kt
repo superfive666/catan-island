@@ -120,7 +120,7 @@ private fun ScreenContent(screen: Screen, container: AppContainer, auth: AuthSta
         }
         is Screen.Game -> GameScreen(
             viewModel(key = "game-${screen.number}") {
-                GameViewModel(repo, screen.number)
+                GameViewModel(repo, screen.number, sounds = container.sounds)
             },
             app::back,
         )
