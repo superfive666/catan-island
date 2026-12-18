@@ -8,7 +8,6 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -27,10 +26,12 @@ import io.github.superfive666.catanisland.testing.FakeServer
 import io.github.superfive666.catanisland.testing.MemorySessionStore
 import io.github.superfive666.catanisland.testing.roadTowardsASpot
 import io.github.superfive666.catanisland.ui.AppRoot
+import io.github.superfive666.catanisland.ui.WRITE_REPLY_LAG_MS
 import io.github.superfive666.catanisland.ui.assertTextIs
 import io.github.superfive666.catanisland.ui.game.board.BoardGeometry
 import io.github.superfive666.catanisland.ui.game.board.BoardPadding
 import io.github.superfive666.catanisland.ui.game.board.BoardProjection
+import io.github.superfive666.catanisland.ui.tapWhenEnabled
 import io.github.superfive666.catanisland.ui.theme.CatIslandTheme
 import io.github.superfive666.catanisland.ui.waitFor
 import kotlinx.coroutines.launch
@@ -63,9 +64,7 @@ class GameFlowTest {
 
     @Before
     fun setUp() {
-        // The server pushes each new state before it answers the action; lag the answers so every test meets that
-        // order (a slow runner's network) instead of whichever one the machine happens to produce.
-        server.actionReplyDelayMs = ACTION_REPLY_LAG_MS
+        server.writeReplyDelayMs = WRITE_REPLY_LAG_MS
         server.start()
         container = AppContainer(server.url, MemorySessionStore())
         compose.setContent { CatIslandTheme { AppRoot(container) } }
@@ -110,9 +109,9 @@ class GameFlowTest {
         assertEquals(8, placed.buildings.size)
         assertEquals(8, placed.roads.size)
 
-        tapWhenEnabled("dock_roll")
+        compose.tapWhenEnabled("dock_roll")
         compose.waitFor(hasTestTag("dice_total") and hasText("5"))
-        tapWhenEnabled("dock_end_turn", scroll = true)
+        compose.tapWhenEnabled("dock_end_turn", scroll = true)
 
         // The bots play round 1 out; the turn comes back to us in round 2.
         compose.waitFor(hasTestTag("game_round") and hasText("Round 2 of 60"))
@@ -194,7 +193,7 @@ class GameFlowTest {
         val chosen = mutableListOf<Int>()
         while (!legal { v -> v.legalActions.any { it.type == ActionType.BUILD_SETTLEMENT } }) {
             assertTrue("no settlement spot after roads $chosen", roads < 2)
-            tapWhenEnabled("build_road")
+            compose.tapWhenEnabled("build_road")
             compose.waitFor(hasTestTag("dock_place_hint"))
             val edge = roadTowardsASpot()
             chosen += edge
@@ -204,7 +203,7 @@ class GameFlowTest {
             eventually("road $roads") { legal { v -> v.board.roads.count { it.seat == 0 } } == 2 + roads }
             compose.waitFor(hasTestTag("build_menu"))
         }
-        tapWhenEnabled("build_settlement")
+        compose.tapWhenEnabled("build_settlement")
         compose.waitFor(hasTestTag("game_status") and hasText("Pick a glowing corner for a settlement"))
         val spot = legal { v -> v.legalActions.first { it.type == ActionType.BUILD_SETTLEMENT }.vertices!!.min() }
         tapWorld(geometry.vertices[spot])
@@ -212,7 +211,7 @@ class GameFlowTest {
         eventually("the settlement") { legal { v -> v.board.buildings.count { it.seat == 0 } } == 3 }
 
         // Offer one brick for one grain: the bots answer at once, seat 1 accepts, and we take it.
-        tapWhenEnabled("dock_offer", scroll = true)
+        compose.tapWhenEnabled("dock_offer", scroll = true)
         compose.waitFor(hasTestTag("trade_sheet"))
         compose.onNodeWithTag("trade_send").assertIsNotEnabled()
         compose.onNodeWithTag("trade_give_brick_plus").performScrollTo().performClick()
@@ -226,10 +225,10 @@ class GameFlowTest {
         compose.onNodeWithTag("offer_reply_1_state").assertTextIs("accepts")
         compose.onNodeWithTag("offer_reply_2_state").assertTextIs("declines")
         compose.onNodeWithTag("offer_banner").assertExists()
-        tapWhenEnabled("offer_confirm_1", scroll = true)
+        compose.tapWhenEnabled("offer_confirm_1", scroll = true)
         eventually("the trade") { legal { it.pendingTrade == null && it.players[0].resources!!.grain == 1 } }
 
-        tapWhenEnabled("dock_end_turn", scroll = true)
+        compose.tapWhenEnabled("dock_end_turn", scroll = true)
         compose.waitFor(hasTestTag("game_round") and hasText("Round 2 of 60"))
         compose.waitFor(hasTestTag("game_status") and hasText("Your turn: roll the dice"))
     }
@@ -259,7 +258,7 @@ class GameFlowTest {
         synced(number)
         compose.onNodeWithTag("player_0_vp").assertTextIs("VP 9")
 
-        tapWhenEnabled("build_card")
+        compose.tapWhenEnabled("build_card")
         // The server closes the room right after game_over; the results stay.
         compose.waitFor(hasTestTag("results_winner") and hasText("You win!"))
         eventually("the room to close") { container.repository.roomGame.value.room == null }
@@ -277,17 +276,7 @@ class GameFlowTest {
      * Confirms the spot just tapped. The dock enables it once the pick is held and no command of ours is still
      * awaiting its answer (the previous placement's may land after its push); a pick that was lost times out here.
      */
-    private fun confirmPick() = tapWhenEnabled("dock_place")
-
-    /**
-     * Taps the [tag] control once it is enabled. A command's push can draw the next controls before the command's
-     * own answer arrives, and the dock keeps them disabled until then (a tap would do nothing).
-     */
-    private fun tapWhenEnabled(tag: String, scroll: Boolean = false) {
-        compose.waitFor(hasTestTag(tag) and isEnabled())
-        val node = compose.onNodeWithTag(tag)
-        (if (scroll) node.performScrollTo() else node).performClick()
-    }
+    private fun confirmPick() = compose.tapWhenEnabled("dock_place")
 
     /** Waits until the client holds the server's newest version (hooks push several back to back). */
     private fun synced(number: String) {
@@ -337,9 +326,5 @@ class GameFlowTest {
         )
         compose.onNodeWithTag("board").performTouchInput { click(projection.toScreen(world)) }
         compose.waitForIdle()
-    }
-
-    private companion object {
-        const val ACTION_REPLY_LAG_MS = 300L
     }
 }

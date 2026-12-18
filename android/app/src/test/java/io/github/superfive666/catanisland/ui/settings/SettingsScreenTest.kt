@@ -19,6 +19,7 @@ import io.github.superfive666.catanisland.testing.FakeServer
 import io.github.superfive666.catanisland.testing.MemorySessionStore
 import io.github.superfive666.catanisland.testing.RecordingOutput
 import io.github.superfive666.catanisland.ui.AppRoot
+import io.github.superfive666.catanisland.ui.WRITE_REPLY_LAG_MS
 import io.github.superfive666.catanisland.ui.art.LocalSounds
 import io.github.superfive666.catanisland.ui.theme.CatIslandTheme
 import io.github.superfive666.catanisland.ui.waitFor
@@ -68,6 +69,7 @@ class SettingsScreenTest {
     fun fromHome_turnSoundOff_buttonsGoSilent_thenOnAnswersWithATick() {
         val store = MemorySettingsStore()
         val output = RecordingOutput()
+        server.writeReplyDelayMs = WRITE_REPLY_LAG_MS
         server.start()
         val app = AppContainer(server.url, MemorySessionStore(), sounds = SoundBoard(store, output))
         container = app

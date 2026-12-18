@@ -73,7 +73,7 @@ class GameViewModelTest {
     fun aPickMadeFromThePush_survivesTheCommandsLateAnswer() = runBlocking {
         val vm = GameViewModel(client.repo, number)
         val settle = vm.idle { it.table?.mode == Mode.SETUP_SETTLEMENT && it.geometry != null }
-        server.actionReplyDelayMs = 1_500
+        server.writeReplyDelayMs = 1_500
         vm.select(Target.Vertex((settle.table!!.pick as Pick.Vertices).ids.min()))
         vm.confirmPlacement()
 
