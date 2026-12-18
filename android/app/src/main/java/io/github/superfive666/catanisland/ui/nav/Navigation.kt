@@ -24,7 +24,7 @@ sealed interface Screen {
     /** Who made the art and type, and their licences. */
     data object Credits : Screen
 
-    /** The player's settings (sound on or off). */
+    /** The player's settings (sound on or off, the app language). */
     data object Settings : Screen
 }
 

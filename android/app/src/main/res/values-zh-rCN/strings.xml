@@ -435,5 +435,8 @@
     <string name="settings_sound">音效</string>
     <string name="settings_sound_on">开</string>
     <string name="settings_sound_off">关</string>
+    <string name="settings_language">语言</string>
+    <string name="settings_language_system">跟随系统</string>
+    <string name="settings_language_hint">跟随系统：手机是中文就用中文，否则用英文。</string>
     <string name="settings_sound_hint">骰子、产出、建造、交易、骑士、强盗和终局的音效，以较低音量叠在你的音乐之下。</string>
 </resources>

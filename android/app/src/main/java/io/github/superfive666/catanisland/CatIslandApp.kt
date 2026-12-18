@@ -16,6 +16,7 @@ import io.github.superfive666.catanisland.data.SessionStore
 import io.github.superfive666.catanisland.data.net.ApiClient
 import io.github.superfive666.catanisland.data.net.GameSocket
 import io.github.superfive666.catanisland.data.net.SafeLoggingInterceptor
+import io.github.superfive666.catanisland.i18n.LanguageSetting
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -27,13 +28,14 @@ import okhttp3.OkHttpClient
 /**
  * Process-wide singletons (manual DI: the graph is small and fixed). [serverUrl] and [sessions] are parameters so
  * tests can point the whole app at a local mock server with an in-memory session; [sounds] defaults to a silent
- * board with in-memory settings for the same reason.
+ * board with in-memory settings for the same reason, and [language] to an in-memory choice that follows the phone.
  */
 class AppContainer(
     val serverUrl: String,
     sessions: SessionStore,
     debugLog: Boolean = false,
     val sounds: SoundBoard = SoundBoard(MemorySettingsStore(), SilentOutput),
+    val language: LanguageSetting = LanguageSetting(MemorySettingsStore()),
 ) {
     /** Lives as long as the process. A failed background job is logged, not fatal: each has another path back. */
     val appScope = CoroutineScope(
@@ -91,11 +93,13 @@ class CatIslandApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        val settings = PrefsSettingsStore(this)
         container = AppContainer(
             BuildConfig.DEFAULT_SERVER_URL,
             KeystoreSessionStore(this),
             BuildConfig.DEBUG,
-            SoundBoard(PrefsSettingsStore(this), SoundPoolOutput(this)),
+            SoundBoard(settings, SoundPoolOutput(this)),
+            LanguageSetting(settings),
         )
         container.appScope.launch { container.repository.restore() }
         getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(

@@ -16,6 +16,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -34,6 +35,7 @@ import io.github.superfive666.catanisland.data.AuthState
 import io.github.superfive666.catanisland.data.Notice
 import io.github.superfive666.catanisland.data.net.CloseReason
 import io.github.superfive666.catanisland.data.net.ConnectionState
+import io.github.superfive666.catanisland.i18n.ProvideLanguage
 import io.github.superfive666.catanisland.ui.art.Material
 import io.github.superfive666.catanisland.ui.art.MaterialButton
 import io.github.superfive666.catanisland.ui.art.MaterialInk
@@ -59,15 +61,22 @@ import io.github.superfive666.catanisland.ui.settings.SettingsScreen
 import io.github.superfive666.catanisland.ui.settings.SettingsViewModel
 import kotlinx.coroutines.launch
 
-/** Root of the UI: the back stack's top screen, the reconnect banner and one-off notices. */
+/** Root of the UI, in the player's language: the back stack's top screen, the reconnect banner and one-off notices. */
 @Composable
 fun AppRoot(container: AppContainer) {
+    val language by container.language.current.collectAsStateWithLifecycle()
+    ProvideLanguage(language) { AppScreens(container) }
+}
+
+@Composable
+private fun AppScreens(container: AppContainer) {
     val repo = container.repository
     val app: AppViewModel = viewModel { AppViewModel(repo) }
     val nav by app.nav.collectAsStateWithLifecycle()
     val auth by repo.auth.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    val context = LocalContext.current
+    // The latest context, so a notice after a language switch is worded in the new language.
+    val context by rememberUpdatedState(LocalContext.current)
     LaunchedEffect(repo) {
         repo.notices.collect { snackbar.showSnackbar(context.getString(noticeText(it))) }
     }
@@ -143,7 +152,10 @@ private fun ScreenContent(screen: Screen, container: AppContainer, auth: AuthSta
             )
         }
         Screen.Credits -> CreditsScreen(app::back)
-        Screen.Settings -> SettingsScreen(viewModel { SettingsViewModel(container.sounds) }, app::back)
+        Screen.Settings -> SettingsScreen(
+            viewModel { SettingsViewModel(container.sounds, container.language) },
+            app::back,
+        )
     }
 }
 

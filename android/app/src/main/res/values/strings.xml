@@ -452,5 +452,11 @@
     <string name="settings_sound">Sound effects</string>
     <string name="settings_sound_on">On</string>
     <string name="settings_sound_off">Off</string>
-    <string name="settings_sound_hint">Dice, harvests, building, trades, knights, the robber and the end of a game, mixed quietly under any music you are playing. The choice applies at once and is kept on this phone.</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_language_system">System</string>
+    <string name="settings_language_hint">System: Chinese on a Chinese phone, English otherwise.</string>
+    <!-- Each language is named in its own words, so it can be found whatever the app is showing. -->
+    <string name="language_english" translatable="false">English</string>
+    <string name="language_chinese" translatable="false">简体中文</string>
+    <string name="settings_sound_hint">Dice, harvests, building, trades, knights, the robber and the end of a game, mixed quietly under your music.</string>
 </resources>

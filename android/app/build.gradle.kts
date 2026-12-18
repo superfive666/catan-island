@@ -79,6 +79,13 @@ android {
         }
     }
 
+    // The in-app language switch needs every language on the device: a Play bundle must not split them off.
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

@@ -14,6 +14,7 @@ import io.github.superfive666.catanisland.AppContainer
 import io.github.superfive666.catanisland.audio.Sound
 import io.github.superfive666.catanisland.audio.SoundBoard
 import io.github.superfive666.catanisland.data.MemorySettingsStore
+import io.github.superfive666.catanisland.i18n.AppLanguage
 import io.github.superfive666.catanisland.testing.FakeServer
 import io.github.superfive666.catanisland.testing.MemorySessionStore
 import io.github.superfive666.catanisland.testing.RecordingOutput
@@ -53,7 +54,9 @@ class SettingsScreenTest {
     fun theSwitch_showsTheChoice_andReportsTaps() {
         val picked = mutableListOf<Boolean>()
         var back = false
-        compose.setContent { CatIslandTheme { SettingsContent(true, { picked += it }, { back = true }) } }
+        compose.setContent {
+            CatIslandTheme { SettingsContent(true, { picked += it }, AppLanguage.SYSTEM, {}, { back = true }) }
+        }
         compose.onNodeWithTag("settings_sound_on").assertIsSelected()
         compose.onNodeWithTag("settings_sound_off").assertIsNotSelected().performClick()
         compose.onNodeWithTag("settings_back").performClick()
