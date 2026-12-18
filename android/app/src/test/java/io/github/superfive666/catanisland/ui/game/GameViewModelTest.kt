@@ -68,6 +68,24 @@ class GameViewModelTest {
         assertNull(vm.command.value.error)
     }
 
+    /** The server pushes the new state before it answers: a pick made from that push outlives the late answer. */
+    @Test
+    fun aPickMadeFromThePush_survivesTheCommandsLateAnswer() = runBlocking {
+        val vm = GameViewModel(client.repo, number)
+        val settle = vm.idle { it.table?.mode == Mode.SETUP_SETTLEMENT && it.geometry != null }
+        server.actionReplyDelayMs = 1_500
+        vm.select(Target.Vertex((settle.table!!.pick as Pick.Vertices).ids.min()))
+        vm.confirmPlacement()
+
+        val road = await(vm.state) { it.table?.mode == Mode.SETUP_ROAD }
+        assertTrue("the push came before the answer", vm.command.value.busy)
+        val edge = Target.Edge((road.table!!.pick as Pick.Edges).ids.min())
+        vm.select(edge)
+        await(vm.command) { !it.busy }
+        assertNull(vm.command.value.error)
+        assertEquals(edge, vm.state.value.table!!.selected)
+    }
+
     @Test
     fun seven_discardHalf_thenMoveTheRobberAndSteal() = runBlocking {
         val vm = GameViewModel(client.repo, number)

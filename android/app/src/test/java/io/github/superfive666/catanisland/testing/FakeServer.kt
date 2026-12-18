@@ -75,6 +75,13 @@ class FakeServer(
     @Volatile
     var currentRoomDelayMs = 0L
 
+    /**
+     * Delays every game action's answer (the action applies and its pushes go out at once), as on a slow network:
+     * the client then sees the new state over the socket before its own command completes.
+     */
+    @Volatile
+    var actionReplyDelayMs = 0L
+
     /** While true, WebSocket upgrades fail (503): the realtime channel is down, REST still answers. */
     @Volatile
     var realtimeDown = false
@@ -213,6 +220,7 @@ class FakeServer(
             else -> return error(422, code)
         }
         return MockResponse().setHeader("Content-Type", "application/json").setBody(room.gameJson(user.id).toString())
+            .setHeadersDelay(actionReplyDelayMs, TimeUnit.MILLISECONDS)
     }
 
     private fun devLogin(request: RecordedRequest): MockResponse {
