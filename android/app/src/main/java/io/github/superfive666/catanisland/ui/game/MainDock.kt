@@ -218,8 +218,9 @@ private val Blocker.label: Int
 @Composable
 fun CostChips(cards: List<Pair<Resource, Int>>, modifier: Modifier = Modifier, width: Dp = 20.dp) {
     val names = cards.map { (r, n) -> stringResource(R.string.flash_cards, n, stringResource(resourceName(r))) }
+        .joinToString(stringResource(R.string.list_separator))
     Row(
-        modifier.semantics(mergeDescendants = true) { contentDescription = names.joinToString(", ") },
+        modifier.semantics(mergeDescendants = true) { contentDescription = names },
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         cards.forEach { (r, n) ->

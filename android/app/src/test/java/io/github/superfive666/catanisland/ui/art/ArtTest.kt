@@ -87,7 +87,7 @@ class ArtTest {
         assertTrue(required.any { it.title == "Nanisivik Ore" && it.license == License.CC_BY_2 })
         required.forEach { c ->
             assertTrue(c.title, c.author.isNotBlank() && c.source.startsWith("https://"))
-            assertTrue(c.title, c.license.url.startsWith("https://") && c.changes.isNotBlank())
+            assertTrue(c.title, c.license.url.startsWith("https://") && c.changes != 0)
         }
         // Every bundled art file has a credit line (22 textures and photos, plus the font).
         assertEquals(ArtAsset.entries.size + 1, ArtCredits.all.size)

@@ -69,7 +69,7 @@ private fun CardLine(row: CardRow, idle: Boolean, actions: GameActions) {
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(row.card.label), fontFamily = CinzelFamily, fontWeight = FontWeight.Bold)
-                    Text(" ×${row.count}", modifier = Modifier.testTag("${tag}_count"))
+                    Text(stringResource(R.string.cards_count, row.count), modifier = Modifier.testTag("${tag}_count"))
                     if (row.fresh > 0) {
                         Spacer(Modifier.width(4.dp))
                         Text(

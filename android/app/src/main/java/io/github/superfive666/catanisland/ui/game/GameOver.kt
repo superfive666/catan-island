@@ -311,7 +311,7 @@ private fun Medal() {
             style = Stroke(r * 0.035f),
         )
         laurel(c, field * 0.82f, r)
-        struck(measurer, "I", c - Offset(0f, r * 0.04f), r * 0.7f)
+        struck(measurer, MEDAL_NUMERAL, c - Offset(0f, r * 0.04f), r * 0.7f)
         // The key light's highlight on the polished face.
         drawCircle(
             Brush.radialGradient(
@@ -413,6 +413,8 @@ private fun DrawScope.laurel(c: Offset, radius: Float, r: Float) {
 }
 
 private const val LEAVES = 5
+
+private const val MEDAL_NUMERAL = "I" // i18n-exempt: a Roman numeral struck into the medal, art rather than text
 
 /** [value] struck into the brass: a dark cut below and right, the raised letter lit from the top left. */
 private fun DrawScope.struck(measurer: TextMeasurer, value: String, center: Offset, sizePx: Float) {

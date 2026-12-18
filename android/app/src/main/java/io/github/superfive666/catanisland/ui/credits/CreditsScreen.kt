@@ -93,7 +93,9 @@ private fun Sources() {
                             R.plurals.credits_source_files,
                             source.files,
                             source.files,
-                            source.licenses.joinToString(", ") { it.label },
+                            source.licenses.map {
+                                stringResource(it.label)
+                            }.joinToString(stringResource(R.string.list_separator)),
                         ),
                     )
                 },
@@ -112,7 +114,7 @@ private fun CreditEntry(credit: Credit, tag: String) {
         Modifier.fillMaxWidth().parchmentTile(framed = credit.license.attribution).padding(8.dp).testTag(tag),
         verticalArrangement = Arrangement.spacedBy(1.dp),
     ) {
-        Text(credit.use, fontWeight = FontWeight.Bold, color = MaterialInk.Ink, fontSize = 13.sp)
+        Text(stringResource(credit.use), fontWeight = FontWeight.Bold, color = MaterialInk.Ink, fontSize = 13.sp)
         SelectionContainer {
             Column {
                 Text(
@@ -122,13 +124,13 @@ private fun CreditEntry(credit: Credit, tag: String) {
                     modifier = Modifier.testTag("${tag}_work"),
                 )
                 Text(
-                    stringResource(R.string.credits_license, credit.license.label, credit.license.url),
+                    stringResource(R.string.credits_license, stringResource(credit.license.label), credit.license.url),
                     color = MaterialInk.Ink,
                     fontSize = 11.sp,
                     modifier = Modifier.testTag("${tag}_license"),
                 )
                 Text(
-                    stringResource(R.string.credits_changes, credit.changes),
+                    stringResource(R.string.credits_changes, stringResource(credit.changes)),
                     color = MaterialInk.Ink,
                     fontSize = 11.sp,
                     modifier = Modifier.testTag("${tag}_changes"),

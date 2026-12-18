@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">CatIsland</string>
+    <string name="app_name" translatable="false">CatIsland</string>
     <string name="tagline">Settle the coast. Trade. Build your way to 10 points.</string>
 
     <!-- Common -->
@@ -8,6 +8,8 @@
     <string name="cancel">Cancel</string>
     <string name="close">Close</string>
     <string name="retry">Retry</string>
+    <!-- Between the items of a spoken or written list: "2 brick, 1 ore". -->
+    <string name="list_separator">", "</string>
 
     <!-- Session -->
     <string name="restoring">Checking your session…</string>
@@ -99,7 +101,7 @@
     <string name="game_round">Round %1$d of %2$d</string>
     <string name="game_setup_round">Setup · pass %1$d of 2</string>
     <string name="game_over_banner">Game over</string>
-    <string name="game_timer">%1$d:%2$02d</string>
+    <string name="game_timer" translatable="false">%1$d:%2$02d</string>
     <string name="game_turn_length">%1$d s turns</string>
     <string name="game_you">You</string>
     <string name="game_bot">Bot</string>
@@ -174,7 +176,7 @@
     <string name="bank_best">Your best rate: %1$d:1</string>
     <string name="bank_give">You pay</string>
     <string name="bank_get">You get one</string>
-    <string name="bank_rate">%1$d:1</string>
+    <string name="bank_rate" translatable="false">%1$d:1</string>
     <string name="bank_supply">supply %1$d</string>
     <string name="bank_pick">Pick what to pay and what to get</string>
     <string name="bank_trade">Pay %1$d %2$s for 1 %3$s</string>
@@ -208,13 +210,14 @@
     <string name="reply_counter">counters</string>
     <string name="banner_offer">%1$s offers</string>
     <string name="banner_offer_you">You offer</string>
-    <string name="banner_answers">✓%1$d ✗%2$d …%3$d</string>
+    <string name="banner_answers" translatable="false">✓%1$d ✗%2$d …%3$d</string>
 
     <!-- Development cards -->
     <string name="cards_title">Your development cards</string>
     <string name="cards_none">You have no development cards.</string>
     <string name="cards_new">new ×%1$d</string>
     <string name="cards_play">Play</string>
+    <string name="cards_count">" ×%1$d"</string>
     <string name="card_knight">Knight</string>
     <string name="card_road_building">Road builder</string>
     <string name="card_invention">Invention</string>
@@ -264,7 +267,7 @@
     <string name="harvest_seven">Seven: no harvest, the robber moves</string>
     <string name="harvest_nothing">No one collects this roll</string>
     <string name="harvest_skip">Tap to skip</string>
-    <string name="harvest_badge">+%1$d</string>
+    <string name="harvest_badge" translatable="false">+%1$d</string>
     <plurals name="harvest_badge_description">
         <item quantity="one">Collects %1$d card</item>
         <item quantity="other">Collects %1$d cards</item>
@@ -405,6 +408,44 @@
     <string name="credits_changes">Changes: %1$s</string>
     <string name="credits_font_license_show">Show font licence</string>
     <string name="credits_font_license_hide">Hide font licence</string>
+    <!-- Licences: their published names, except the public domain, which is a description -->
+    <string name="license_cc0" translatable="false">CC0 1.0</string>
+    <string name="license_public_domain">Public domain</string>
+    <string name="license_cc_by_2" translatable="false">CC BY 2.0</string>
+    <string name="license_cc_by_4" translatable="false">CC BY 4.0</string>
+    <string name="license_ofl" translatable="false">SIL Open Font License 1.1</string>
+    <!-- What each credited file is in the game, and what we changed -->
+    <string name="credit_use_grain_card">Grain card</string>
+    <string name="credit_use_ore_card">Ore card</string>
+    <string name="credit_use_font">Titles, buttons and number tokens</string>
+    <string name="credit_use_lumber_card">Lumber card</string>
+    <string name="credit_use_brick_card">Brick card</string>
+    <string name="credit_use_wool_card">Wool card</string>
+    <string name="credit_use_forest">Forest</string>
+    <string name="credit_use_pasture">Pasture</string>
+    <string name="credit_use_fields">Fields</string>
+    <string name="credit_use_hills">Hills</string>
+    <string name="credit_use_mountains">Mountains</string>
+    <string name="credit_use_desert">Desert and beach</string>
+    <string name="credit_use_open_sea">Open sea</string>
+    <string name="credit_use_shallow_water">Shallow water</string>
+    <string name="credit_use_jetties">Jetties</string>
+    <string name="credit_use_mooring_posts">Mooring posts</string>
+    <string name="credit_use_number_tokens">Number tokens</string>
+    <string name="credit_use_dice">Dice</string>
+    <string name="credit_use_wood_panels">Wood panels</string>
+    <string name="credit_use_leather_panels">Leather panels</string>
+    <string name="credit_use_parchment">Parchment</string>
+    <string name="credit_use_brass">Brass</string>
+    <string name="credit_use_day_sky">Daytime sky</string>
+    <string name="credit_use_dusk_sky">Dusk sky</string>
+    <string name="credit_change_cropped">Cropped and scaled</string>
+    <string name="credit_change_cropped_card">Cropped and scaled to 640×800</string>
+    <string name="credit_change_font">Unmodified; licence text bundled with the app</string>
+    <string name="credit_change_baked">Lighting baked from its normal map, scaled</string>
+    <string name="credit_change_baked_recoloured">Lighting baked from its normal map, scaled, recoloured</string>
+    <string name="credit_change_baked_gold">Lighting baked from its normal map, scaled, recoloured to wheat gold</string>
+    <string name="credit_change_tokens">Colour and opacity maps combined, scaled</string>
     <string name="credits_sound_title">Sound</string>
     <string name="credits_sound">Every sound effect was synthesised for CatIsland from sine tones and noise by a script in the project; no recordings, samples or third-party audio.</string>
     <string name="settings_title">Settings</string>

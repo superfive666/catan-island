@@ -195,7 +195,7 @@ private fun titleOf(view: GameView, harvest: Harvest): String {
 @Composable
 private fun cardsLine(grant: Grant): String =
     grant.cards.map { (r, n) -> stringResource(R.string.flash_cards, n, stringResource(resourceName(r))) }
-        .joinToString(", ")
+        .joinToString(stringResource(R.string.list_separator))
 
 /**
  * The seat rail's mark of a grant: a "+n" tab in the seat's colour, shown with the tally's row once its cards are

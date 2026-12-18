@@ -31,7 +31,7 @@ sealed interface Screen {
 /** The back stack; [top] is shown. Never empty. */
 data class NavState(val stack: List<Screen>) {
     init {
-        require(stack.isNotEmpty()) { "empty back stack" }
+        require(stack.isNotEmpty()) { "empty back stack" } // i18n-exempt: a programming error, never shown
     }
 
     val top: Screen get() = stack.last()

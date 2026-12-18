@@ -1,63 +1,73 @@
 package io.github.superfive666.catanisland.ui.credits
 
-/** A licence an asset ships under. [attribution] marks the ones that oblige us to credit the author in the app. */
-enum class License(val label: String, val url: String, val attribution: Boolean) {
-    CC0("CC0 1.0", "https://creativecommons.org/publicdomain/zero/1.0/", attribution = false),
-    PUBLIC_DOMAIN("Public domain", "https://commons.wikimedia.org/wiki/Template:PD-self", attribution = false),
-    CC_BY_2("CC BY 2.0", "https://creativecommons.org/licenses/by/2.0/", attribution = true),
-    CC_BY_4("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/", attribution = true),
-    OFL(
-        "SIL Open Font License 1.1",
-        "https://openfontlicense.org/open-font-license-official-text/",
-        attribution = true,
+import androidx.annotation.StringRes
+import io.github.superfive666.catanisland.R
+
+/**
+ * A licence an asset ships under. [attribution] marks the ones that oblige us to credit the author in the app. The
+ * licences' own names stay as published in every language; only "public domain" is a description and is translated.
+ */
+enum class License(@StringRes val label: Int, val url: String, val attribution: Boolean) {
+    CC0(R.string.license_cc0, "https://creativecommons.org/publicdomain/zero/1.0/", attribution = false),
+    PUBLIC_DOMAIN(
+        R.string.license_public_domain,
+        "https://commons.wikimedia.org/wiki/Template:PD-self",
+        attribution = false,
     ),
+    CC_BY_2(R.string.license_cc_by_2, "https://creativecommons.org/licenses/by/2.0/", attribution = true),
+    CC_BY_4(R.string.license_cc_by_4, "https://creativecommons.org/licenses/by/4.0/", attribution = true),
+    OFL(R.string.license_ofl, "https://openfontlicense.org/open-font-license-official-text/", attribution = true),
 }
 
 /**
- * One bundled asset: what it is in the game, the original [title] and [author], where it came from, its licence and
- * what we changed. Mirrors research/assets/05-art/CREDITS.md; the CC BY entries are a licence obligation.
+ * One bundled asset: what it is in the game ([use]), the original [title] and [author], where it came from, its
+ * licence and what we changed ([changes]). Mirrors research/assets/05-art/CREDITS.md; the CC BY entries are a licence
+ * obligation. Titles and authors are quoted as published, in every language; what the asset is and what we changed
+ * are ours and translated.
  */
 data class Credit(
-    val use: String,
+    @StringRes val use: Int,
     val title: String,
     val author: String,
     val source: String,
     val license: License,
-    val changes: String,
+    @StringRes val changes: Int,
 )
 
 /** Every third-party asset in the APK. Attribution-required ones first. */
 object ArtCredits {
-    private const val CROPPED = "Cropped and scaled"
-    private const val BAKED = "Lighting baked from its normal map, scaled"
+    private val CROPPED = R.string.credit_change_cropped
+    private val CROPPED_CARD = R.string.credit_change_cropped_card
+    private val BAKED = R.string.credit_change_baked
+    private val RECOLOURED = R.string.credit_change_baked_recoloured
 
     val all: List<Credit> = listOf(
         Credit(
-            "Grain card",
+            R.string.credit_use_grain_card,
             "Ripe wheat ears",
             "Jazzmaster1997",
             "https://commons.wikimedia.org/wiki/File:Ripe_wheat_ears.jpg",
             License.CC_BY_4,
-            "$CROPPED to 640×800",
+            CROPPED_CARD,
         ),
         Credit(
-            "Ore card",
+            R.string.credit_use_ore_card,
             "Nanisivik Ore",
             "Mike Beauregard",
             "https://commons.wikimedia.org/wiki/File:Nanisivik_Ore.jpg",
             License.CC_BY_2,
-            "$CROPPED to 640×800",
+            CROPPED_CARD,
         ),
         Credit(
-            "Titles, buttons and number tokens",
+            R.string.credit_use_font,
             "Cinzel (Regular, Bold)",
             "Natanael Gama, The Cinzel Project Authors",
             "https://github.com/googlefonts/Cinzel",
             License.OFL,
-            "Unmodified; licence text bundled with the app",
+            R.string.credit_change_font,
         ),
         Credit(
-            "Lumber card",
+            R.string.credit_use_lumber_card,
             "Log pile (Unsplash)",
             "Patrick Tomasso",
             "https://commons.wikimedia.org/wiki/File:Log_pile_(Unsplash).jpg",
@@ -65,7 +75,7 @@ object ArtCredits {
             CROPPED,
         ),
         Credit(
-            "Brick card",
+            R.string.credit_use_brick_card,
             "Bricks storage",
             "Artur Andrzej",
             "https://commons.wikimedia.org/wiki/File:Bricks_storage.JPG",
@@ -73,7 +83,7 @@ object ArtCredits {
             CROPPED,
         ),
         Credit(
-            "Wool card",
+            R.string.credit_use_wool_card,
             "Sheep on Pasture in Voigtland, Germany",
             "Straktur",
             "https://commons.wikimedia.org/wiki/File:Sheep_on_Pasture_in_Voigtland,_Germany.jpg",
@@ -81,7 +91,7 @@ object ArtCredits {
             CROPPED,
         ),
         Credit(
-            "Forest",
+            R.string.credit_use_forest,
             "Moss002",
             "ambientCG (Lennart Demes)",
             "https://ambientcg.com/view?id=Moss002",
@@ -89,7 +99,7 @@ object ArtCredits {
             BAKED,
         ),
         Credit(
-            "Pasture",
+            R.string.credit_use_pasture,
             "Grass004",
             "ambientCG (Lennart Demes)",
             "https://ambientcg.com/view?id=Grass004",
@@ -97,23 +107,23 @@ object ArtCredits {
             BAKED,
         ),
         Credit(
-            "Fields",
+            R.string.credit_use_fields,
             "Reed Roof 04",
             "Rob Tuytel",
             "https://polyhaven.com/a/reed_roof_04",
             License.CC0,
-            "$BAKED, recoloured to wheat gold",
+            R.string.credit_change_baked_gold,
         ),
         Credit(
-            "Hills",
+            R.string.credit_use_hills,
             "Red Laterite Soil Stones",
             "Amal Kumar",
             "https://polyhaven.com/a/red_laterite_soil_stones",
             License.CC0,
-            "$BAKED, recoloured",
+            RECOLOURED,
         ),
         Credit(
-            "Mountains",
+            R.string.credit_use_mountains,
             "Aerial Rocks 02",
             "Rob Tuytel",
             "https://polyhaven.com/a/aerial_rocks_02",
@@ -121,15 +131,15 @@ object ArtCredits {
             BAKED,
         ),
         Credit(
-            "Desert and beach",
+            R.string.credit_use_desert,
             "Aerial Beach 01",
             "Rob Tuytel",
             "https://polyhaven.com/a/aerial_beach_01",
             License.CC0,
-            "$BAKED, recoloured",
+            RECOLOURED,
         ),
         Credit(
-            "Open sea",
+            R.string.credit_use_open_sea,
             "Palm-fringed beach (Unsplash)",
             "Lance Asper",
             "https://commons.wikimedia.org/wiki/File:Palm-fringed_beach_(Unsplash).jpg",
@@ -137,16 +147,23 @@ object ArtCredits {
             CROPPED,
         ),
         Credit(
-            "Shallow water",
+            R.string.credit_use_shallow_water,
             "Black sea water near Fiolent 2009 G1",
             "George Chernilevsky",
             "https://commons.wikimedia.org/wiki/File:Black_sea_water_near_Fiolent_2009_G1.jpg",
             License.PUBLIC_DOMAIN,
             CROPPED,
         ),
-        Credit("Jetties", "Old Planks 02", "Rob Tuytel", "https://polyhaven.com/a/old_planks_02", License.CC0, BAKED),
         Credit(
-            "Mooring posts",
+            R.string.credit_use_jetties,
+            "Old Planks 02",
+            "Rob Tuytel",
+            "https://polyhaven.com/a/old_planks_02",
+            License.CC0,
+            BAKED,
+        ),
+        Credit(
+            R.string.credit_use_mooring_posts,
             "Rope001",
             "ambientCG (Lennart Demes)",
             "https://ambientcg.com/view?id=Rope001",
@@ -154,15 +171,15 @@ object ArtCredits {
             BAKED,
         ),
         Credit(
-            "Number tokens",
+            R.string.credit_use_number_tokens,
             "TreeEnd005",
             "ambientCG (Lennart Demes)",
             "https://ambientcg.com/view?id=TreeEnd005",
             License.CC0,
-            "Colour and opacity maps combined, scaled",
+            R.string.credit_change_tokens,
         ),
         Credit(
-            "Dice",
+            R.string.credit_use_dice,
             "Ivory002A",
             "ambientCG (Lennart Demes)",
             "https://ambientcg.com/view?id=Ivory002A",
@@ -170,7 +187,7 @@ object ArtCredits {
             BAKED,
         ),
         Credit(
-            "Wood panels",
+            R.string.credit_use_wood_panels,
             "Black Walnut Veneer 01",
             "Jenelle van Heerden",
             "https://polyhaven.com/a/black_walnut_veneer_01",
@@ -178,7 +195,7 @@ object ArtCredits {
             BAKED,
         ),
         Credit(
-            "Leather panels",
+            R.string.credit_use_leather_panels,
             "Brown Leather",
             "Rob Tuytel",
             "https://polyhaven.com/a/brown_leather",
@@ -186,7 +203,7 @@ object ArtCredits {
             BAKED,
         ),
         Credit(
-            "Parchment",
+            R.string.credit_use_parchment,
             "Paper005",
             "ambientCG (Lennart Demes)",
             "https://ambientcg.com/view?id=Paper005",
@@ -194,7 +211,7 @@ object ArtCredits {
             BAKED,
         ),
         Credit(
-            "Brass",
+            R.string.credit_use_brass,
             "Metal048C",
             "ambientCG (Lennart Demes)",
             "https://ambientcg.com/view?id=Metal048C",
@@ -202,7 +219,7 @@ object ArtCredits {
             BAKED,
         ),
         Credit(
-            "Daytime sky",
+            R.string.credit_use_day_sky,
             "Kloofendal 43d Clear (Pure Sky)",
             "Greg Zaal",
             "https://polyhaven.com/a/kloofendal_43d_clear_puresky",
@@ -210,7 +227,7 @@ object ArtCredits {
             CROPPED,
         ),
         Credit(
-            "Dusk sky",
+            R.string.credit_use_dusk_sky,
             "Qwantani Dusk 2 (Pure Sky)",
             "Greg Zaal, Jarod Guest",
             "https://polyhaven.com/a/qwantani_dusk_2_puresky",

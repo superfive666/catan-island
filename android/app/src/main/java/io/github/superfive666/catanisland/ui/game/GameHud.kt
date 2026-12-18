@@ -236,7 +236,7 @@ private fun roundText(view: GameView, table: Table): String = when {
 /** The status line: the local player's decision, or who the table waits on. */
 @Composable
 fun statusText(view: GameView, table: Table): String {
-    val waiting = table.waitingOn.map { nameOf(view, it) }.joinToString(", ")
+    val waiting = table.waitingOn.map { nameOf(view, it) }.joinToString(stringResource(R.string.list_separator))
     return when (table.mode) {
         Mode.SETUP_SETTLEMENT -> stringResource(R.string.status_place_settlement)
         Mode.SETUP_ROAD -> stringResource(R.string.status_place_road)
@@ -425,7 +425,8 @@ private fun flashText(view: GameView, line: FlashLine): String = when (line) {
 /** "2 brick, 1 ore". */
 @Composable
 private fun cardsText(cards: List<Pair<Resource, Int>>): String =
-    cards.map { (r, n) -> stringResource(R.string.flash_cards, n, stringResource(resourceName(r))) }.joinToString(", ")
+    cards.map { (r, n) -> stringResource(R.string.flash_cards, n, stringResource(resourceName(r))) }
+        .joinToString(stringResource(R.string.list_separator))
 
 /** A resource's display name. */
 @StringRes
@@ -456,13 +457,13 @@ fun HandRow(view: GameView, modifier: Modifier = Modifier) {
 /** A resource card: its photograph, then [count] beside the resource's stamp on the parchment strip. */
 @Composable
 fun ResourceChip(resource: Resource, count: Int, tag: String, width: Dp = 34.dp) {
-    val name = stringResource(resourceName(resource))
+    val description = stringResource(R.string.flash_cards, count, stringResource(resourceName(resource)))
     ResourceCard(
         resource,
         width,
         Modifier
             .testTag(tag)
-            .semantics(mergeDescendants = true) { contentDescription = "$count $name" },
+            .semantics(mergeDescendants = true) { contentDescription = description },
         empty = count == 0,
         photoShare = CHIP_PHOTO,
     ) {
