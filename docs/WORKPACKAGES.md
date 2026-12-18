@@ -140,3 +140,25 @@ Each is a deliberate cut, not an open bug; none blocks the v0.1.0 APK or server.
 - **PNG app icons / social card** for the landing page, and a recorded Lighthouse run.
 - **Bot-initiated trade offers and bot counter-offers** (docs/GAME-RULES.md §12).
 - **In-game chat**, localisation (English only), spectators, replays for players, and ranked or matchmaking play.
+
+## After v0.1.0
+
+### WP5 — turn-duration · branch `feat/turn-duration`
+
+The turn clock was a server constant (`CATAN_TURN_TIMEOUT`, env only); players asked to choose it before a game.
+
+**Owns:** `contracts/**` (additive 1.1.0), `backend/**`, `e2e/**`, `android/**`, and the turn-clock passages of
+`docs/ARCHITECTURE.md` (§5, §6.0, §6.2, §7) and `docs/GAME-RULES.md` (§3 server rules), plus this entry.
+**Builds:** an optional `StartGameRequest {turn_seconds}` on `POST …/start`; server bounds
+`min(30 s, CATAN_TURN_TIMEOUT)` … `CATAN_TURN_HARD_CAP`, checked after ownership; a picked clock stored in
+`init_json` (locked, restart-safe), no pick = the configured default exactly as before; `turn_seconds` on `Room`
+(once playing) and `GameView`; the host's tier picker in the Android lobby dock (Quick 30 s · Standard 60 s · Relaxed
+90 s · Long 120 s) and the game's pace on the table.
+**Definition of done**
+- `make contracts-check`, `make -C backend check`, `make -C e2e check`, `make -C android check STRICT=1` green,
+  then the root `make check`.
+- Backend tests: bounds and overflow, owner/member/stranger order, lock on second start, the picked deadline and
+  auto-play, take-back with the game's clock, a full-cap clock still cut by the hard cap, restart keeps a pick
+  while an unpicked game follows the new default.
+- e2e: picked clock fires on time (not at the default), invalid values 400 and room stays open, no body = default.
+- Contract change additive, with examples, logged in `contracts/CHANGELOG.md`.

@@ -136,7 +136,7 @@ Android                         Google                     Server
 ## 5. API surface
 
 Full schemas: `contracts/openapi.yaml`, frozen at **1.0.0**: from then on additive changes only, each logged in
-`contracts/CHANGELOG.md`. All JSON, prefix `/api/v1`, errors `{"error":{"code","message"}}`.
+`contracts/CHANGELOG.md` (currently **1.1.0**: the owner's turn clock). All JSON, prefix `/api/v1`, errors `{"error":{"code","message"}}`.
 
 | Method & path | Auth | Purpose |
 |---|---|---|
@@ -154,7 +154,7 @@ Full schemas: `contracts/openapi.yaml`, frozen at **1.0.0**: from then on additi
 | `POST /api/v1/rooms/{number}/leave` | ✓ member | leave (running game: seat is a bot for good, owner role moves) |
 | `POST /api/v1/rooms/{number}/bots` | ✓ owner | fill the lowest empty seat with a bot |
 | `DELETE /api/v1/rooms/{number}/seats/{seat}` | ✓ owner | remove a bot seat (lobby only) |
-| `POST /api/v1/rooms/{number}/start` | ✓ owner | fill empty seats with bots, draw randomness, start setup |
+| `POST /api/v1/rooms/{number}/start` | ✓ owner | optional `{turn_seconds}` (§6.0); fill empty seats with bots, draw randomness, start setup |
 | `GET /api/v1/rooms/{number}/game` | ✓ member | the caller's current game view (same shape as the push) |
 | `POST /api/v1/rooms/{number}/game/actions` | ✓ member | submit `{expected_version, action}` |
 | `GET /api/v1/app/latest` | – | APK metadata `{version_name, version_code, sha256, size_bytes, url}` |
@@ -180,7 +180,7 @@ knows none of this: the room actor owns every timer, and decorates each pushed v
 | Clock | Env (default) | Waits on | On expiry |
 |---|---|---|---|
 | Setup placement | `CATAN_SETUP_TIMEOUT` (30s) | the placing seat | `bot.Decide` places for it |
-| Turn | `CATAN_TURN_TIMEOUT` (60s) | the current human | `bot.Decide` plays the rest of the turn; seat marked `auto_played` |
+| Turn | the game's turn clock: the owner's pick at start, else `CATAN_TURN_TIMEOUT` (60s) | the current human | `bot.Decide` plays the rest of the turn; seat marked `auto_played` |
 | Discard | `CATAN_DISCARD_TIMEOUT` (20s) | each seat in `discard_pending` | `bot.Decide`'s discard for that seat |
 | Robber | `CATAN_ROBBER_TIMEOUT` (20s) | the mover | `bot.Decide` moves the robber |
 | Trade responses | `CATAN_TRADE_TIMEOUT` (20s) | each `pending` responder | `reject` for that responder (never accept; not marked auto-played) |
@@ -189,6 +189,18 @@ knows none of this: the room actor owns every timer, and decorates each pushed v
 | **Animation grace** | `CATAN_ANIM_GRACE` (1.5s) | – | added before every human clock (§6.4) |
 | Bot pacing | `CATAN_BOT_DELAY` (800ms) | – | a bot acts this long after its turn to act begins |
 | **Bot deadline** | `CATAN_BOT_DEADLINE` (3s) | each `bot.Decide` call | §6.1 |
+
+**The owner picks the turn clock.** `POST …/start` takes an optional `{"turn_seconds": n}` (contract 1.1.0): the
+length of the turn clock for this game, in whole seconds. The server accepts `min(30 s, CATAN_TURN_TIMEOUT)` up to
+`CATAN_TURN_HARD_CAP`: 30 s keeps a mis-tap from starting an unplayable game (a shorter configured default, as in
+the fast test clocks, is always accepted), and the hard cap must keep bounding every turn (§6.2). Ownership is
+checked first (404 non-member, 403 non-owner), then the bounds (400 `invalid_argument`, room stays open). A picked
+clock is stored in `games.init_json` (`turn_clock`), so it survives a restart and can never change once the game
+runs; a start without a pick stores nothing and the game follows `CATAN_TURN_TIMEOUT`, exactly as before 1.1.0,
+including after a restart with another value. The clock in effect is pushed as `Room.turn_seconds` (once playing)
+and `GameView.turn_seconds`, so late joiners and reconnects render the same pace. Only the turn budget changes:
+the pauses, the setup/discard/robber/trade clocks, the hard cap, the grace and bot pacing are as below, and an
+auto-played human who takes back control gets a fresh budget of the game's own length.
 
 As GAME-RULES §3 and §6.2 specify, the turn clock pauses while a trade offer awaits responses and resumes after the
 offer closes. Disconnected humans are auto-played through the same clocks; reconnecting restores control at the
@@ -224,7 +236,8 @@ suite (§9) runs all-bot games with a fault-injecting `Decide` to prove every ph
 
 Pausing the turn clock during trades (GAME-RULES §6.2) has a worst case of 60 s + 5 × (20 s + 20 s) = 260 s, and any
 pause without a ceiling invites stalling. So every turn, from its `turn_started` push, also has a wall-clock cap
-`CATAN_TURN_HARD_CAP` (default 180s, must be ≥ the turn clock) that **counts pauses**. At the cap the actor:
+`CATAN_TURN_HARD_CAP` (default 180s, must be ≥ `CATAN_TURN_TIMEOUT`, and an owner's pick may not exceed it) that
+**counts pauses**. A picked clock equal to the cap still pauses for trades; the cap then ends the turn first. At the cap the actor:
 
 1. cancels any open trade offer;
 2. resolves every pending decision of the turn (discards, the robber move) with `bot.Decide` under the watchdog;
@@ -268,9 +281,9 @@ skip what does not fit, and never lock input while animating. Bots get no grace;
 
 - `open`: humans join/leave freely; the owner adds/removes bots; `max_players` 3–4, `max_rounds` 20–100
   (default 60). `start` fills every empty seat with a bot, so one human can start a practice game against bots.
-- `start`: the server shuffles the turn order, generates the island layout (terrain shuffle, token shuffle with the
+- `start`: the owner may pick the game's turn clock (§6.0); the server shuffles the turn order, generates the island layout (terrain shuffle, token shuffle with the
   red-number rejection sampling of GAME-RULES §2.2, independent port shuffle) and shuffles the 25-card deck, all
-  with `crypto/rand`, stores them in `games.init_json` and calls `game.NewGame`.
+  with `crypto/rand`, stores them (and a picked turn clock) in `games.init_json` and calls `game.NewGame`.
 - `playing`: `leave` turns the seat into a bot for good (`left_game = 1`) and frees the leaver completely: no
   active seat, not the owner, `rooms/current` is 404 and they may create or join another room at once. The owner
   leaving does not end the game: the role passes to the remaining human seated earliest (lowest `joined_at`, ties

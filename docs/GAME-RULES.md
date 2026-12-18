@@ -134,9 +134,11 @@ current player already has ≥10 VP, they win immediately (§10).
 **Server rules (not engine).** These are summarized here and specified in ARCHITECTURE.md §6, which adds the
 turn hard cap, the animation grace and the bot watchdog on top of them.
 
-- **Turn timer.** A human current player who does not finish their turn within `CATAN_TURN_TIMEOUT` (default
-  60 s, as in monopoly and Colonist) is auto-played by `bot.Decide` until the turn ends. The timer runs from turn
-  start and pauses while a trade offer awaits responses (§6.2). Disconnected humans are auto-played the same way;
+- **Turn timer.** A human current player who does not finish their turn within the game's turn timer is
+  auto-played by `bot.Decide` until the turn ends. **[Variant]** The room owner picks the timer before starting
+  (30 s up to the turn hard cap, 180 s by default; the app offers 30 s, 60 s, 90 s and 120 s); without a pick it is
+  `CATAN_TURN_TIMEOUT` (default 60 s, as in monopoly and Colonist). The pick is fixed for the whole game and shown
+  to every seat. The timer runs from turn start and pauses while a trade offer awaits responses (§6.2). Disconnected humans are auto-played the same way;
   reconnecting restores control at the next decision. A per-seat time bank (BGA style) was considered and deferred
   (research/04-boardgamearena-catan.md).
 - **Setup timer.** Each setup placement has its own `CATAN_SETUP_TIMEOUT` (default 30 s).
