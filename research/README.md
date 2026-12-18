@@ -28,5 +28,6 @@ CATAN 是 CATAN GmbH 的注册商标。本项目是个人研究性作品：游�
 - 官方规则书 PDF 受版权保护，**不入库**；规则拆解只做摘要，引用原文时限于必要的短句并标注页码。
 - 竞品截图只链接原始地址，不下载入库。
 - 唯一入库的图片是 [assets/05-art/](assets/05-art/) 下的自由素材：只收 CC0、公有领域和 CC BY（不收 SA / NC / ND），每个文件的来源、作者、许可证和下载日期登记在 [CREDITS.md](assets/05-art/CREDITS.md)；CC BY 素材上线时必须在 App 和落地页署名。
+- 音效不收任何外部音频：[assets/06-sound/](assets/06-sound/) 的 9 个音效全部由 `tools/synth.py` 从正弦和噪声合成（可复跑），来源与逐文件 SHA-256 见其 [CREDITS.md](assets/06-sound/CREDITS.md)。
 - Catanatron 是 GPL-3.0 许可，本项目只参考其设计思路，不复制代码。
 - 引擎 id 使用通用词（`knight`、`road_building`、`invention`、`monopoly`、`victory_point` 等）。面向玩家的名称和文案在 UI 文档里另行设计。

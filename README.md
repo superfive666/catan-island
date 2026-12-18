@@ -50,7 +50,9 @@ server's `CATAN_*` variables; the app is unmodified.
 More in [docs/screenshots/](docs/screenshots/). The table art is CC0 / public-domain photos and textures plus two
 CC BY photos (the grain and ore cards) and the Cinzel font (OFL): authors and licences in
 [research/assets/05-art/CREDITS.md](research/assets/05-art/CREDITS.md), in the app under Art credits, and on the
-landing page.
+landing page. The sound effects are our own, synthesised from sine tones and noise by a script in the repo
+([research/assets/06-sound/CREDITS.md](research/assets/06-sound/CREDITS.md)); *Settings* on the home screen turns
+them off.
 
 ## Quickstart
 

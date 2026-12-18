@@ -119,7 +119,7 @@ of v0.1.0 (also listed below).
 | WP1 backend | Full game via `curl` against `make dev`; SECURITY.md §3 walked | Done (covered end to end by the e2e full game) |
 | WP2 android | Landscape-only client: login, home, lobby, profile, the whole island table, results; reconnect and the 10 s stall rule; Keystore-encrypted token, no tokens in logs | Done |
 | WP2 android | `make -C android check STRICT=1`; `make apk` → `dist/apk/catan-island.apk` + `.json` | Done: release-signed v0.1.0 (code 2), served by `/download` with a matching SHA-256 |
-| WP2 android | Settings screen (server URL in debug builds) | **Not in v1**: debug builds take the server from `-Pcatan.serverUrl` |
+| WP2 android | Settings screen (server URL in debug builds) | **Not in v1**: debug builds take the server from `-Pcatan.serverUrl` (a settings screen with the sound switch came after v0.1.0, WP7) |
 | WP2 android | Manual emulator game: two dev users + bots to game over, a counter-offer and a reconnect mid-trade | Partial: one dev user + bots played to game over on the emulator (the README screenshots); counters and reconnect mid-trade are covered by the JVM flow tests, the live smoke and the e2e full game, not by a two-emulator session |
 | WP3 web | Landing page: hero, features, install steps, APK button with version / size / SHA-256 from `/api/v1/app/latest`, graceful 404, landscape screenshot gallery, CSP `default-src 'self'`, no trackers | Done |
 | WP3 web | PNG icons and a social card | **Not in v1** (only `favicon.svg`) |
@@ -188,3 +188,33 @@ carries production lines.
   the whole app (`GameFlowTest`).
 - Emulator smoke against `make dev`: a game to the main phase, the show after our roll and the bots' rolls, and a
   tap that skips it (android/README.md).
+
+### WP7 — sound · branch `feat/sound`
+
+The app had no audio at all, and v0.1.0 had no settings screen; players asked for sound, and for a way to turn it
+off.
+
+**Owns:** `android/**` only (no contract or server change: the pushes' events already say what happened), the new
+`research/assets/06-sound/` (synthesis script and credits), and the passages that list assets (`README.md`,
+`research/README.md`), plus this entry.
+**Builds:** nine short effects, all synthesised by `research/assets/06-sound/tools/synth.py` (pure-stdlib Python,
+fixed seeds, ffmpeg/libopus with bit-exact output; no recordings, samples or third-party audio), shipped as mono
+48 kHz Ogg Opus in `res/raw` (≈ 52 KB): a button tick, the dice (settling as the dice art lands), a harvest note per
+earning seat dealt with the production tally (rising pentatonic), a piece set down, a trade, a knight, the robber,
+victory and defeat. A pure `cuesOf` maps one push's events to timed cues; only a live push sounds (the production
+show's rule), a late cue is dropped, a skipped tally silences its notes. One `SoundPool` with the game usage and no
+audio focus, so the player's own music keeps playing; the volume keys set the media volume; nothing plays in the
+background. A minimal settings screen (Home → *Settings*, reachable from anywhere signed in) with Sound effects
+*On* / *Off*: applied at once, persisted in private preferences, default on, and *off* releases the player so no
+audio call is made. The debug server URL stays a build property rather than a setting (android/README.md, *Sound*).
+**Definition of done**
+- `make -C android check STRICT=1` green, then the root `make check`.
+- JVM tests: the switch's persistence (real SharedPreferences, restart keeps *off*, fresh install on) and the muted
+  path (no audio call at all through a whole turn and the bots' turns; on again sounds at once); the pure cue
+  mapping; cue timing and the catch-up rule through the real client stack (`SoundBoardTest`, `SettingsStoreTest`,
+  `CueTest`, `SoundCueViewModelTest`).
+- Compose tests: the settings entry from Home, the switch, Back, a muted button press, the on-tick
+  (`SettingsScreenTest`); navigation and the sound credit.
+- Emulator smoke with sound on and off against `make dev`, no crash, read from `dumpsys audio` (android/README.md).
+- Credits: `research/assets/06-sound/CREDITS.md` (method, format, sizes, SHA-256 per file); the app's credits page
+  says where the sounds come from.

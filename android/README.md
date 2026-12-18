@@ -70,8 +70,10 @@ your own devices, but it cannot update a release-signed install).
 | `data/net` | Wire models of `contracts/openapi.yaml` 1.0.0 (`ApiModels`, `GameModels`, `Actions`), codecs and request validation (`Wire`), `ApiClient` (every REST route, typed `ApiException`), `GameSocket` (Bearer WebSocket with backoff reconnect) |
 | `data` | `CatIslandRepository` (session, room, game; single source of truth), pure `reduce` for room + game snapshots (and the finished game kept for the results), Keystore-backed `SessionStore` |
 | `domain` | Input rules mirrored from the contract (room number / password, dev username, nickname) |
+| `audio` | `SoundBoard` (the sound switch in front of the device, persisted through `SettingsStore`), `SoundPoolOutput` (the platform player) |
 | `ui` | `AppRoot` + pure `Navigation` back stack, Login / Home / Lobby / Profile / Results screens with their ViewModels |
 | `ui/game` | The island table: pure `table(view, selection, tool)` (mode, legal targets, setup pass, build tool, trade modes), pure economy (`buildOptions`, `bankRates`, `cardRows`), `TradeDraft`, `standings`; `GameViewModel` (snapshot rendering, every command, 10 s stall rule, skew-corrected countdown, event flashes); seat rail, banner, dice, hand, the dock panels (setup, roll, main phase with the build menu, free roads, discard, robber, my offer, an offer to me), the sheets over the island (bank, offer / counter, cards, monopoly, invention) and the results (`GameOverContent`) |
+| `ui/settings` | The settings screen (the sound switch) and its ViewModel |
 | `ui/game/board` | `BoardGeometry` from `island.json`'s integer lattice, `Viewport` (pinch-zoom 1-3x, pan) + `BoardProjection`, legal-only `BoardHit`, and the Canvas `IslandBoard` in our own palette |
 
 Rules the client keeps (docs/ARCHITECTURE.md §6.3, §8):
@@ -168,6 +170,32 @@ built from the push's `dice_rolled` and `produced` events; the hands in the view
 - **Hidden information**: production is public, so every seat sees every seat's grant. The show adds nothing about
   hand contents or totals.
 
+## Sound
+
+Short effects at the table's key moments, all synthesised for the app by a script in the repo (no recordings or
+third-party audio; research/assets/06-sound/CREDITS.md): 9 mono Ogg Opus files in `res/raw`, about 52 KB together.
+
+- **What sounds** (pure `cuesOf`, one push at a time, each kind once per push): the dice as the throw starts,
+  settling as the dice art lands; a harvest note per earning seat as its row of the production tally is dealt
+  (0.86 s, then every 0.14 s, rising root, second, third, fifth); a piece set down (setup or built); a trade with a
+  player or the bank; a knight; the robber moving; victory or defeat at game over. A light tick follows every
+  material button press. Nothing else (no ambience, no music).
+- **Same rule as the show**: only a live push sounds, timed from its arrival; a catch-up (reconnect snapshot, REST
+  re-read, first snapshot of a screen) is silent, and a cue already 0.5 s late is dropped rather than played out of
+  step. Skipping the tally (or a new roll) silences the harvest notes not yet dealt. The game-over sound also comes
+  from the finished game when the room's close reaches the table before its last push does.
+- **Platform conventions**: one `SoundPool` (4 streams) with `USAGE_GAME` / `CONTENT_TYPE_SONIFICATION`, never
+  asking for audio focus, so music or a podcast keeps playing underneath; playback at 0.8 (a tap at 0.56) of the
+  media volume, which the volume keys control on every screen. Nothing plays while the app is in the background.
+- **The switch**: *Settings* on the home screen (also reachable from anywhere signed in, like Profile) has Sound
+  effects *On* / *Off*. It applies at once, is kept in the app's private preferences (restart keeps it; a fresh
+  install is *On*), and *Off* releases the `SoundPool`: while off no audio call is made at all. Turning it on answers
+  with the first tick.
+- **Server URL**: still a build property (`-Pcatan.serverUrl`, `make apk SERVER_URL=…`), not a setting. The app
+  holds a bearer session token; a field that repoints it at another host is a phishing lever in a release build and
+  would need its own cleartext and pinning rules, while debug builds, `make live-smoke` and the e2e suite (which
+  drives the server directly) never needed one.
+
 ## Tests
 
 `make check` runs everything on the JVM, no emulator needed:
@@ -208,6 +236,17 @@ built from the push's `dice_rolled` and `produced` events; the hands in the view
   while offline that the reconnect does not replay. `GameContentTest` renders the tally, the rail tabs and a tap that
   skips it, the shortage and seven lines, and no panel before the dice land; `GameFlowTest` rolls in the whole app,
   steps the frame clock until the tally shows, skips it with a tap and ends the turn.
+- **Sound.** `CueTest` covers the pure mapping over the fixtures (dice, harvest notes on the tally's clock and scale,
+  one cue per kind per push, knight vs robber, victory vs defeat, quiet events). `SoundBoardTest`: on by default,
+  off releases at once and persists, a saved *off* never touches the device, background is silent.
+  `SettingsStoreTest` (real SharedPreferences): a fresh install is on and *off* survives a restart.
+  `SoundCueViewModelTest` against the scripted `FakeServer` with a recording output: our roll (dice, then a rising
+  note per earning seat), a skip silencing the notes, setup pieces, a winning buy's victory, a reconnect that does
+  not replay a missed roll, and a muted board making **no** audio call through a whole turn and the bots' turns,
+  then sounding again at once when turned on. `SettingsScreenTest`: the switch's choice and taps, and through the
+  whole app on the 667 x 375 dp floor: Home → Settings → Off (released, persisted), a muted button press makes no
+  call, the choice is kept, On answers with a tick. `NavigationTest` and `CreditsScreenTest` cover the entry and the
+  sound credit.
 
 ## Run it against a local server
 
@@ -256,7 +295,17 @@ built from the push's `dice_rolled` and `produced` events; the hands in the view
    rail) while the build menu is already live; left alone it fades at 3 s, and a tap on it removes it at once. After
    *End turn* each bot's roll gets its own tally (*Bot 2 rolled 4*, *Bot 3 rolled 6*). Record with
    `adb shell screenrecord` and pull frames with ffmpeg; `screencap` is too slow for the 3 s window.
-10. Restart the app: the saved session and your room come back without signing in. *Profile* shows the record and
+10. Sound (verified on the `catan-island` landscape AVD, API 35, against
+   `CATAN_SETUP_TIMEOUT=5s CATAN_BOT_DELAY=400ms make dev`, a fresh install). Sound is *On* and the app's
+   `SoundPool` shows in `adb shell dumpsys audio` (`usage=USAGE_GAME`); every Opus sample decodes
+   (`c2.android.opus.decoder`, no errors). The setup pieces sound as the bots place them; *Roll dice* gives a tap,
+   the dice, then three harvest notes about 0.12 s apart as the tally deals; *End turn* gives 15 sounds over the
+   bots' turns. *Home* → *Settings* → *Off* mid-game releases the player at once; back in the room a roll and a
+   whole bot round make no player and no event, and nothing crashes. Force-stop and relaunch: *Off* is kept and no
+   player is created; *On* creates it and the tick plays (39 ms later). The focus stack never holds the app. Read
+   the evidence with `adb shell dumpsys audio | grep -E "new player|player piid|releasing"` (event log) and the
+   `Audio Focus stack entries` section.
+11. Restart the app: the saved session and your room come back without signing in. *Profile* shows the record and
    renames you; *Sign out* revokes the session.
 
 Google sign-in appears only when the server has `CATAN_OIDC_CLIENT_IDS` configured (docs/DEPLOYMENT.md); the app
@@ -265,4 +314,5 @@ uses the first client id from `GET /api/v1/auth/config` as Credential Manager's 
 Status (v0.1.0): data layer, login, home, lobby, profile, the navigation shell and the whole island table are done:
 board, snake draft, roll, production, discard, robber, building, bank and player trades (offer, answers, counters,
 confirm), development cards, end turn, countdowns, reconnect, and the results. A settings screen (server URL in
-debug builds) is not in v0.1.0 (docs/WORKPACKAGES.md, v0.1.0 release status).
+debug builds) is not in v0.1.0 (docs/WORKPACKAGES.md, v0.1.0 release status); after it, WP7 added sound effects and
+a settings screen with the sound switch only (the server URL stays a build property, see *Sound* above).
