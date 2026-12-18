@@ -3,9 +3,10 @@
 # Behind a TLS-intercepting proxy, pass its CA for the dependency downloads only (never stored in a layer):
 #   docker build --secret id=extra_ca,src=/path/to/ca.pem -f deploy/docker/Dockerfile .
 # Base images are pinned by tag and digest (same pins as the sister monopoly project); Dependabot proposes bumps.
-# Keep the golang tag in step with the toolchain line in backend/go.mod.
+# Keep the golang tag in step with the toolchain line in backend/go.mod, and the node major with AGENTS.md and CI
+# (Node 24): Dependabot only proposes patch bumps for these two, a new line is a deliberate toolchain upgrade.
 
-FROM node:26.14.0-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS web
+FROM node:24.24.0-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS web
 RUN corepack enable
 WORKDIR /src/web
 COPY web/package.json web/pnpm-lock.yaml ./
@@ -15,7 +16,7 @@ RUN --mount=type=secret,id=extra_ca,required=false \
 COPY web/ ./
 RUN pnpm run build
 
-FROM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS server
+FROM golang:1.26.12-alpine@sha256:d8fb4fff81351d1107e8cf6e1e542e556dcb78bb55e70631c65813e4a4e685dd AS server
 WORKDIR /src/backend
 COPY backend/go.mod backend/go.sum ./
 RUN --mount=type=secret,id=extra_ca,required=false \

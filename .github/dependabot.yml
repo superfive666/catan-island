@@ -11,6 +11,13 @@ updates:
     groups:
       base-images:
         patterns: ["*"]
+    # golang and node follow the toolchain lines in backend/go.mod (and contracts/, e2e/) and AGENTS.md / CI; moving
+    # to a new Go minor or Node major is a deliberate upgrade of all of them together, never a lone image bump.
+    ignore:
+      - dependency-name: golang
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker-compose
     directory: /deploy/compose
     schedule:
