@@ -107,6 +107,9 @@ class FakeGame(
     /** Dice for the next human rolls, in order; bots always roll [BOT_DICE]. */
     val nextDice = ArrayDeque<List<Int>>()
 
+    /** Dice for the next bot rolls, in order; [BOT_DICE] once empty. */
+    val nextBotDice = ArrayDeque<List<Int>>()
+
     /** The development deck, front first (tests may replace it). */
     val devDeck = ArrayDeque(DEFAULT_DECK)
 
@@ -128,6 +131,15 @@ class FakeGame(
         hands[seat] = intArrayOf(hand.brick, hand.lumber, hand.wool, hand.grain, hand.ore)
         step(emptyList())
     }
+
+    /** Moves cards of [resource] from the supply into [seat]'s hand until the supply holds only [left]. */
+    fun drainSupply(resource: Resource, left: Int, seat: Int) {
+        hands[seat][resource.ordinal] += (supply(resource.ordinal) - left).coerceAtLeast(0)
+        step(emptyList())
+    }
+
+    /** What each seat would earn on a roll of [total] before the shortage rule (per resource, canonical order). */
+    fun earnedOn(total: Int): List<List<Int>> = earned(total).map { it.toList() }
 
     /** Plays the whole snake draft for every seat, humans included (first legal spot each), up to turn 1's roll. */
     fun completeSetup() {
@@ -180,7 +192,7 @@ class FakeGame(
     private fun applyLegal(seat: Int, action: Action): ErrorCode? = when (action) {
         is PlaceSettlement -> placeSettlement(seat, action.vertex)
         is PlaceRoad -> placeRoad(seat, action.edge)
-        Roll -> roll(seat, if (seat in humans) nextDice.removeFirstOrNull() ?: HUMAN_DICE else BOT_DICE)
+        Roll -> roll(seat, (if (seat in humans) nextDice else nextBotDice).removeFirstOrNull() ?: diceFor(seat))
         is Discard -> discard(seat, action.cards)
         is MoveRobber -> moveRobber(seat, action.hex, action.victim)
         EndTurn -> endTurn()
@@ -244,7 +256,9 @@ class FakeGame(
         return null
     }
 
-    private fun produce(total: Int): List<GameEvent> {
+    private fun diceFor(seat: Int): List<Int> = if (seat in humans) HUMAN_DICE else BOT_DICE
+
+    private fun earned(total: Int): Array<IntArray> {
         val earned = Array(seats) { IntArray(RESOURCES.size) }
         layout.tokens.forEachIndexed { hex, token ->
             val resource = resourceOf(hex)
@@ -253,8 +267,29 @@ class FakeGame(
                 earned[b.seat][resource.ordinal] += if (b.kind == BuildingKind.CITY) 2 else 1
             }
         }
-        return (0 until seats).filter { earned[it].sum() > 0 }.map { seat ->
-            earned[seat].forEachIndexed { r, n -> hands[seat][r] += minOf(n, supply(r)) }
+        return earned
+    }
+
+    /** GAME-RULES §4 with the shortage rule per resource; shortage events first, like the server. */
+    private fun produce(total: Int): List<GameEvent> {
+        val earned = earned(total)
+        val shortages = RESOURCES.indices.mapNotNull { r ->
+            val sum = earned.sumOf { it[r] }
+            val earners = earned.count { it[r] > 0 }
+            when {
+                sum <= supply(r) -> null
+                earners == 1 -> {
+                    earned.forEach { it[r] = minOf(it[r], supply(r)) }
+                    null
+                }
+                else -> {
+                    earned.forEach { it[r] = 0 }
+                    GameEvent(EventType.PRODUCED, resource = RESOURCES[r], reason = "shortage")
+                }
+            }
+        }
+        return shortages + (0 until seats).filter { earned[it].sum() > 0 }.map { seat ->
+            earned[seat].forEachIndexed { r, n -> hands[seat][r] += n }
             GameEvent(EventType.PRODUCED, seat = seat, cards = counts(earned[seat]))
         }
     }
