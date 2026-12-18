@@ -9,11 +9,14 @@ case $variant in sqlite | postgres) ;; *) echo "unknown variant: $variant" >&2; 
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
 project=catan-e2e-$variant
-secrets=$(mktemp -d -t catan-e2e-secrets)
+# An explicit template: GNU mktemp (CI) rejects `-t prefix` without XXX, where BSD/macOS takes it as a prefix.
+secrets=$(mktemp -d "${TMPDIR:-/tmp}/catan-e2e-secrets.XXXXXX")
 port=${E2E_PORT:-$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')}
 
-# Behind a TLS-intercepting proxy the image build needs its CA (E2E_BUILD_CA, else the host's SSL_CERT_FILE).
-export E2E_BUILD_CA=${E2E_BUILD_CA:-${SSL_CERT_FILE:-/dev/null}}
+# Behind a TLS-intercepting proxy the image build needs its CA (E2E_BUILD_CA, else the host's SSL_CERT_FILE); with
+# neither (CI) the build secret is an empty regular file, which the Dockerfile skips.
+: >"$secrets/extra_ca"
+export E2E_BUILD_CA=${E2E_BUILD_CA:-${SSL_CERT_FILE:-$secrets/extra_ca}}
 
 # Shell env wins over any deploy/compose/.env a developer may have, so the run is reproducible.
 export COMPOSE_PROFILES=$variant CATAN_PORT=$port E2E_SECRETS_DIR=$secrets
