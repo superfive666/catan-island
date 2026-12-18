@@ -1,9 +1,13 @@
 package io.github.superfive666.catanisland.ui.game
 
 import io.github.superfive666.catanisland.data.GameFeed
+import io.github.superfive666.catanisland.data.net.BoardState
 import io.github.superfive666.catanisland.data.net.EventType
 import io.github.superfive666.catanisland.data.net.Resource
+import io.github.superfive666.catanisland.data.net.Terrain
 import io.github.superfive666.catanisland.data.net.WsGameState
+import io.github.superfive666.catanisland.ui.game.board.TerrainLook
+import kotlin.math.max
 
 /** One seat's take from a roll: [cards] per resource, in the canonical resource order. */
 data class Grant(val seat: Int, val cards: List<Pair<Resource, Int>>) {
@@ -37,7 +41,50 @@ data class Harvest(
 
     /** Milliseconds of the show left at local monotonic time [nowMs]; 0 once it is over. */
     fun remainingMs(nowMs: Long): Long = (startedAtMs + HARVEST_MS - nowMs).coerceAtLeast(0)
+
+    /** Milliseconds until the show is gone for sure, even on a device whose frames stalled ([harvestStep]). */
+    fun lastsMs(nowMs: Long): Long = remainingMs(nowMs) + HARVEST_STALL_SLACK_MS
 }
+
+/**
+ * The tiles that paid out in [harvest] on [board] (its corners by hex id in [hexCorners]), for the board to light:
+ * the rolled number's tiles without the robber whose resource a seat with a building on a corner actually received.
+ * Read off the server's grants, never re-derived: a tile whose resource ran short (nobody got it) or that has no
+ * building stays dark. A seven lights nothing.
+ */
+fun producingHexes(harvest: Harvest, board: BoardState, hexCorners: List<List<Int>>): Set<Int> {
+    if (harvest.seven) return emptySet()
+    val total = harvest.dice.sum()
+    val owners = board.buildings.groupBy({ it.vertex }, { it.seat })
+    fun paid(hex: Int): Boolean {
+        val resource = TerrainLook.resource(board.terrain.getOrElse(hex) { Terrain.UNKNOWN }) ?: return false
+        if (board.tokens.getOrNull(hex) != total || hex == board.robberHex) return false
+        val seats = hexCorners.getOrNull(hex).orEmpty().flatMap { owners[it].orEmpty() }
+        return seats.any { seat -> harvest.grantOf(seat)?.cards?.any { it.first == resource } == true }
+    }
+    return board.tokens.indices.filter(::paid).toSet()
+}
+
+/**
+ * Where the show's own clock starts, given [wallMs] since the push arrived: [wallMs] itself, so a screen recomposed
+ * mid-show resumes rather than restarts. A first frame that came late (a starved main thread) starts no later than
+ * [HARVEST_STALL_SLACK_MS] before the end, so the tally still gets a readable moment; once the show's time is over
+ * on the wall clock, it does not start at all.
+ */
+fun harvestStart(wallMs: Float): Float = when {
+    wallMs >= HARVEST_MS -> HARVEST_MS.toFloat()
+    else -> wallMs.coerceIn(0f, (HARVEST_MS - HARVEST_STALL_SLACK_MS).toFloat())
+}
+
+/**
+ * The show's clock after a frame [frameMs] long, from [elapsedMs], with [wallMs] since the push. One frame advances it
+ * at most [HARVEST_MAX_FRAME_MS]: a phone that drops frames plays the show slower rather than jumping past the tally.
+ * It never falls more than [HARVEST_STALL_SLACK_MS] behind the wall clock, so the show always ends. At 60 fps neither
+ * bound bites and the show keeps its normal pace.
+ */
+fun harvestStep(elapsedMs: Float, frameMs: Float, wallMs: Float): Float =
+    max(elapsedMs + frameMs.coerceIn(0f, HARVEST_MAX_FRAME_MS), wallMs - HARVEST_STALL_SLACK_MS)
+        .coerceAtMost(HARVEST_MS.toFloat())
 
 /** The roll's production in [state], or null when the push rolled no dice. */
 fun harvestOf(state: WsGameState, receivedAtMs: Long): Harvest? {
@@ -86,6 +133,12 @@ const val HARVEST_STAGGER_MS = 140L
 
 /** The fade-out at the end of [HARVEST_MS]. */
 const val HARVEST_FADE_MS = 300L
+
+/** How far a stalled device's show may run behind the wall clock (see [harvestStep]). */
+const val HARVEST_STALL_SLACK_MS = 1_200L
+
+/** The most one frame moves the show on: about four frames at 60 fps, so ordinary jank never slows it. */
+const val HARVEST_MAX_FRAME_MS = 64f
 
 private const val SEVEN = 7
 private const val SHORTAGE = "shortage"

@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,6 +53,8 @@ import io.github.superfive666.catanisland.ui.common.CommandState
 import io.github.superfive666.catanisland.ui.common.DockButton
 import io.github.superfive666.catanisland.ui.common.ErrorLine
 import io.github.superfive666.catanisland.ui.common.MaterialDialog
+import io.github.superfive666.catanisland.ui.game.board.BoardGeometry
+import io.github.superfive666.catanisland.ui.game.board.HexGlow
 import io.github.superfive666.catanisland.ui.game.board.IslandBoard
 
 /** The island table, bound to its ViewModel. Home keeps the seat; Leave gives it to a bot for good. */
@@ -233,6 +236,7 @@ private fun Stage(state: GameUiState, harvestMs: () -> Float, idle: Boolean, act
                 fitLabel = stringResource(R.string.game_fit),
                 // The island fills the sea's height; the banner and the dice sit in the open water at its corners.
                 modifier = Modifier.fillMaxSize(),
+                glow = rememberHarvestGlow(state.harvest, view, geometry, harvestMs),
             )
             Dice(view.lastDice, state.flash?.takeIf { it.dice != null }?.version, Modifier.fillMaxSize())
             Banner(
@@ -272,6 +276,20 @@ private fun Stage(state: GameUiState, harvestMs: () -> Float, idle: Boolean, act
         }
         if (state.stalled) StallPrompt(actions, Modifier.align(Alignment.Center))
     }
+}
+
+/** The tiles [harvest] paid out on, lit in step with the tally ([harvestGlow]); null when no show runs. */
+@Composable
+private fun rememberHarvestGlow(
+    harvest: Harvest?,
+    view: GameView,
+    geometry: BoardGeometry,
+    harvestMs: () -> Float,
+): HexGlow? {
+    val hexes = remember(harvest?.version, view.board, geometry) {
+        harvest?.let { producingHexes(it, view.board, geometry.hexCorners) }.orEmpty()
+    }
+    return if (hexes.isEmpty()) null else remember(hexes, harvestMs) { HexGlow(hexes) { harvestGlow(harvestMs()) } }
 }
 
 @Composable

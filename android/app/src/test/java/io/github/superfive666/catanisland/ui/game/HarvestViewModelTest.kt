@@ -82,7 +82,7 @@ class HarvestViewModelTest {
         val h = vm.idle { it.harvest != null }.harvest!!
         assertEquals(1, h.grants.size)
         assertEquals(expected, h.grants)
-        main.dispatcher.scheduler.advanceTimeBy(HARVEST_MS + 1)
+        main.dispatcher.scheduler.advanceTimeBy(HARVEST_MS + HARVEST_STALL_SLACK_MS + 1)
         main.dispatcher.scheduler.runCurrent()
         val ended = vm.idle { it.harvest == null }
         assertEquals(Mode.MAIN, ended.table!!.mode)

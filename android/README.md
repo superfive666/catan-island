@@ -159,10 +159,17 @@ built from the push's `dice_rolled` and `produced` events; the hands in the view
   token and name, its cards with counts) dealt 0.14 s apart. All motion ends inside the 1.5 s animation grace. The
   tally then stays readable and fades out at 3 s. Each earning seat's card in the rail gets a "+n" tab in its colour
   as its row is dealt.
+- **Tiles that paid**: with the tally, each tile that paid a seat (the rolled number, not under the robber, its
+  resource actually dealt to a building on a corner) gets a warm wash, a gilt rim and a ring round its number; it
+  flares as the dice land, settles, and fades with the tally. Read off the server's grants, never re-derived. It is
+  drawn on its own layer, so only the glow redraws each frame.
+- **Starved device**: the show's clock moves frame by frame, at most 64 ms a frame and never more than 1.2 s behind
+  the wall clock. A phone that drops frames plays the tally a little slower (it ends by 4.2 s at the latest) instead
+  of jumping past it; at a normal frame rate the pace is exactly the one above.
 - **Shortage**: each resource the shortage rule withheld (two or more seats earned it, the supply could not cover
   them) gets a red line, *Not enough ore in the supply: none dealt*. A seven says *Seven: no harvest, the robber
   moves*; a dry roll *No one collects this roll*.
-- **Skip**: tap the tally (*Tap to skip*) and it and the rail tabs go at once. Choosing a build tool or opening a sheet
+- **Skip**: tap the tally (*Tap to skip*) and it, the rail tabs and the lit tiles go at once. Choosing a build tool or opening a sheet
   (bank, offer, cards) also ends it. A new roll replaces it.
 - **Never in the way**: nothing catches a tap before the dice land; the tally hides while you pick a spot on the board
   (robber, a build) and while a sheet is open; the dock is never locked, so you can act during the show. It does not

@@ -43,8 +43,9 @@ val TouchRadius = 28.dp
 
 /**
  * The island table: terrain, number tokens, ports, pieces in seat colours, the robber, and the legal targets of
- * [pick] highlighted ([selected] strongest). Pinch to zoom (1-3x) and drag to pan; a tap picks the nearest legal
- * target ([onSelect]), never submits: the dock confirms. Purely a function of [board] plus the local viewport.
+ * [pick] highlighted ([selected] strongest), and while a roll's production show runs the tiles that paid out
+ * ([glow], drawn on its own layer). Pinch to zoom (1-3x) and drag to pan; a tap picks the nearest legal target
+ * ([onSelect]), never submits: the dock confirms. Purely a function of [board] plus the local viewport.
  */
 @Composable
 fun IslandBoard(
@@ -56,6 +57,7 @@ fun IslandBoard(
     description: String,
     fitLabel: String,
     modifier: Modifier = Modifier,
+    glow: HexGlow? = null,
 ) {
     var size by remember { mutableStateOf(Size.Zero) }
     var viewport by remember { mutableStateOf(Viewport()) }
@@ -91,6 +93,12 @@ fun IslandBoard(
         ) {
             val projection = BoardProjection(geometry.bounds, this.size, viewport, paddingPx)
             BoardPainter(this, geometry, projection, measurer, art).paint(board, pick, selected)
+        }
+        if (glow != null && glow.hexes.isNotEmpty()) {
+            // Its own layer: the glow's intensity changes every frame of the show, the island under it does not.
+            Canvas(Modifier.fillMaxSize().testTag("board_glow")) {
+                harvestGlow(geometry, BoardProjection(geometry.bounds, this.size, viewport, paddingPx), glow)
+            }
         }
         if (viewport.zoom > 1f) {
             MaterialButton(

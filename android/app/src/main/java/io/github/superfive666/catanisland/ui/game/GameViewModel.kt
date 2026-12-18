@@ -409,12 +409,15 @@ class GameViewModel(
         }
     }
 
-    /** Shows [show] until its time is up (anchored to the push's arrival), replacing any show still running. */
+    /**
+     * Shows [show] until its time is up (anchored to the push's arrival, plus the slack a stalled screen may need to
+     * finish drawing it), replacing any show still running.
+     */
     private fun stage(show: Harvest) {
         harvestEnd?.cancel()
         harvest.value = show
         harvestEnd = viewModelScope.launch {
-            delay(show.remainingMs(monotonicMs()))
+            delay(show.lastsMs(monotonicMs()))
             if (harvest.value?.version == show.version) harvest.value = null
         }
     }

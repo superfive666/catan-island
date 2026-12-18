@@ -1,8 +1,5 @@
 package io.github.superfive666.catanisland.ui.game
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,7 +15,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -43,21 +42,36 @@ import io.github.superfive666.catanisland.ui.theme.CinzelFamily
 
 /**
  * Milliseconds into [harvest]'s show, counted from the push's arrival (so a recomposed screen resumes where the show
- * is, never restarts it); [HARVEST_MS] when no show runs. Bounded: it ends with the show. A reader, not a value: the
- * show reads it in its layers' draw phase, so a running show never recomposes the table each frame.
+ * is, never restarts it); [HARVEST_MS] when no show runs. Advanced frame by frame through [harvestStep], so a starved
+ * main thread slows the show a little instead of skipping the tally; bounded: it ends with the show. A reader, not a
+ * value: the show reads it in its layers' draw phase, so a running show never recomposes the table each frame.
  */
 @Composable
 fun rememberHarvestElapsed(harvest: Harvest?): () -> Float {
     val elapsed = remember(harvest?.version) {
-        val start = harvest?.let { (monotonicNowMs() - it.startedAtMs).coerceIn(0, HARVEST_MS) } ?: HARVEST_MS
-        Animatable(start.toFloat())
+        mutableFloatStateOf(harvest?.let { harvestStart(wallMsOf(it)) } ?: HARVEST_MS.toFloat())
     }
     LaunchedEffect(harvest?.version) {
         if (harvest == null) return@LaunchedEffect
-        val left = (HARVEST_MS - elapsed.value).toInt().coerceAtLeast(0)
-        elapsed.animateTo(HARVEST_MS.toFloat(), tween(left, easing = LinearEasing))
+        var last = withFrameMillis { it }
+        while (elapsed.floatValue < HARVEST_MS) {
+            val now = withFrameMillis { it }
+            elapsed.floatValue = harvestStep(elapsed.floatValue, (now - last).toFloat(), wallMsOf(harvest))
+            last = now
+        }
     }
-    return { elapsed.value }
+    return { elapsed.floatValue }
+}
+
+private fun wallMsOf(harvest: Harvest): Float = (monotonicNowMs() - harvest.startedAtMs).toFloat()
+
+/**
+ * How brightly the board lights the tiles that paid out, [elapsedMs] into the show: up as the dice land with the
+ * tally, a short flare that settles, and down with the tally's fade. 0 outside the show.
+ */
+fun harvestGlow(elapsedMs: Float): Float {
+    val settle = 1f - GLOW_SETTLE * ramp(elapsedMs, HARVEST_DEAL_MS + APPEAR_MS, GLOW_SETTLE_MS)
+    return ramp(elapsedMs, HARVEST_DEAL_MS.toFloat(), APPEAR_MS) * fadeOut(elapsedMs) * settle
 }
 
 /** True while [elapsedMs] lies in [start, [HARVEST_MS]); recomposes only when that flips. */
@@ -234,6 +248,8 @@ private fun fadeOut(t: Float): Float = ((HARVEST_MS - t) / HARVEST_FADE_MS).coer
 private fun ramp(t: Float, start: Float, length: Float): Float = ((t - start) / length).coerceIn(0f, 1f)
 
 private const val APPEAR_MS = 160f
+private const val GLOW_SETTLE = 0.3f
+private const val GLOW_SETTLE_MS = 420f
 private const val DEAL_MS = 220f
 private const val DROP_PX = 18f
 private val PANEL_MAX_WIDTH = 260.dp

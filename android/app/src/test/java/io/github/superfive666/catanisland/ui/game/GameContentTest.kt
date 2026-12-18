@@ -431,6 +431,8 @@ class GameContentTest {
         compose.onNodeWithTag("player_3_harvest").assertTextIs("+2")
         compose.onNodeWithTag("player_2_harvest").assertTextIs("+1")
         compose.onNodeWithTag("player_0_harvest").assertDoesNotExist()
+        // The tiles that paid out are lit on the board, on their own layer.
+        compose.onNodeWithTag("board_glow").assertExists()
         // The dock is never locked by the show.
         compose.onNodeWithTag("dock_end_turn").assertIsEnabled()
 
@@ -440,6 +442,7 @@ class GameContentTest {
         compose.mainClock.advanceTimeByFrame()
         compose.onNodeWithTag("harvest").assertDoesNotExist()
         compose.onNodeWithTag("player_3_harvest").assertDoesNotExist()
+        compose.onNodeWithTag("board_glow").assertDoesNotExist()
         compose.mainClock.autoAdvance = true
     }
 
