@@ -191,7 +191,7 @@ private fun Badge(@StringRes text: Int, tag: String) {
 fun Banner(view: GameView, table: Table, clock: ServerClock?, modifier: Modifier = Modifier) {
     MaterialPanel(
         Material.WALNUT,
-        modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        modifier.testTag("game_banner").semantics { liveRegion = LiveRegionMode.Polite },
         shape = RoundedCornerShape(12.dp),
         rim = true,
     ) {

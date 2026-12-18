@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -433,6 +434,10 @@ class GameContentTest {
         compose.onNodeWithTag("player_0_harvest").assertDoesNotExist()
         // The tiles that paid out are lit on the board, on their own layer.
         compose.onNodeWithTag("board_glow").assertExists()
+        // On the narrow sea of the smallest phone the tally sits below the banner: the countdown stays readable.
+        val banner = compose.onNodeWithTag("game_banner").getUnclippedBoundsInRoot()
+        val tally = compose.onNodeWithTag("harvest").getUnclippedBoundsInRoot()
+        assertTrue("tally top ${tally.top} over the banner's bottom ${banner.bottom}", tally.top >= banner.bottom)
         // The dock is never locked by the show.
         compose.onNodeWithTag("dock_end_turn").assertIsEnabled()
 

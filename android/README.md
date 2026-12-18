@@ -155,7 +155,8 @@ Every main-phase roll (ours, another human's, a bot's, a seven, a roll nobody co
 built from the push's `dice_rolled` and `produced` events; the hands in the view already hold the cards.
 
 - **Timing**, from the push's arrival: the dice throw (1.15 s); as they settle (0.86 s) a parchment tally fades in over
-  the island's middle with *You rolled 8* / *Bot 2 rolled 8*, then one row per earning seat in turn order (its seat
+  the island's middle (on a sea too narrow to centre it clear of the status banner, centred in the water below the
+  banner, so the countdown is never covered) with *You rolled 8* / *Bot 2 rolled 8*, then one row per earning seat in turn order (its seat
   token and name, its cards with counts) dealt 0.14 s apart. All motion ends inside the 1.5 s animation grace. The
   tally then stays readable and fades out at 3 s. Each earning seat's card in the rail gets a "+n" tab in its colour
   as its row is dealt.

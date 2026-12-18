@@ -22,12 +22,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -224,6 +227,7 @@ private fun Stage(state: GameUiState, harvestMs: () -> Float, idle: Boolean, act
     val view = state.view
     val geometry = state.geometry
     val table = state.table
+    var bannerHeightPx by remember { mutableIntStateOf(0) }
     Box(Modifier.fillMaxSize()) {
         if (view != null && geometry != null && table != null) {
             IslandBoard(
@@ -243,7 +247,11 @@ private fun Stage(state: GameUiState, harvestMs: () -> Float, idle: Boolean, act
                 view,
                 table,
                 state.clock,
-                Modifier.align(Alignment.TopStart).padding(6.dp).width(BANNER_WIDTH),
+                Modifier
+                    .align(Alignment.TopStart)
+                    .padding(6.dp)
+                    .width(BANNER_WIDTH)
+                    .onSizeChanged { bannerHeightPx = it.height },
             )
             // Event notices in the open water of the bottom-right corner, clear of the pennants on the west coast;
             // a trade offer stays at the bottom left.
@@ -253,7 +261,17 @@ private fun Stage(state: GameUiState, harvestMs: () -> Float, idle: Boolean, act
             // The roll's production over the island's middle, after the dice; never while a sheet is open or while
             // the player picks a spot on the board (the rail still marks who collected).
             if (state.sheet == null && table.pick == Pick.None) {
-                HarvestShow(view, state.harvest, harvestMs, actions.skipHarvest, Modifier.align(Alignment.Center))
+                val bannerBottom = with(LocalDensity.current) { bannerHeightPx.toDp() } + 6.dp
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    // Centred over the island when that leaves the banner clear; on a narrow sea, centred in the water
+                    // below the banner, so a two- or three-line status never has its countdown covered.
+                    val clear = (maxWidth - HarvestPanelMaxWidth) / 2 >= BANNER_WIDTH + 12.dp
+                    val top = if (clear) 6.dp else bannerBottom + 6.dp
+                    Box(Modifier.fillMaxSize().padding(start = 6.dp, top = top, end = 6.dp, bottom = 6.dp)) {
+                        val centre = Modifier.align(Alignment.Center)
+                        HarvestShow(view, state.harvest, harvestMs, actions.skipHarvest, centre)
+                    }
+                }
             }
             if (state.sheet == null) {
                 Box(Modifier.align(Alignment.BottomStart).padding(6.dp).widthIn(max = BANNER_WIDTH + 24.dp)) {

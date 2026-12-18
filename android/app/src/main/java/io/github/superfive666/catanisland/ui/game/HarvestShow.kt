@@ -102,7 +102,7 @@ fun HarvestShow(
     MaterialPanel(
         Material.PARCHMENT,
         modifier
-            .widthIn(max = PANEL_MAX_WIDTH)
+            .widthIn(max = HarvestPanelMaxWidth)
             .graphicsLayer {
                 val t = elapsedMs()
                 alpha = ramp(t, HARVEST_DEAL_MS.toFloat(), APPEAR_MS) * fadeOut(t)
@@ -238,6 +238,9 @@ fun HarvestBadge(grant: Grant, index: Int, version: Int, elapsedMs: () -> Float,
     )
 }
 
+/** The tally's widest: the table lays it out clear of the status banner within this. */
+val HarvestPanelMaxWidth = 260.dp
+
 /** When the [index]th grant starts dropping in, in ms from the push. */
 private fun dealtAt(index: Int): Float = (HARVEST_DEAL_MS + index * HARVEST_STAGGER_MS).toFloat()
 
@@ -252,7 +255,6 @@ private const val GLOW_SETTLE = 0.3f
 private const val GLOW_SETTLE_MS = 420f
 private const val DEAL_MS = 220f
 private const val DROP_PX = 18f
-private val PANEL_MAX_WIDTH = 260.dp
 private val NAME_WIDTH = 58.dp
 private val CARD_WIDTH = 24.dp
 private val BADGE_SHAPE = RoundedCornerShape(6.dp)
