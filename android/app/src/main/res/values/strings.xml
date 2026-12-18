@@ -441,6 +441,7 @@
     <string name="credit_use_dusk_sky">Dusk sky</string>
     <string name="credit_change_cropped">Cropped and scaled</string>
     <string name="credit_change_cropped_card">Cropped and scaled to 640×800</string>
+    <string name="credit_change_graded_card">Cropped, scaled to 640×800 and colour-graded</string>
     <string name="credit_change_font">Unmodified; licence text bundled with the app</string>
     <string name="credit_change_baked">Lighting baked from its normal map, scaled</string>
     <string name="credit_change_baked_recoloured">Lighting baked from its normal map, scaled, recoloured</string>

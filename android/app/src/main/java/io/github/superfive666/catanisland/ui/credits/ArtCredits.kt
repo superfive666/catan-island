@@ -38,6 +38,7 @@ data class Credit(
 object ArtCredits {
     private val CROPPED = R.string.credit_change_cropped
     private val CROPPED_CARD = R.string.credit_change_cropped_card
+    private val GRADED_CARD = R.string.credit_change_graded_card
     private val BAKED = R.string.credit_change_baked
     private val RECOLOURED = R.string.credit_change_baked_recoloured
 
@@ -48,7 +49,7 @@ object ArtCredits {
             "Jazzmaster1997",
             "https://commons.wikimedia.org/wiki/File:Ripe_wheat_ears.jpg",
             License.CC_BY_4,
-            CROPPED_CARD,
+            GRADED_CARD,
         ),
         Credit(
             R.string.credit_use_ore_card,
@@ -68,19 +69,21 @@ object ArtCredits {
         ),
         Credit(
             R.string.credit_use_lumber_card,
-            "Log pile (Unsplash)",
-            "Patrick Tomasso",
-            "https://commons.wikimedia.org/wiki/File:Log_pile_(Unsplash).jpg",
+            "Stack of spruce logs near Wernigerode, Germany – front view C (portrait)",
+            "Profpcde",
+            "https://commons.wikimedia.org/wiki/File:Stack_of_spruce_logs_near_Wernigerode,_Germany_" +
+                "%E2%80%93_front_view_C_(portrait).jpg",
             License.CC0,
-            CROPPED,
+            GRADED_CARD,
         ),
         Credit(
             R.string.credit_use_brick_card,
-            "Bricks storage",
-            "Artur Andrzej",
-            "https://commons.wikimedia.org/wiki/File:Bricks_storage.JPG",
+            "Red Bricks Stack on Sidewalk of Lane 212, Section 5, Minsheng East Road, Taipei 20160829",
+            "玄史生",
+            "https://commons.wikimedia.org/wiki/File:Red_Bricks_Stack_on_Sidewalk_of_Lane_212,_Section_5," +
+                "_Minsheng_East_Road,_Taipei_20160829.jpg",
             License.CC0,
-            CROPPED,
+            GRADED_CARD,
         ),
         Credit(
             R.string.credit_use_wool_card,
@@ -88,23 +91,23 @@ object ArtCredits {
             "Straktur",
             "https://commons.wikimedia.org/wiki/File:Sheep_on_Pasture_in_Voigtland,_Germany.jpg",
             License.PUBLIC_DOMAIN,
-            CROPPED,
+            GRADED_CARD,
         ),
         Credit(
             R.string.credit_use_forest,
-            "Moss002",
-            "ambientCG (Lennart Demes)",
-            "https://ambientcg.com/view?id=Moss002",
+            "Pine Bark",
+            "Dimitrios Savva",
+            "https://polyhaven.com/a/pine_bark",
             License.CC0,
-            BAKED,
+            RECOLOURED,
         ),
         Credit(
             R.string.credit_use_pasture,
-            "Grass004",
+            "Grass005",
             "ambientCG (Lennart Demes)",
-            "https://ambientcg.com/view?id=Grass004",
+            "https://ambientcg.com/view?id=Grass005",
             License.CC0,
-            BAKED,
+            RECOLOURED,
         ),
         Credit(
             R.string.credit_use_fields,
@@ -116,9 +119,9 @@ object ArtCredits {
         ),
         Credit(
             R.string.credit_use_hills,
-            "Red Laterite Soil Stones",
-            "Amal Kumar",
-            "https://polyhaven.com/a/red_laterite_soil_stones",
+            "Large Red Bricks",
+            "Rob Tuytel",
+            "https://polyhaven.com/a/large_red_bricks",
             License.CC0,
             RECOLOURED,
         ),
@@ -128,7 +131,7 @@ object ArtCredits {
             "Rob Tuytel",
             "https://polyhaven.com/a/aerial_rocks_02",
             License.CC0,
-            BAKED,
+            RECOLOURED,
         ),
         Credit(
             R.string.credit_use_desert,

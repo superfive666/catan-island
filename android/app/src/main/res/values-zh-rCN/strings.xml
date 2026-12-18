@@ -422,6 +422,7 @@
     <string name="credit_use_dusk_sky">黄昏的天空</string>
     <string name="credit_change_cropped">裁剪并缩放</string>
     <string name="credit_change_cropped_card">裁剪并缩放至 640×800</string>
+    <string name="credit_change_graded_card">裁剪、缩放至 640×800 并调色</string>
     <string name="credit_change_font">未修改；许可证全文随应用附带</string>
     <string name="credit_change_baked">由法线贴图烘焙光照，并缩放</string>
     <string name="credit_change_baked_recoloured">由法线贴图烘焙光照，缩放并重新着色</string>
