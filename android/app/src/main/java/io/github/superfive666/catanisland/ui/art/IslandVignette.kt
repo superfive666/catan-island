@@ -81,11 +81,11 @@ fun IslandVignette(modifier: Modifier = Modifier) {
             val top = corners(c, TILE).map(::project)
             val anchor = project(c) - Offset(r, r)
             if (image != null) {
-                // The same look as the table: forest as a deep canopy, pasture as a bright meadow.
+                // The same scale as the table, so a terrain looks alike on the home screen and in a game.
                 val terrain = terrainOf(asset)
                 val span = r * TerrainLook.span(terrain)
                 textured(image, side, anchor, span, SideShade)
-                textured(image, top, anchor, span, TerrainLook.filter(terrain))
+                textured(image, top, anchor, span)
             }
             val topPath = Path().also { addPolygon(it, top) }
             drawPath(

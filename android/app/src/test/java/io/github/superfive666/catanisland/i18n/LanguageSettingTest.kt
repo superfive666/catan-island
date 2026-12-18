@@ -30,6 +30,7 @@ import io.github.superfive666.catanisland.data.PrefsSettingsStore
 import io.github.superfive666.catanisland.testing.FakeServer
 import io.github.superfive666.catanisland.testing.MemorySessionStore
 import io.github.superfive666.catanisland.ui.AppRoot
+import io.github.superfive666.catanisland.ui.WRITE_REPLY_LAG_MS
 import io.github.superfive666.catanisland.ui.theme.CatIslandTheme
 import io.github.superfive666.catanisland.ui.waitFor
 import kotlinx.coroutines.launch
@@ -114,6 +115,7 @@ class LanguageSettingTest {
     @Test
     fun fromSettings_chineseRewordsTheWholeApp_andIsKept() {
         val store = MemorySettingsStore()
+        server.writeReplyDelayMs = WRITE_REPLY_LAG_MS
         server.start()
         val app = AppContainer(server.url, MemorySessionStore(), language = LanguageSetting(store))
         container = app

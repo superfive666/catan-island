@@ -19,14 +19,18 @@ object IslandPalette {
     val Robber = Color(0xFF26232E)
     val Pier = Color(0xFF8D6E4A)
 
-    /** Terrain fill. */
+    /**
+     * Terrain fill, matching the graded photos (research/assets/05-art, tools/process.py): timber brown, brick red,
+     * meadow green, cold rock grey, wheat gold, pale sand. Lightness climbs in the same order as the photos (timber
+     * darkest, sand lightest), so the fills stay apart in greyscale and to red-green colour-blind players too.
+     */
     fun terrain(t: Terrain): Color = when (t) {
-        Terrain.HILLS -> Color(0xFFC8643B)
-        Terrain.FOREST -> Color(0xFF2F6B3A)
-        Terrain.PASTURE -> Color(0xFF8CC35A)
+        Terrain.HILLS -> Color(0xFFB8432B)
+        Terrain.FOREST -> Color(0xFF5C3B20)
+        Terrain.PASTURE -> Color(0xFF6FAA30)
         Terrain.FIELDS -> Color(0xFFE3B841)
-        Terrain.MOUNTAINS -> Color(0xFF8A8F98)
-        Terrain.DESERT -> Color(0xFFE8D7A8)
+        Terrain.MOUNTAINS -> Color(0xFFA3AAB4)
+        Terrain.DESERT -> Color(0xFFEADCB8)
         Terrain.UNKNOWN -> Color(0xFFB0B0B0)
     }
 

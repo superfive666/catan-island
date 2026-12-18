@@ -75,6 +75,14 @@ class FakeServer(
     @Volatile
     var currentRoomDelayMs = 0L
 
+    /**
+     * Delays the answer to every write (POST, PATCH, DELETE), as on a slow network. The write applies and its pushes
+     * go out at once, as on the real server, so the client sees the new state over the socket before its own command
+     * completes.
+     */
+    @Volatile
+    var writeReplyDelayMs = 0L
+
     /** While true, WebSocket upgrades fail (503): the realtime channel is down, REST still answers. */
     @Volatile
     var realtimeDown = false
@@ -92,7 +100,7 @@ class FakeServer(
         web.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse = synchronized(lock) {
                 calls += "${request.method} ${request.requestUrl!!.encodedPath}"
-                route(request)
+                route(request).also { if (request.method in WRITES) it.lagHeaders(writeReplyDelayMs) }
             }
         }
         web.start()
@@ -468,8 +476,14 @@ class FakeServer(
         request.body.readUtf8().takeIf { it.isNotBlank() }?.let { Wire.json.parseToJsonElement(it).jsonObject }
             ?: JsonObject(emptyMap())
 
+    /** Delays this answer's headers by [ms] more, on top of any delay its route set (e.g. [logoutDelayMs]). */
+    private fun MockResponse.lagHeaders(ms: Long) {
+        if (ms > 0) setHeadersDelay(getHeadersDelay(TimeUnit.MILLISECONDS) + ms, TimeUnit.MILLISECONDS)
+    }
+
     companion object {
         private const val GOING_AWAY = 1001
+        private val WRITES = setOf("POST", "PATCH", "DELETE")
         private const val DEFAULT_TURN_SECONDS = 60
         private const val NOW = "2026-12-17T08:00:00Z"
 

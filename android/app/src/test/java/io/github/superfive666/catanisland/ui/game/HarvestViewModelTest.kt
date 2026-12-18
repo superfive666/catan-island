@@ -66,7 +66,7 @@ class HarvestViewModelTest {
         assertEquals(Mode.MAIN, shown.table!!.mode)
 
         vm.skipHarvest()
-        val skipped = vm.state.value
+        val skipped = await(vm.state) { it.harvest == null }
         assertNull(skipped.harvest)
         assertEquals(shown.view, skipped.view)
         assertEquals(Mode.MAIN, skipped.table!!.mode)
@@ -139,7 +139,8 @@ class HarvestViewModelTest {
         vm.rollFor(totalWhere { it.isNotEmpty() })
         vm.idle { it.harvest != null }
         vm.openSheet(Sheet.CARDS)
-        assertNull(vm.state.value.harvest)
+        await(vm.state) { it.harvest == null }
+        Unit
     }
 
     @Test

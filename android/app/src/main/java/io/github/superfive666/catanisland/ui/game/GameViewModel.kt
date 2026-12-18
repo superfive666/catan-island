@@ -148,7 +148,7 @@ class GameViewModel(
             }
             else -> null
         } ?: return
-        act(action) { it.copy(selection = null, tool = null) }
+        act(action) { it.copy(tool = null) }
     }
 
     /** Moves the robber to the picked hex, stealing from [victim] (-1 when the hex has no eligible victim). */
@@ -321,8 +321,20 @@ class GameViewModel(
     /** Clears the shown error. */
     fun clearError() = runner.clearError()
 
-    private fun act(action: Action, after: (Composing) -> Composing = { it.copy(selection = null) }) =
-        runner.run({ repo.act(action) }, onSuccess = { local.update(after) })
+    /**
+     * Sends [action]; once the server accepts it, [after] tidies what the player was composing and the pick the
+     * action used is dropped. The server pushes the new state before it answers, so the player may already have
+     * picked the next spot from that push: a pick made since sending survives the answer, with its build tool.
+     */
+    private fun act(action: Action, after: (Composing) -> Composing = { it }) {
+        val sent = local.value.selection
+        runner.run({ repo.act(action) }, onSuccess = {
+            local.update { c ->
+                val newer = c.selection?.takeIf { it != sent }
+                if (newer != null) after(c).copy(selection = newer, tool = c.tool) else after(c).copy(selection = null)
+            }
+        })
+    }
 
     // ---- rendering ----
 

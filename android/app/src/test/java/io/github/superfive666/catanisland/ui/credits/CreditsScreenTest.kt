@@ -27,13 +27,14 @@ class CreditsScreenTest {
         compose.onNodeWithTag("credit_0_work").assertTextIs("“Ripe wheat ears” by Jazzmaster1997")
         compose.onNodeWithTag("credit_0_license")
             .assertTextIs("Licence: CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/")
-        compose.onNodeWithTag("credit_0_changes").assertTextIs("Changes: Cropped and scaled to 640×800")
+        compose.onNodeWithTag("credit_0_changes").assertTextIs("Changes: Cropped, scaled to 640×800 and colour-graded")
         compose.onNodeWithTag(
             "credit_0_source",
         ).assertTextIs("https://commons.wikimedia.org/wiki/File:Ripe_wheat_ears.jpg")
         compose.onNodeWithTag("credit_1_work").assertTextIs("“Nanisivik Ore” by Mike Beauregard")
         compose.onNodeWithTag("credit_1_license")
             .assertTextIs("Licence: CC BY 2.0 — https://creativecommons.org/licenses/by/2.0/")
+        compose.onNodeWithTag("credit_1_changes").assertTextIs("Changes: Cropped and scaled to 640×800")
         compose.onNodeWithTag("credits_back").performClick()
         assertTrue(back)
     }

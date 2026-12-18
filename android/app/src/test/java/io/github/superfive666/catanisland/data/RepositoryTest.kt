@@ -226,6 +226,22 @@ class RepositoryTest {
         assertEquals(room.number, c.repo.roomGame.value.room?.number)
     }
 
+    /** The server pushes before it answers: a room.closed can land between an owner action's push and its answer. */
+    @Test
+    fun anOwnerActionsLateAnswer_neverRevivesARoomThatClosedMeanwhile() = runBlocking<Unit> {
+        val c = client()
+        c.signIn("ada")
+        await(c.repo.connection) { it == ConnectionState.Connected }
+        val number = c.repo.createRoom(CreateRoomRequest()).number
+        server.writeReplyDelayMs = 500
+        val add = c.scope.launch { c.repo.addBot() }
+        await(c.repo.roomGame) { rg -> rg.room?.seats?.any { it.kind == SeatKind.BOT } == true } // the push
+        server.closeRoom(number, "idle")
+        await(c.repo.roomGame) { it.room == null }
+        add.join() // the answer, still holding the open room with its bot
+        assertNull(c.repo.roomGame.value.room)
+    }
+
     private suspend fun waitUntil(condition: () -> Boolean) = withTimeout(2_000) {
         while (!condition()) delay(10)
     }

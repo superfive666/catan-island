@@ -42,6 +42,7 @@ class AppFlowTest {
 
     @Before
     fun setUp() {
+        server.writeReplyDelayMs = WRITE_REPLY_LAG_MS
         server.start()
         container = AppContainer(server.url, MemorySessionStore())
         compose.setContent { CatIslandTheme { AppRoot(container) } }
@@ -83,13 +84,13 @@ class AppFlowTest {
         server.joinAs("bob", number)
         compose.waitFor(hasTestTag("seat_1_name") and hasText("bob"))
 
-        compose.onNodeWithTag("lobby_add_bot").performScrollTo().performClick()
+        compose.tapWhenEnabled("lobby_add_bot", scroll = true)
         compose.waitFor(hasTestTag("seat_2_name") and hasText("Bot 3"))
         compose.onNodeWithTag("lobby_add_bot").assertIsNotEnabled() // no empty seat left
-        compose.onNodeWithTag("seat_2_remove").performClick()
+        compose.tapWhenEnabled("seat_2_remove") // the add-bot answer may still be on its way
         compose.waitFor(hasTestTag("seat_2_name") and hasText("Open seat"))
 
-        compose.onNodeWithTag("lobby_start").performScrollTo().performClick()
+        compose.tapWhenEnabled("lobby_start", scroll = true)
         compose.waitFor(hasTestTag("game_status"))
 
         server.closeRoom(number, "idle")
