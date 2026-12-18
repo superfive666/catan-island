@@ -13,10 +13,13 @@ project=catan-e2e-$variant
 secrets=$(mktemp -d "${TMPDIR:-/tmp}/catan-e2e-secrets.XXXXXX")
 port=${E2E_PORT:-$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')}
 
-# Behind a TLS-intercepting proxy the image build needs its CA (E2E_BUILD_CA, else the host's SSL_CERT_FILE); with
-# neither (CI) the build secret is an empty regular file, which the Dockerfile skips.
-: >"$secrets/extra_ca"
-export E2E_BUILD_CA=${E2E_BUILD_CA:-${SSL_CERT_FILE:-$secrets/extra_ca}}
+# Behind a TLS-intercepting proxy the image build needs its CA (E2E_BUILD_CA, else the host's SSL_CERT_FILE). It goes
+# to the build as an environment secret: compose builds through bake, which refuses to read a secret file outside
+# the build context without an extra fs entitlement. Empty (CI) means no CA, which the Dockerfile skips.
+ca_file=${E2E_BUILD_CA:-${SSL_CERT_FILE:-}}
+E2E_BUILD_CA_PEM=""
+if [ -n "$ca_file" ]; then E2E_BUILD_CA_PEM=$(cat "$ca_file"); fi
+export E2E_BUILD_CA_PEM
 
 # Shell env wins over any deploy/compose/.env a developer may have, so the run is reproducible.
 export COMPOSE_PROFILES=$variant CATAN_PORT=$port E2E_SECRETS_DIR=$secrets
