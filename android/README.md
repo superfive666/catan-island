@@ -196,6 +196,34 @@ third-party audio; research/assets/06-sound/CREDITS.md): 9 mono Ogg Opus files i
   would need its own cleartext and pinning rules, while debug builds, `make live-smoke` and the e2e suite (which
   drives the server directly) never needed one.
 
+## Languages
+
+English and Simplified Chinese. Every word a player reads is a string resource: English in `res/values`, Chinese in
+`res/values-zh-rCN`, with the terms of [docs/GLOSSARY.md](../docs/GLOSSARY.md) (each tied to its GAME-RULES concept;
+change a term there first). Proper names stay as they are: CatIsland, nicknames, the server's bot names
+(*Bot 1*), licence names, artwork titles and authors. The server never sends player-facing text (error codes and
+event types only), so nothing on the wire needs translating.
+
+- **The choice**: *Settings* → Language: *System* / *English* / *简体中文* (each language named in its own words).
+  *System* follows the phone: Chinese on any Simplified-Chinese locale, English for every other language. The default
+  is *System*; the choice is kept in the app's private preferences next to the sound switch.
+- **At once, no restart**: `ProvideLanguage` (in `AppRoot`) gives the UI a `LocalContext` whose resources carry the
+  chosen locale and a matching `LocalConfiguration`. The context underneath is still the activity, so sharing and
+  sign-in work, and the tree keeps its shape, so a switch keeps every remembered state and the game's socket.
+- **Packaging**: `resourceConfigurations` keeps only `en` and `zh-rCN` from the libraries (a third language would mix
+  into Material's own strings), and `bundle.language.enableSplit = false`, because an in-app switch needs every
+  language on the device (lint's `AppBundleLocaleChanges`).
+- **Adding a string**: put it in both files. Counted phrases are `<plurals>`; Chinese has only `other`. Lists join
+  with `list_separator` (`, ` / `、`). Placeholders are positional (`%1$s`), so a translation may reorder them.
+- **Guards in `make check`**: lint's `MissingTranslation` and `StringFormat*` checks (warnings are errors);
+  `StringResourcesTest` (same keys and placeholders, Chinese plurals have `other`, nothing left over, no Chinese in
+  the English file); `HardcodedTextTest`, which fails on any string literal under `ui/` that reads as text rather
+  than a test tag or key. A literal that is truly not text (the medal's Roman numeral) says why on its line with
+  `// i18n-exempt: <reason>`; previews (after a file's first `@Preview`) and the credits table are not scanned.
+- **Adding a language**: a `values-<locale>` file, an `AppLanguage` entry and its button label, the locale in
+  `resourceConfigurations`, and a column in the glossary; `StringResourcesTest` reads the Chinese file today and would
+  take the new one the same way.
+
 ## Tests
 
 `make check` runs everything on the JVM, no emulator needed:
@@ -247,6 +275,12 @@ third-party audio; research/assets/06-sound/CREDITS.md): 9 mono Ogg Opus files i
   whole app on the 667 x 375 dp floor: Home → Settings → Off (released, persisted), a muted button press makes no
   call, the choice is kept, On answers with a tick. `NavigationTest` and `CreditsScreenTest` cover the entry and the
   sound credit.
+- **Languages.** `LanguageSettingTest`: a fresh install follows the phone (and so does an unknown stored tag); each of
+  *System* / *English* / *简体中文* survives a restart in real SharedPreferences; switching rewords a string and a
+  plural at once while a remembered counter keeps its value, on an English phone and on a Chinese one (where *System*
+  is Chinese and *English* still wins); and through the whole app: Home → Settings → 简体中文 rewords the settings and
+  home screens and is stored, *English* switches back. `StringResourcesTest` and `HardcodedTextTest` are the
+  completeness and no-hardcoded-text guards (*Languages* above).
 
 ## Run it against a local server
 
@@ -305,7 +339,16 @@ third-party audio; research/assets/06-sound/CREDITS.md): 9 mono Ogg Opus files i
    player is created; *On* creates it and the tick plays (39 ms later). The focus stack never holds the app. Read
    the evidence with `adb shell dumpsys audio | grep -E "new player|player piid|releasing"` (event log) and the
    `Audio Focus stack entries` section.
-11. Restart the app: the saved session and your room come back without signing in. *Profile* shows the record and
+11. Chinese (verified on the `catan-island` landscape AVD, API 35, on the 667 x 375 dp floor, `wm size 1922x1080`,
+   `wm density 461`, against `CATAN_SETUP_TIMEOUT=5s CATAN_BOT_DELAY=400ms make dev`, a fresh install on an English
+   phone). *Settings* → *简体中文* rewords the settings card at once; *English* and back again likewise; relaunching
+   keeps the choice. In Chinese, with nothing clipped or ellipsized: home, the create form, the lobby with the turn
+   timer tiers (快速 · 标准 · 宽松 · 长考), the setup banner (*开局 · 第 1/2 轮*), the player rail (*2 分*, *手牌 4 · 发展卡 0*),
+   *掷骰子*, the production show (*你掷出 6 点*, a row per seat, "+n" tabs, *点一下跳过*), a seven and the robber,
+   the build menu (*资源不足*, *剩 24*), the bank and offer sheets, and the credits. Drive it with
+   `uiautomator dump` + `input tap` on the Chinese labels; tap by coordinates right after a roll, or the 60 s turn
+   clock (and the 20 s robber clock) runs out while the dump is taken.
+12. Restart the app: the saved session and your room come back without signing in. *Profile* shows the record and
    renames you; *Sign out* revokes the session.
 
 Google sign-in appears only when the server has `CATAN_OIDC_CLIENT_IDS` configured (docs/DEPLOYMENT.md); the app
@@ -315,4 +358,5 @@ Status (v0.1.0): data layer, login, home, lobby, profile, the navigation shell a
 board, snake draft, roll, production, discard, robber, building, bank and player trades (offer, answers, counters,
 confirm), development cards, end turn, countdowns, reconnect, and the results. A settings screen (server URL in
 debug builds) is not in v0.1.0 (docs/WORKPACKAGES.md, v0.1.0 release status); after it, WP7 added sound effects and
-a settings screen with the sound switch only (the server URL stays a build property, see *Sound* above).
+a settings screen with the sound switch only (the server URL stays a build property, see *Sound* above), and WP8
+Simplified Chinese with a language choice on that screen (*Languages* above).

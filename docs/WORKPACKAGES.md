@@ -139,7 +139,8 @@ Each is a deliberate cut, not an open bug; none blocks the v0.1.0 APK or server.
 - **Settings screen** in the app (debug server URL override).
 - **PNG app icons / social card** for the landing page, and a recorded Lighthouse run.
 - **Bot-initiated trade offers and bot counter-offers** (docs/GAME-RULES.md §12).
-- **In-game chat**, localisation (English only), spectators, replays for players, and ranked or matchmaking play.
+- **In-game chat**, localisation (English only; Simplified Chinese came after v0.1.0, WP8), spectators, replays for
+  players, and ranked or matchmaking play.
 
 ## After v0.1.0
 
@@ -218,3 +219,35 @@ audio call is made. The debug server URL stays a build property rather than a se
 - Emulator smoke with sound on and off against `make dev`, no crash, read from `dumpsys audio` (android/README.md).
 - Credits: `research/assets/06-sound/CREDITS.md` (method, format, sizes, SHA-256 per file); the app's credits page
   says where the sounds come from.
+
+### WP8 — i18n · branch `feat/i18n`
+
+The app spoke English only; the owner and many players read Chinese, and asked to switch the game's language.
+
+**Owns:** `android/**` only (no contract or server change: the server sends error codes and event types, never
+player-facing text), the new `docs/GLOSSARY.md` (linked from the root `README.md`), the localisation line above, plus this entry. The landing page
+stays English (out of scope).
+**Builds:** Simplified Chinese next to English. Every player-facing string is a resource: the few left in code (the
+credits' "what it is" and "what we changed", a licence label, a resource chip's spoken count, list separators, a
+card count) moved to `values/strings.xml`; `values-zh-rCN/strings.xml` translates all of it (Chinese plurals carry
+only `other`) in the words of `docs/GLOSSARY.md`, which ties every term to its GAME-RULES concept. Proper names
+(CatIsland, nicknames, the server's bot names, licence names, artwork titles and authors) stay as they are. A
+language choice on the settings screen: *System* (the phone's language: Chinese on a Chinese phone, English
+otherwise) / *English* / *简体中文*, each language named in its own words. It applies at once without restarting
+the activity (a Compose-level locale override of `LocalContext`'s resources and `LocalConfiguration`, so remembered
+state and the socket survive), is kept in the app's private preferences, and defaults to *System*. The APK keeps
+only `en` and `zh-rCN` library resources, and a Play bundle does not split languages off (an in-app switch needs
+them all on the device). The banner's turn pace now gives way to the countdown, so the clock never clips in a
+longer language.
+**Definition of done**
+- `make -C android check STRICT=1` green, then the root `make check`.
+- JVM tests: the choice's three states, persisted in real SharedPreferences across a restart and applied at once
+  with remembered state kept, on an English and a Chinese phone, and through the whole app from the settings screen
+  (`LanguageSettingTest`); completeness: every translatable key in Chinese with the same placeholders, plurals with
+  `other`, no leftovers, no Chinese in the English file (`StringResourcesTest`, besides lint's
+  `MissingTranslation`).
+- Against hardcoded text coming back: `HardcodedTextTest` fails `make check` on any string literal under `ui/` that
+  reads as text rather than a tag (marked exceptions carry `// i18n-exempt: <reason>`).
+- Emulator smoke in Chinese on the 667 x 375 dp floor against `make dev`: settings, home, create, lobby, setup,
+  roll, production show, a seven and the robber, build menu, bank, offer and credits, no crash, nothing clipped
+  (android/README.md).
