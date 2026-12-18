@@ -17,7 +17,6 @@ import io.github.superfive666.catanisland.data.net.RoomStatus
 import io.github.superfive666.catanisland.data.net.Session
 import io.github.superfive666.catanisland.data.net.User
 import io.github.superfive666.catanisland.data.net.WsMessage
-import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
@@ -88,11 +87,11 @@ class CatIslandRepository(
     @Volatile
     private var connectSnapshotDue = false
 
-    /** Profile writes started and finished, so a profile read racing a write can tell it is stale. */
-    private val profileWrites = AtomicLong()
+    /** Profile writes, so a profile read racing one can tell it is stale. */
+    private val profileWrites = WriteTracker()
 
-    /** Room membership changes (create, join, leave) started and finished, likewise for [syncRoom]. */
-    private val roomWrites = AtomicLong()
+    /** Room membership changes (create, join, leave), likewise for [syncRoom]. */
+    private val roomWrites = WriteTracker()
 
     @Volatile
     private var islandCache: Island? = null
@@ -204,22 +203,19 @@ class CatIslandRepository(
      * back over the one the user just saved.
      */
     suspend fun refreshMe() {
-        val writes = profileWrites.get()
+        val mark = profileWrites.beginRead()
         val user = api.me()
         _auth.update {
-            if (it is AuthState.SignedIn && profileWrites.get() == writes) AuthState.SignedIn(user) else it
+            if (it is AuthState.SignedIn && profileWrites.isFresh(mark)) AuthState.SignedIn(user) else it
         }
     }
 
     /** Updates nickname and/or gender. */
     suspend fun updateProfile(update: ProfileUpdate) {
-        // Bumped before and after: any refresh in flight at either end is stale (see refreshMe).
-        profileWrites.incrementAndGet()
-        try {
+        // Any refresh overlapping this write is stale (see refreshMe).
+        profileWrites.write {
             val user = api.updateMe(update)
             _auth.update { if (it is AuthState.SignedIn) AuthState.SignedIn(user) else it }
-        } finally {
-            profileWrites.incrementAndGet()
         }
     }
 
@@ -251,17 +247,25 @@ class CatIslandRepository(
 
     /** Re-reads the caller's room (and game) over REST: at sign-in and after each `hello`. */
     suspend fun syncRoom() {
-        val writes = roomWrites.get()
+        val mark = roomWrites.beginRead()
         val room = api.currentRoom()
-        // A create, join or leave overlapped the read: its own answer is newer than this one, so drop this.
-        if (roomWrites.get() != writes) return
+        // A create, join or leave overlapped the read: its own answer is newer than this one, so drop this. Checked
+        // under the state lock, so no write can apply its answer between the check and this one.
+        val held = stateLock.withLock {
+            if (!roomWrites.isFresh(mark)) return
+            val held = _roomGame.value.room
+            val input = when {
+                room != null -> RoomGameInput.RoomSnapshot(room)
+                held != null -> RoomGameInput.Closed(held.number)
+                else -> null
+            }
+            input?.let { _roomGame.value = reduce(_roomGame.value, it) }
+            held
+        }
         if (room == null) {
-            val held = _roomGame.value.room ?: return
-            apply(RoomGameInput.Closed(held.number))
-            _notices.tryEmit(Notice.RoomEndedAway)
+            if (held != null) _notices.tryEmit(Notice.RoomEndedAway)
             return
         }
-        apply(RoomGameInput.RoomSnapshot(room))
         if (room.status == RoomStatus.PLAYING) refreshGame(room.number)
     }
 
@@ -289,15 +293,8 @@ class CatIslandRepository(
         apply(RoomGameInput.Cleared)
     }
 
-    /** Runs a membership change, bumping [roomWrites] before and after so an overlapping [syncRoom] is dropped. */
-    private suspend fun <T> changingRoom(block: suspend () -> T): T {
-        roomWrites.incrementAndGet()
-        try {
-            return block()
-        } finally {
-            roomWrites.incrementAndGet()
-        }
-    }
+    /** Runs a membership change through [roomWrites], so an overlapping [syncRoom] is dropped. */
+    private suspend fun <T> changingRoom(block: suspend () -> T): T = roomWrites.write(block)
 
     /** Owner: a bot takes the lowest empty seat. */
     suspend fun addBot() = applyRoom(api.addBot(requireRoom()))
