@@ -8,9 +8,16 @@ import io.github.superfive666.catanisland.data.net.WsGameState
 
 /**
  * A game snapshot tied to the room it belongs to. [receivedAtMs] is the local monotonic time it arrived: with the
- * snapshot's `server_time` it anchors countdowns, however long after arrival a screen first shows it.
+ * snapshot's `server_time` it anchors countdowns, however long after arrival a screen first shows it. [live] is true
+ * only for a push received while connected or an action's own response; a connect snapshot or a REST re-read is a
+ * catch-up, whose events (if any) were missed and are never animated.
  */
-data class GameFeed(val roomNumber: String, val state: WsGameState, val receivedAtMs: Long = 0) {
+data class GameFeed(
+    val roomNumber: String,
+    val state: WsGameState,
+    val receivedAtMs: Long = 0,
+    val live: Boolean = false,
+) {
     val version: Int get() = state.version
 }
 
@@ -33,9 +40,13 @@ sealed interface RoomGameInput {
     /** A full room snapshot (WS `room.state` or a REST room response). */
     data class RoomSnapshot(val room: Room) : RoomGameInput
 
-    /** A full game snapshot (WS `game.state`, `GET …/game` or an action response). */
-    data class GameSnapshot(val roomNumber: String, val state: WsGameState, val receivedAtMs: Long = 0) :
-        RoomGameInput
+    /** A full game snapshot (WS `game.state`, `GET …/game` or an action response); [live] as in [GameFeed]. */
+    data class GameSnapshot(
+        val roomNumber: String,
+        val state: WsGameState,
+        val receivedAtMs: Long = 0,
+        val live: Boolean = false,
+    ) : RoomGameInput
 
     /** `room.closed` ([result] only for a finished game), or the server reports the caller is in no room any more. */
     data class Closed(val number: String, val result: GameResult? = null) : RoomGameInput
@@ -68,7 +79,7 @@ fun reduce(current: RoomGame, input: RoomGameInput): RoomGame = when (input) {
             // No room (it closed, or none yet): an action's response racing `room.closed` must not revive it.
             current.room == null || current.room.number != input.roomNumber -> current
             held != null && held.roomNumber == input.roomNumber && input.state.version <= held.version -> current
-            else -> current.copy(game = GameFeed(input.roomNumber, input.state, input.receivedAtMs))
+            else -> current.copy(game = GameFeed(input.roomNumber, input.state, input.receivedAtMs, input.live))
         }
     }
     is RoomGameInput.Closed -> if (current.room == null || current.room.number == input.number) {

@@ -84,6 +84,10 @@ class CatIslandRepository(
     private val islandLock = Mutex()
     private val _gameReceipts = MutableStateFlow(0L)
 
+    /** A hello arrived and its connect snapshot has not yet: the next `game.state` is a catch-up (one socket reads). */
+    @Volatile
+    private var connectSnapshotDue = false
+
     /** Profile writes started and finished, so a profile read racing a write can tell it is stale. */
     private val profileWrites = AtomicLong()
 
@@ -322,6 +326,7 @@ class CatIslandRepository(
                     game.roomNumber,
                     api.act(game.roomNumber, ActionRequest(game.version, action)),
                     monotonicMs(),
+                    live = true,
                 ),
             )
         } catch (e: ApiException.Server) {
@@ -348,12 +353,18 @@ class CatIslandRepository(
             when (message) {
                 // The connect order brings room.state and game.state next; the REST read covers a room that ended
                 // while we were away (no room.state follows then).
-                is WsMessage.Hello -> scope.launch { bestEffort { syncRoom() } }
+                is WsMessage.Hello -> {
+                    connectSnapshotDue = true
+                    scope.launch { bestEffort { syncRoom() } }
+                }
                 is WsMessage.RoomState -> apply(RoomGameInput.RoomSnapshot(message.room))
                 is WsMessage.GameState -> {
                     _gameReceipts.update { it + 1 }
+                    // The first game.state after hello is the connect snapshot: a catch-up, not a live event.
+                    val live = !connectSnapshotDue
+                    connectSnapshotDue = false
                     val number = _roomGame.value.room?.number ?: return
-                    apply(RoomGameInput.GameSnapshot(number, message.state, monotonicMs()))
+                    apply(RoomGameInput.GameSnapshot(number, message.state, monotonicMs(), live))
                 }
                 is WsMessage.RoomClosed -> onRoomClosed(message)
                 is WsMessage.Unknown -> Unit
