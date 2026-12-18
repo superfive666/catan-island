@@ -191,9 +191,15 @@ class ApiClient(
         return call("DELETE", "${roomPath(number)}/seats/$seat", out = Room.serializer())
     }
 
-    /** `POST /api/v1/rooms/{number}/start`: owner only; empty seats become bots. */
-    suspend fun startGame(number: String): Room =
-        call("POST", "${roomPath(number)}/start", body = EMPTY_BODY, out = Room.serializer())
+    /**
+     * `POST /api/v1/rooms/{number}/start`: owner only; empty seats become bots. [turnSeconds] is the game's turn
+     * clock; null sends `{}`, which keeps the server default.
+     */
+    suspend fun startGame(number: String, turnSeconds: Int? = null): Room {
+        val request = StartGameRequest(turnSeconds)
+        require(request.isValid()) { "invalid StartGameRequest" }
+        return call("POST", "${roomPath(number)}/start", body = encode(request), out = Room.serializer())
+    }
 
     // ---- game ----
 

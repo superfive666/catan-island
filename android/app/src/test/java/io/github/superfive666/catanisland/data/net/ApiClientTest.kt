@@ -98,6 +98,8 @@ class ApiClientTest {
         api.removeBot("482913", 1)
         server.enqueue(json(200, room))
         api.startGame("482913")
+        server.enqueue(json(200, Fixtures.read("Room.playing.json")))
+        assertEquals(90, api.startGame("482913", turnSeconds = 90).turnSeconds)
 
         expect("POST", "/api/v1/rooms", true, Fixtures.read("CreateRoomRequest.with-password.json"))
         expect("POST", "/api/v1/rooms", true, Fixtures.read("CreateRoomRequest.default.json"))
@@ -108,7 +110,8 @@ class ApiClientTest {
         expect("POST", "/api/v1/rooms/482913/leave", true)
         expect("POST", "/api/v1/rooms/482913/bots", true)
         expect("DELETE", "/api/v1/rooms/482913/seats/1", true)
-        expect("POST", "/api/v1/rooms/482913/start", true)
+        expect("POST", "/api/v1/rooms/482913/start", true, Fixtures.read("StartGameRequest.default.json"))
+        expect("POST", "/api/v1/rooms/482913/start", true, Fixtures.read("StartGameRequest.custom.json"))
     }
 
     @Test

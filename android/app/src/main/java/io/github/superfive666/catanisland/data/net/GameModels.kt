@@ -181,6 +181,8 @@ data class GameView(
     @SerialName("longest_route_seat") val longestRouteSeat: Int? = null,
     @SerialName("largest_army_seat") val largestArmySeat: Int? = null,
     @SerialName("winner_seat") val winnerSeat: Int? = null,
+    /** This game's turn clock in seconds (contract 1.1.0); null from an older server. */
+    @SerialName("turn_seconds") val turnSeconds: Int? = null,
     /** Required, null when no offer is open. */
     @SerialName("pending_trade") val pendingTrade: PendingTrade?,
     /** Required, null when no clock runs. */

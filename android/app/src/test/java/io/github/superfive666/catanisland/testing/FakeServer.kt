@@ -185,7 +185,7 @@ class FakeServer(
             "" -> ok(room.toRoom(), Room.serializer())
             "leave" -> leave(user, room)
             "bots" -> ownerOpen(user, room) { addBot(it) }
-            "start" -> ownerOpen(user, room) { start(it) }
+            "start" -> ownerOpen(user, room) { start(it, body(request)) }
             "game" -> if (room.status == RoomStatus.PLAYING) {
                 MockResponse().setHeader("Content-Type", "application/json").setBody(room.gameJson(user.id).toString())
             } else {
@@ -319,7 +319,8 @@ class FakeServer(
         return null
     }
 
-    private fun start(room: FakeRoom): ErrorCode? {
+    private fun start(room: FakeRoom, body: JsonObject): ErrorCode? {
+        room.turnSeconds = body["turn_seconds"]?.jsonPrimitive?.intOrNull ?: DEFAULT_TURN_SECONDS
         room.seats.replaceAll { if (it.kind == SeatKind.EMPTY) SeatState(SeatKind.BOT, null, "Bot") else it }
         room.status = RoomStatus.PLAYING
         if (scripted) {
@@ -409,6 +410,7 @@ class FakeServer(
         val seats: MutableList<SeatState>,
         var status: RoomStatus = RoomStatus.OPEN,
         var game: FakeGame? = null,
+        var turnSeconds: Int? = null,
     ) {
         fun members(): Set<Long> = seats.mapNotNull { it.userId }.toSet()
 
@@ -433,6 +435,7 @@ class FakeServer(
             hasPassword = password != null,
             maxPlayers = seats.size,
             maxRounds = maxRounds,
+            turnSeconds = turnSeconds,
             seats = seats.mapIndexed { i, s ->
                 Seat(
                     i,
@@ -467,6 +470,7 @@ class FakeServer(
 
     companion object {
         private const val GOING_AWAY = 1001
+        private const val DEFAULT_TURN_SECONDS = 60
         private const val NOW = "2026-12-17T08:00:00Z"
 
         /**

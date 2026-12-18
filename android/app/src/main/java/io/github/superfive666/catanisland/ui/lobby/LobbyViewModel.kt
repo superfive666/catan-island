@@ -5,7 +5,9 @@ import androidx.lifecycle.viewModelScope
 import io.github.superfive666.catanisland.data.CatIslandRepository
 import io.github.superfive666.catanisland.ui.common.CommandRunner
 import io.github.superfive666.catanisland.ui.common.CommandState
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Lobby and in-game room commands. The seats on screen come from the repository's room, which every WebSocket
@@ -23,8 +25,18 @@ class LobbyViewModel(private val repo: CatIslandRepository) : ViewModel() {
     /** Owner: removes the bot in [seat]. */
     fun removeBot(seat: Int) = runner.run({ repo.removeBot(seat) })
 
-    /** Owner: starts the game. */
-    fun start() = runner.run({ repo.startGame() })
+    private val pickedClock = MutableStateFlow(TurnClock.DEFAULT)
+
+    /** Owner: the turn clock the next start sends; the server locks it for the game. */
+    val turnClock: StateFlow<TurnClock> = pickedClock.asStateFlow()
+
+    /** Owner: picks the turn clock before starting. */
+    fun pickTurnClock(clock: TurnClock) {
+        pickedClock.value = clock
+    }
+
+    /** Owner: starts the game with the picked turn clock (sent even for the default, so what is shown is what runs). */
+    fun start() = runner.run({ repo.startGame(pickedClock.value.seconds) })
 
     /** Leaves the room (in a running game the seat becomes a bot for good). */
     fun leave() = runner.run({ repo.leaveRoom() })

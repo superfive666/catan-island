@@ -122,9 +122,10 @@ class RepositoryTest {
         val c = client()
         c.signIn("ada")
         c.repo.createRoom(CreateRoomRequest())
-        c.repo.startGame()
+        c.repo.startGame(turnSeconds = 90)
         val playing = await(c.repo.roomGame) { it.game != null }
         assertEquals(RoomStatus.PLAYING, playing.room?.status)
+        assertEquals(90, playing.room?.turnSeconds)
         assertEquals(FakeServer.gameState().version, playing.game?.version)
         assertTrue(playing.room!!.seats.none { it.kind == SeatKind.EMPTY })
     }

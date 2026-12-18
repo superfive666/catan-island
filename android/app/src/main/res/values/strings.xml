@@ -71,6 +71,19 @@
     <string name="lobby_home">Home</string>
     <string name="lobby_leave">Leave room</string>
     <string name="lobby_starting">Starting the game…</string>
+    <string name="lobby_turn_title">Turn timer · %1$s</string>
+    <string name="lobby_turn_button">%1$d s</string>
+    <string name="lobby_turn_choice">%1$s · %2$d s</string>
+    <string name="lobby_turn_by_host">The host picks the turn timer when starting.</string>
+    <string name="lobby_rules_turn">Seats: %1$d · Round limit: %2$d · Turn timer: %3$d s</string>
+    <string name="turn_quick">Quick</string>
+    <string name="turn_standard">Standard</string>
+    <string name="turn_relaxed">Relaxed</string>
+    <string name="turn_long">Long</string>
+    <string name="turn_minutes_30">½ min</string>
+    <string name="turn_minutes_60">1 min</string>
+    <string name="turn_minutes_90">1½ min</string>
+    <string name="turn_minutes_120">2 min</string>
 
     <!-- Game table -->
     <string name="game_leave">Leave game</string>
@@ -86,6 +99,7 @@
     <string name="game_setup_round">Setup · pass %1$d of 2</string>
     <string name="game_over_banner">Game over</string>
     <string name="game_timer">%1$d:%2$02d</string>
+    <string name="game_turn_length">%1$d s turns</string>
     <string name="game_you">You</string>
     <string name="game_bot">Bot</string>
     <string name="game_auto">Auto</string>
@@ -318,6 +332,10 @@
     <string name="err_unexpected">Something went wrong.</string>
 
     <!-- Counted phrases -->
+    <plurals name="game_turn_length_description">
+        <item quantity="one">Turn timer: %1$d second per turn</item>
+        <item quantity="other">Turn timer: %1$d seconds per turn</item>
+    </plurals>
     <plurals name="game_timer_description">
         <item quantity="one">Time left: %1$d second</item>
         <item quantity="other">Time left: %1$d seconds</item>

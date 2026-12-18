@@ -5,7 +5,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -199,7 +198,14 @@ fun Banner(view: GameView, table: Table, clock: ServerClock?, modifier: Modifier
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.testTag("game_status"),
             )
-            Box(Modifier.align(Alignment.End)) { Countdown(view, clock) }
+            Row(
+                Modifier.align(Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                TurnLength(view)
+                Countdown(view, clock)
+            }
         }
     }
 }
@@ -257,6 +263,22 @@ fun nameOf(view: GameView, seat: Int): String = if (seat == view.you) {
     stringResource(R.string.game_you)
 } else {
     view.players.firstOrNull { it.seat == seat }?.name ?: "?"
+}
+
+/** This game's turn clock, picked by the host at start, so every seat knows the pace (absent from older servers). */
+@Composable
+private fun TurnLength(view: GameView) {
+    val seconds = view.turnSeconds ?: return
+    if (view.phase == Phase.GAME_OVER) return
+    val description = pluralStringResource(R.plurals.game_turn_length_description, seconds, seconds)
+    Text(
+        stringResource(R.string.game_turn_length, seconds),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialInk.Cream.copy(alpha = 0.8f),
+        maxLines = 1,
+        softWrap = false,
+        modifier = Modifier.testTag("game_turn_length").semantics { contentDescription = description },
+    )
 }
 
 /** Counts down to the timer's deadline against server time; urgent (red) in the last 10 s of the local seat's clock. */

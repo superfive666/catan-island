@@ -144,6 +144,7 @@ class GameContentTest {
         compose.onNodeWithTag("player_3_auto").assertExists()
         compose.onNodeWithTag("player_0_you").assertExists()
         compose.onNodeWithTag("game_timer").assertExists()
+        compose.onNodeWithTag("game_turn_length").assertTextIs("60 s turns")
         compose.onNodeWithTag("dice_total").assertTextIs("9")
         compose.onNodeWithTag("dock_roll").assertDoesNotExist()
     }

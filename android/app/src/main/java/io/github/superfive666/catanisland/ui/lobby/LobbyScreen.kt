@@ -27,6 +27,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -39,6 +41,7 @@ import io.github.superfive666.catanisland.data.net.Seat
 import io.github.superfive666.catanisland.data.net.SeatKind
 import io.github.superfive666.catanisland.ui.art.BrandTitle
 import io.github.superfive666.catanisland.ui.art.Material
+import io.github.superfive666.catanisland.ui.art.MaterialButton
 import io.github.superfive666.catanisland.ui.art.MaterialInk
 import io.github.superfive666.catanisland.ui.art.MaterialPanel
 import io.github.superfive666.catanisland.ui.art.captionShade
@@ -56,6 +59,7 @@ class LobbyActions(
     val addBot: () -> Unit = {},
     val removeBot: (Int) -> Unit = {},
     val start: () -> Unit = {},
+    val pickTurnClock: (TurnClock) -> Unit = {},
     val share: () -> Unit = {},
     val home: () -> Unit = {},
     val leave: () -> Unit = {},
@@ -65,6 +69,7 @@ class LobbyActions(
 @Composable
 fun LobbyScreen(vm: LobbyViewModel, room: Room, myUserId: Long, onHome: () -> Unit) {
     val command by vm.command.collectAsStateWithLifecycle()
+    val turnClock by vm.turnClock.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val shareText = stringResource(R.string.lobby_share_text, room.number)
     val shareTitle = stringResource(R.string.lobby_share)
@@ -72,10 +77,12 @@ fun LobbyScreen(vm: LobbyViewModel, room: Room, myUserId: Long, onHome: () -> Un
         room = room,
         myUserId = myUserId,
         command = command,
+        turnClock = turnClock,
         actions = LobbyActions(
             addBot = vm::addBot,
             removeBot = vm::removeBot,
             start = vm::start,
+            pickTurnClock = vm::pickTurnClock,
             share = {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, shareText)
                 context.startActivity(Intent.createChooser(send, shareTitle))
@@ -86,9 +93,18 @@ fun LobbyScreen(vm: LobbyViewModel, room: Room, myUserId: Long, onHome: () -> Un
     )
 }
 
-/** Stateless lobby UI: the seat table on the stage, room controls in the dock (owner controls for the host only). */
+/**
+ * Stateless lobby UI: the seat table on the stage, room controls in the dock (owner controls for the host only).
+ * [turnClock] is the host's pick for the start, shown as a picker to the host of an open room.
+ */
 @Composable
-fun LobbyContent(room: Room, myUserId: Long, command: CommandState, actions: LobbyActions) {
+fun LobbyContent(
+    room: Room,
+    myUserId: Long,
+    command: CommandState,
+    actions: LobbyActions,
+    turnClock: TurnClock = TurnClock.DEFAULT,
+) {
     val isOwner = room.ownerId == myUserId
     val open = room.status == RoomStatus.OPEN
     LandscapeFrame(
@@ -112,9 +128,9 @@ fun LobbyContent(room: Room, myUserId: Long, command: CommandState, actions: Lob
                     }
                 }
                 Text(
-                    stringResource(R.string.lobby_rules, room.maxPlayers, room.maxRounds),
+                    rulesText(room),
                     style = MaterialTheme.typography.bodyLarge.merge(raised(MaterialInk.Cream)),
-                    modifier = Modifier.captionShade(),
+                    modifier = Modifier.captionShade().testTag("lobby_rules"),
                 )
                 // Two columns: four seats fit a landscape phone's height in two rows.
                 room.seats.chunked(2).forEach { pair ->
@@ -137,6 +153,7 @@ fun LobbyContent(room: Room, myUserId: Long, command: CommandState, actions: Lob
         },
         dock = {
             if (isOwner && open) {
+                TurnClockPicker(turnClock, enabled = !command.busy, onPick = actions.pickTurnClock)
                 DockButton(stringResource(R.string.lobby_start), actions.start, "lobby_start", enabled = !command.busy)
                 Text(stringResource(R.string.lobby_start_hint), style = MaterialTheme.typography.bodySmall)
                 val hasEmpty = room.seats.any { it.kind == SeatKind.EMPTY }
@@ -149,6 +166,11 @@ fun LobbyContent(room: Room, myUserId: Long, command: CommandState, actions: Lob
                 )
             } else if (open) {
                 Text(stringResource(R.string.lobby_wait_host), modifier = Modifier.testTag("lobby_wait_host"))
+                Text(
+                    stringResource(R.string.lobby_turn_by_host),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.testTag("lobby_turn_by_host"),
+                )
             } else {
                 Text(stringResource(R.string.lobby_starting))
             }
@@ -164,6 +186,48 @@ fun LobbyContent(room: Room, myUserId: Long, command: CommandState, actions: Lob
             ErrorLine(command.error, tag = "lobby_error")
         },
     )
+}
+
+/** Seats and round limit, plus the turn clock once a game has started (the server reports it from then on). */
+@Composable
+private fun rulesText(room: Room): String = room.turnSeconds
+    ?.let { stringResource(R.string.lobby_rules_turn, room.maxPlayers, room.maxRounds, it) }
+    ?: stringResource(R.string.lobby_rules, room.maxPlayers, room.maxRounds)
+
+/**
+ * The host's turn clock, above Start in the dock: the picked tier's length in minutes, its name and seconds, then
+ * the tiers as a 2 × 2 grid of buttons (the dock scrolls, so the seat table on the stage keeps its height).
+ */
+@Composable
+private fun TurnClockPicker(picked: TurnClock, enabled: Boolean, onPick: (TurnClock) -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            stringResource(R.string.lobby_turn_title, stringResource(picked.minutes)),
+            style = MaterialTheme.typography.labelSmall,
+        )
+        Text(
+            stringResource(R.string.lobby_turn_choice, stringResource(picked.label), picked.seconds),
+            style = MaterialTheme.typography.titleSmall.merge(raised(MaterialInk.BrassLight)),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.testTag("lobby_turn_choice"),
+        )
+        TurnClock.entries.chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (clock in pair) {
+                    MaterialButton(
+                        stringResource(R.string.lobby_turn_button, clock.seconds),
+                        { onPick(clock) },
+                        Modifier.weight(1f).semantics { selected = clock == picked },
+                        enabled = enabled,
+                        primary = clock == picked,
+                        tag = "lobby_turn_${clock.seconds}",
+                        fontSize = 13.sp,
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable

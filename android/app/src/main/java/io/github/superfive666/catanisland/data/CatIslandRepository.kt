@@ -301,9 +301,9 @@ class CatIslandRepository(
     /** Owner: removes the bot in [seat]. */
     suspend fun removeBot(seat: Int) = applyRoom(api.removeBot(requireRoom(), seat))
 
-    /** Owner: starts the game (empty seats become bots). */
-    suspend fun startGame() {
-        val room = api.startGame(requireRoom())
+    /** Owner: starts the game (empty seats become bots) with [turnSeconds] per turn, or the server default. */
+    suspend fun startGame(turnSeconds: Int? = null) {
+        val room = api.startGame(requireRoom(), turnSeconds)
         applyRoom(room)
         if (room.status == RoomStatus.PLAYING) bestEffort { refreshGame(room.number) }
     }

@@ -46,6 +46,7 @@ class ContractFixturesTest {
     private val validChecks: Map<String, (String) -> Unit> = mapOf(
         "ActionRequest" to { text -> roundTrip(text, ActionRequest.serializer()) { assertTrue(it.isValid()) } },
         "CreateRoomRequest" to { text -> roundTrip(text, CreateRoomRequest.serializer()) { assertTrue(it.isValid()) } },
+        "StartGameRequest" to { text -> roundTrip(text, StartGameRequest.serializer()) { assertTrue(it.isValid()) } },
         "AppRelease" to { text -> strict.decodeFromString(AppRelease.serializer(), text) },
         "AuthConfig" to { text -> strict.decodeFromString(AuthConfig.serializer(), text) },
         "Session" to { text -> strict.decodeFromString(Session.serializer(), text) },
@@ -134,6 +135,19 @@ class ContractFixturesTest {
             put("CreateRoomRequest.$name.json") { text ->
                 assertRequestRejected(text, CreateRoomRequest.serializer()) { it.isValid() }
             }
+        }
+        for (name in listOf("fractional", "unknown-field", "zero")) {
+            put("StartGameRequest.$name.json") { text ->
+                assertRequestRejected(text, StartGameRequest.serializer()) { it.isValid() }
+            }
+        }
+        // kotlinx reads a quoted number leniently, but the model's Int can only ever be sent as a JSON number.
+        put("StartGameRequest.string.json") { text ->
+            val request = Wire.requestJson.decodeFromString(StartGameRequest.serializer(), text)
+            assertEquals(
+                """{"turn_seconds":60}""",
+                Wire.requestJson.encodeToString(StartGameRequest.serializer(), request),
+            )
         }
         // A view without the reconnect fields (ARCHITECTURE §6.3) or events: not a complete snapshot, rejected.
         for (name in listOf("missing-legal-actions", "missing-pending-trade", "missing-timer")) {

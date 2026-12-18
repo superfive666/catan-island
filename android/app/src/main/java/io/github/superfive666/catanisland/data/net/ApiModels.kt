@@ -141,6 +141,10 @@ data class JoinRoomRequest(val password: String? = null) {
     override fun toString(): String = "JoinRoomRequest(password=${if (password == null) "none" else "<redacted>"})"
 }
 
+/** Body of `POST /api/v1/rooms/{number}/start` (`StartGameRequest`); null keeps the server's default turn clock. */
+@Serializable
+data class StartGameRequest(@SerialName("turn_seconds") val turnSeconds: Int? = null)
+
 /** `Room`. */
 @Serializable
 data class Room(
@@ -150,6 +154,8 @@ data class Room(
     @SerialName("has_password") val hasPassword: Boolean,
     @SerialName("max_players") val maxPlayers: Int,
     @SerialName("max_rounds") val maxRounds: Int,
+    /** The game's turn clock in seconds; null while the room is open (the host picks it at start). */
+    @SerialName("turn_seconds") val turnSeconds: Int? = null,
     val seats: List<Seat>,
 )
 

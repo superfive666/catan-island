@@ -91,6 +91,9 @@ fun CreateRoomRequest.isValid(): Boolean =
         (maxPlayers == null || maxPlayers in MIN_PLAYERS..MAX_PLAYERS) &&
         (maxRounds == null || maxRounds in MIN_ROUNDS..MAX_ROUNDS)
 
+/** True if the optional turn clock is a positive number of seconds (the server checks its own bounds). */
+fun StartGameRequest.isValid(): Boolean = turnSeconds == null || turnSeconds >= 1
+
 /** True if the optional password is 6 ASCII digits. */
 fun JoinRoomRequest.isValid(): Boolean =
     password == null || password.isNotEmpty() && RoomInput.isValidPassword(password)
