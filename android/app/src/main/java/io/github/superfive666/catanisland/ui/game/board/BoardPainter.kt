@@ -39,10 +39,7 @@ import io.github.superfive666.catanisland.ui.game.Pick
 import io.github.superfive666.catanisland.ui.game.Target
 import io.github.superfive666.catanisland.ui.theme.CinzelFamily
 import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.roundToInt
-import kotlin.math.sin
-import kotlin.math.sqrt
 
 /**
  * Draws one frame of the island as a miniature on the table (research/05 §3.1-3.5): textured tiles with cut sides
@@ -262,7 +259,7 @@ internal class BoardPainter(
         val top = corners(hex, TILE)
         if (texture != null) {
             textured(texture, side, anchor, span, filter = SideShade)
-            textured(texture, top, anchor, span, filter = TerrainLook.filter(terrain))
+            textured(texture, top, anchor, span)
         } else {
             scope.drawPath(screenPath(side), lerp(IslandPalette.terrain(terrain), Color.Black, 0.4f))
             scope.drawPath(screenPath(top), IslandPalette.terrain(terrain))
@@ -270,7 +267,6 @@ internal class BoardPainter(
         val topPath = screenPath(top)
         val sidePath = screenPath(side)
         val bounds = sidePath.getBounds()
-        if (terrain == Terrain.FOREST) canopyDepth(hex, c, topPath)
         // The cut sides darken toward the table; the top face catches the light along its upper-left edges.
         scope.drawPath(
             sidePath,
@@ -294,65 +290,6 @@ internal class BoardPainter(
         )
         scope.drawPath(sidePath, Color(0xFF2A1A0C).copy(alpha = 0.45f), style = Stroke(0.012f * unit))
         if (robbed) scope.drawPath(topPath, Color(0xFF120C08).copy(alpha = 0.24f))
-    }
-
-    /**
-     * A wood seen from above is a canopy with depth: crowns lit on their top-left, the floor dark between them. The
-     * texture's moss clumps are scaled up to crown size by [TerrainLook]; on top of that each forest tile gets a
-     * stand of soft crown volumes (a shade below and right, a sunlit cap above and left) at fixed spots per tile,
-     * nearer crowns overlapping farther ones, plus the shade the canopy casts on itself toward the lower edge.
-     */
-    private fun canopyDepth(hex: Int, c: Offset, top: Path) {
-        scope.withTransform({ clipPath(top) }) {
-            crownsOf(hex).forEach { (p, r) ->
-                val centre = at(c + p)
-                val radius = r * unit
-                drawCircle(
-                    Brush.radialGradient(
-                        listOf(Color(0xFF020A02).copy(alpha = 0.55f), Color.Transparent),
-                        center = centre + Offset(0.3f, 0.4f) * radius,
-                        radius = radius * 1.25f,
-                    ),
-                    radius * 1.25f,
-                    centre + Offset(0.3f, 0.4f) * radius,
-                )
-                drawCircle(
-                    Brush.radialGradient(
-                        0f to CrownLight.copy(alpha = 0.6f),
-                        0.45f to CrownMid.copy(alpha = 0.35f),
-                        1f to Color.Transparent,
-                        center = centre - Offset(0.35f, 0.35f) * radius,
-                        radius = radius * 1.1f,
-                    ),
-                    radius,
-                    centre,
-                )
-            }
-        }
-        scope.drawPath(
-            top,
-            Brush.radialGradient(
-                0f to Color(0xFFFFF3C0).copy(alpha = 0.12f),
-                0.55f to Color.Transparent,
-                1f to Color(0xFF041004).copy(alpha = 0.4f),
-                center = at(c) - Offset(0.3f, 0.35f) * unit,
-                radius = 1.25f * unit,
-            ),
-        )
-    }
-
-    /** Fixed crown spots for a forest tile (offset from its centre, radius), back to front; the same every frame. */
-    private fun crownsOf(hex: Int): List<Pair<Offset, Float>> {
-        var seed = hex * 7919 + 17
-        fun next(): Float {
-            seed = (seed * 1103515245 + 12345) and 0x7fffffff
-            return (seed % 10_000) / 10_000f
-        }
-        return List(CROWNS) {
-            val a = next() * 2 * Math.PI.toFloat()
-            val d = 0.85f * sqrt(next())
-            Offset(cos(a) * d, sin(a) * d) to (0.13f + next() * 0.09f)
-        }.sortedBy { it.first.y }
     }
 
     /** The terrain's stamp (tree, sheep, wheat, bricks, pickaxe), so colour is never the only cue. */
@@ -530,11 +467,6 @@ internal class BoardPainter(
         val WetSand = Color(0xFF8A7552)
         val RingInk = Color(0xFF5A3418)
         val Bark = Color(0xFF4A2C14).copy(alpha = 0.8f)
-
-        /** Tree crowns: sunlit leaves on top, the body of the crown below. */
-        val CrownLight = Color(0xFFB4D070)
-        val CrownMid = Color(0xFF4E7A2A)
-        const val CROWNS = 22
 
         /** Sides: the same texture 40 % darker (research/05 §3.2). */
         val SideShade = ColorFilter.lighting(Color(0xFF999999), Color.Black)
