@@ -46,6 +46,8 @@ android {
         targetSdk = 35
         versionCode = versionProps.getProperty("VERSION_CODE").toInt()
         versionName = versionProps.getProperty("VERSION_NAME")
+        // The app's languages (docs/GLOSSARY.md); libraries' other translations would mix languages on one screen.
+        resourceConfigurations += listOf("en", "zh-rCN")
 
         val escapedUrl = defaultServerUrl.replace("\\", "\\\\").replace("\"", "\\\"")
         buildConfigField("String", "DEFAULT_SERVER_URL", "\"$escapedUrl\"")

@@ -1,0 +1,439 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Simplified Chinese. Every term follows docs/GLOSSARY.md (resources, pieces, cards, events, buttons); change a term
+  there first, then here everywhere it appears. Same keys and placeholders as values/strings.xml (checked by lint's
+  MissingTranslation and by StringResourcesTest). Chinese has one plural form, so each plurals entry has only "other".
+-->
+<resources>
+    <string name="tagline">占据海岸，往来交易，率先建设到 10 分。</string>
+
+    <!-- Common -->
+    <string name="back">返回</string>
+    <string name="cancel">取消</string>
+    <string name="close">关闭</string>
+    <string name="retry">重试</string>
+    <string name="list_separator">、</string>
+
+    <!-- Session -->
+    <string name="restoring">正在检查登录状态…</string>
+    <string name="offline_title">连不上小岛</string>
+    <string name="offline_body">登录状态已保存，服务器一有回应就会自动重连。</string>
+    <string name="sign_out">退出登录</string>
+
+    <!-- Login -->
+    <string name="login_google">使用 Google 登录</string>
+    <string name="login_dev_title">开发者登录</string>
+    <string name="login_dev_username">用户名</string>
+    <string name="login_dev_button">以开发者身份登录</string>
+    <string name="login_username_rule">3–20 个字符：a–z、0–9 或 _</string>
+    <string name="login_no_options">此服务器未提供任何登录方式。</string>
+    <string name="login_options_failed">无法加载登录方式。</string>
+    <string name="login_expired">登录已过期，请重新登录。</string>
+    <string name="login_google_failed">Google 登录失败，请重试。</string>
+    <string name="login_google_no_account">这台设备上没有可用的 Google 账号。</string>
+
+    <!-- Home -->
+    <string name="home_greeting">欢迎，%1$s</string>
+    <string name="home_stats">对局 %1$d · 胜 %2$d · 负 %3$d</string>
+    <string name="home_create">创建房间</string>
+    <string name="home_join">加入房间</string>
+    <string name="home_profile">个人资料</string>
+    <string name="home_settings">设置</string>
+    <string name="home_in_room_hint">先离开当前房间，才能创建或加入其他房间。</string>
+    <string name="home_current_room">房间 %1$s</string>
+    <string name="home_room_waiting">大厅等待中 · 已入座 %1$d/%2$d</string>
+    <string name="home_room_playing">对局进行中</string>
+    <string name="home_room_return">回到房间</string>
+    <string name="create_title">新房间</string>
+    <string name="create_players">人数</string>
+    <string name="create_rounds">轮数上限：%1$d</string>
+    <string name="create_password">密码（可选，6 位数字）</string>
+    <string name="create_confirm">创建</string>
+    <string name="join_title">加入房间</string>
+    <string name="join_number">房间号（6 位数字）</string>
+    <string name="join_password">密码（如果房间设了密码）</string>
+    <string name="join_confirm">加入</string>
+    <string name="input_number_rule">6 位数字，不能以 0 开头</string>
+    <string name="input_password_rule">必须是 6 位数字</string>
+
+    <!-- Lobby -->
+    <string name="lobby_title">房间 %1$s</string>
+    <string name="lobby_private">私密房间</string>
+    <string name="lobby_rules">座位：%1$d · 轮数上限：%2$d</string>
+    <string name="lobby_seat">座位 %1$d</string>
+    <string name="lobby_seat_open">空座位</string>
+    <string name="lobby_kind_player">玩家</string>
+    <string name="lobby_kind_bot">电脑</string>
+    <string name="lobby_host">房主</string>
+    <string name="lobby_you">你</string>
+    <string name="lobby_offline">离线</string>
+    <string name="lobby_remove_bot">移除座位 %1$d 的电脑</string>
+    <string name="lobby_add_bot">添加电脑</string>
+    <string name="lobby_start">开始游戏</string>
+    <string name="lobby_start_hint">空座位将由电脑补位。</string>
+    <string name="lobby_wait_host">等待房主开始…</string>
+    <string name="lobby_share">分享房间号</string>
+    <string name="lobby_share_text">来 CatIsland 和我一起玩吧，房间号：%1$s</string>
+    <string name="lobby_home">主页</string>
+    <string name="lobby_leave">离开房间</string>
+    <string name="lobby_starting">正在开局…</string>
+    <string name="lobby_turn_title">回合计时 · %1$s</string>
+    <string name="lobby_turn_button">%1$d 秒</string>
+    <string name="lobby_turn_choice">%1$s · %2$d 秒</string>
+    <string name="lobby_turn_by_host">回合计时由房主在开局时选择。</string>
+    <string name="lobby_rules_turn">座位：%1$d · 轮数上限：%2$d · 回合计时：%3$d 秒</string>
+    <string name="turn_quick">快速</string>
+    <string name="turn_standard">标准</string>
+    <string name="turn_relaxed">宽松</string>
+    <string name="turn_long">长考</string>
+    <string name="turn_minutes_30">半分钟</string>
+    <string name="turn_minutes_60">1 分钟</string>
+    <string name="turn_minutes_90">1.5 分钟</string>
+    <string name="turn_minutes_120">2 分钟</string>
+
+    <!-- Game table -->
+    <string name="game_leave">退出对局</string>
+    <string name="game_leave_confirm_title">退出这局游戏？</string>
+    <string name="game_leave_confirm_body">剩下的对局将由电脑接管你的座位，你无法再回来。</string>
+    <string name="game_board_description">小岛</string>
+    <string name="game_fit">全景</string>
+    <string name="game_loading">正在等待牌桌…</string>
+    <string name="game_island_failed">无法加载小岛。</string>
+    <string name="game_stalled_title">与牌桌失去联系</string>
+    <string name="game_stalled_body">已经有一阵没有更新了。你的座位会保留；如果你的时间用完，服务器会替你行动。</string>
+    <string name="game_round">第 %1$d 轮，共 %2$d 轮</string>
+    <string name="game_setup_round">开局 · 第 %1$d/2 轮</string>
+    <string name="game_over_banner">游戏结束</string>
+    <string name="game_turn_length">%1$d 秒/回合</string>
+    <string name="game_you">你</string>
+    <string name="game_bot">电脑</string>
+    <string name="game_auto">托管</string>
+    <string name="game_discarding">弃牌中</string>
+    <string name="game_player_vp">%1$d 分</string>
+    <string name="game_player_cards">手牌 %1$d · 发展卡 %2$d</string>
+    <string name="game_player_army">骑士 %1$d · 道路 %2$d</string>
+    <string name="game_hand">你的手牌</string>
+    <string name="game_dice_description">上次掷骰：%1$d + %2$d</string>
+    <string name="game_dice_none">还没有掷骰</string>
+
+    <!-- Status line: the local player's decision -->
+    <string name="status_place_settlement">选个路口放村庄</string>
+    <string name="status_place_road">选一条边放道路</string>
+    <string name="status_roll">轮到你：掷骰子</string>
+    <string name="status_main">轮到你：准备好就结束回合</string>
+    <string name="status_robber">选一块地放强盗</string>
+    <string name="status_build_road">选一条发光的边放道路</string>
+    <string name="status_build_settlement">选一个发光的路口放村庄</string>
+    <string name="status_build_city">选一座自己的村庄升级</string>
+    <string name="status_free_road">还可免费放置道路：%1$d</string>
+    <string name="status_offering">你的交易提议已发出：选择成交方或撤回</string>
+    <string name="status_responding">%1$s 向你提出交易</string>
+    <string name="status_winner">%1$s 获胜</string>
+
+    <!-- Status line: watching someone else -->
+    <string name="watch_settlement">%1$s 正在放村庄</string>
+    <string name="watch_road">%1$s 正在放道路</string>
+    <string name="watch_roll">%1$s 即将掷骰</string>
+    <string name="watch_discard">等待 %1$s 弃牌</string>
+    <string name="watch_robber">%1$s 正在移动强盗</string>
+    <string name="watch_turn">%1$s 的回合</string>
+    <string name="watch_free_roads">%1$s 正在免费放置道路</string>
+    <string name="watch_offer">%1$s 正在等待交易回应</string>
+
+    <!-- Dock -->
+    <string name="dock_place_settlement">放置村庄</string>
+    <string name="dock_place_road">放置道路</string>
+    <string name="dock_pick_hint">点小岛选择位置，双指缩放。</string>
+    <string name="dock_roll">掷骰子</string>
+    <string name="dock_end_turn">结束回合</string>
+    <string name="dock_discard">弃 %1$d / %2$d 张</string>
+    <string name="dock_discard_less">少弃一张%1$s</string>
+    <string name="dock_discard_more">多弃一张%1$s</string>
+    <string name="dock_robber_here">把强盗移到这里</string>
+    <string name="dock_robber_pick">请先选一块地。</string>
+    <string name="dock_watching">你正在观战，轮到你行动时按钮会亮起。</string>
+    <string name="dock_game_over">游戏已结束。</string>
+    <string name="dock_bank">银行</string>
+    <string name="dock_offer">交易</string>
+    <string name="dock_offer_limit">本回合不能再发起交易了（每回合最多 5 次）。</string>
+    <string name="dock_build_hint">点一个发光的位置放%1$s，然后确认。</string>
+    <string name="dock_city_hint">点一座自己的村庄，把它升级为城市。</string>
+    <string name="dock_free_road_hint">还可免费放置道路：%1$d。点一条发光的边。</string>
+    <string name="dock_place_build">建造%1$s</string>
+    <string name="dock_place_free">免费建造%1$s</string>
+
+    <!-- Build menu -->
+    <string name="tool_road">道路</string>
+    <string name="tool_settlement">村庄</string>
+    <string name="tool_city">城市</string>
+    <string name="tool_card">发展卡</string>
+    <string name="blocker_not_now">现在不行</string>
+    <string name="blocker_no_pieces">已用完</string>
+    <string name="blocker_deck_empty">牌堆已空</string>
+    <string name="blocker_cant_afford">资源不足</string>
+    <string name="blocker_no_spot">无处可放</string>
+
+    <!-- Bank -->
+    <string name="bank_title">与银行交易</string>
+    <string name="bank_best">你的最佳比例：%1$d:1</string>
+    <string name="bank_give">你支付</string>
+    <string name="bank_get">你换得 1 张</string>
+    <string name="bank_supply">库存 %1$d</string>
+    <string name="bank_pick">选择要支付和要换取的资源</string>
+    <string name="bank_trade">用 %1$d 张%2$s换 1 张%3$s</string>
+    <string name="rate_bank">银行</string>
+    <string name="rate_generic">3:1 港口</string>
+    <string name="rate_port">2:1 港口</string>
+
+    <!-- Player trades -->
+    <string name="trade_offer_title">向大家提议</string>
+    <string name="trade_counter_title">你的还价</string>
+    <string name="trade_you_give">你给出</string>
+    <string name="trade_you_get">你得到</string>
+    <string name="trade_they_give">给出</string>
+    <string name="trade_they_get">想要</string>
+    <string name="trade_give_more">多给一张%1$s</string>
+    <string name="trade_get_more">多要一张%1$s</string>
+    <string name="trade_send_offer">发出提议</string>
+    <string name="trade_send_counter">发出还价</string>
+    <string name="offer_yours">你的提议</string>
+    <string name="offer_from">来自 %1$s 的提议</string>
+    <string name="offer_your_answer">你的回应：</string>
+    <string name="offer_accept">接受</string>
+    <string name="offer_reject">拒绝</string>
+    <string name="offer_counter">还价…</string>
+    <string name="offer_cannot_accept">你没有对方想要的资源。</string>
+    <string name="offer_confirm">与 %1$s 成交</string>
+    <string name="offer_cancel">撤回提议</string>
+    <string name="reply_pending">等待中</string>
+    <string name="reply_accept">接受</string>
+    <string name="reply_reject">拒绝</string>
+    <string name="reply_counter">还价</string>
+    <string name="banner_offer">%1$s 提议交易</string>
+    <string name="banner_offer_you">你提议交易</string>
+
+    <!-- Development cards -->
+    <string name="cards_title">你的发展卡</string>
+    <string name="cards_none">你没有发展卡。</string>
+    <string name="cards_new">新 ×%1$d</string>
+    <string name="cards_play">打出</string>
+    <string name="cards_count">" ×%1$d"</string>
+    <string name="card_knight">骑士</string>
+    <string name="card_road_building">筑路</string>
+    <string name="card_invention">发明</string>
+    <string name="card_monopoly">垄断</string>
+    <string name="card_victory_point">胜利点</string>
+    <string name="card_unknown">卡牌</string>
+    <string name="card_knight_effect">移动强盗，并从一位邻居手里抢一张牌。</string>
+    <string name="card_road_building_effect">免费建造两条道路。</string>
+    <string name="card_invention_effect">从资源库任取两张资源卡。</string>
+    <string name="card_monopoly_effect">其他人把某一种资源全部交给你。</string>
+    <string name="card_victory_point_effect">+1 分，终局前保密。</string>
+    <string name="card_blocker_new">本回合刚买的卡，下回合起才能打出。</string>
+    <string name="card_blocker_not_now">在你的回合打出，掷骰前后都可以。</string>
+    <string name="card_blocker_one_per_turn">每回合只能打一张，你已经打过了。</string>
+    <string name="card_blocker_supply">资源库拿不出这两张资源卡。</string>
+    <string name="monopoly_title">垄断</string>
+    <string name="monopoly_hint">选一种资源：其他人要把这种资源全部交给你。</string>
+    <string name="monopoly_pick">选一种资源</string>
+    <string name="monopoly_play">拿走所有%1$s</string>
+    <string name="invention_title">发明</string>
+    <string name="invention_hint">从资源库选两张资源卡（两张同种也可以）。</string>
+    <string name="invention_none">还没有选择</string>
+    <string name="invention_take">两张都拿</string>
+
+    <!-- Results -->
+    <string name="results_you_win">你赢了！</string>
+    <string name="results_round_limit">已达轮数上限：分数最高者获胜。</string>
+    <string name="results_name_you">%1$s（你）</string>
+    <string name="results_longest_route">最长道路</string>
+    <string name="results_largest_army">最大骑士团</string>
+
+    <!-- Resources -->
+    <string name="res_brick">砖块</string>
+    <string name="res_lumber">木材</string>
+    <string name="res_wool">羊毛</string>
+    <string name="res_grain">谷物</string>
+    <string name="res_ore">矿石</string>
+    <string name="res_unknown">卡牌</string>
+
+    <!-- Production show after a roll -->
+    <string name="harvest_rolled_you">你掷出 %1$d 点</string>
+    <string name="harvest_rolled">%1$s 掷出 %2$d 点</string>
+    <string name="harvest_rolled_anon">掷出 %1$d 点</string>
+    <string name="harvest_collects_you">你获得 %1$s</string>
+    <string name="harvest_collects">%1$s 获得 %2$s</string>
+    <string name="harvest_shortage">资源库的%1$s不够：这次谁也不发</string>
+    <string name="harvest_seven">七点：没有产出，强盗出动</string>
+    <string name="harvest_nothing">这次掷骰没有人获得资源</string>
+    <string name="harvest_skip">点一下跳过</string>
+    <plurals name="harvest_badge_description">
+        <item quantity="other">获得 %1$d 张牌</item>
+    </plurals>
+
+    <!-- Flash notices -->
+    <string name="flash_stole_you">你从 %2$s 手里抢到一张%1$s</string>
+    <string name="flash_stolen_from_you">%1$s 抢走了你的一张%2$s</string>
+    <string name="flash_stolen">%1$s 从 %2$s 手里抢走一张牌</string>
+    <string name="flash_discarded">%1$s 弃了 %2$d 张牌</string>
+    <string name="flash_auto">服务器替 %1$s 行动了</string>
+    <string name="flash_cards">%1$d 张%2$s</string>
+    <string name="flash_accepts">%1$s 接受了</string>
+    <string name="flash_you_accept">你接受了提议</string>
+    <string name="flash_you_decline">你拒绝了提议</string>
+    <string name="flash_you_counter">你提出了还价</string>
+    <string name="flash_your_offer_declined">所有人都拒绝了你的提议</string>
+    <string name="flash_longest_route_you">你拿下了最长道路</string>
+    <string name="flash_largest_army_you">你拿下了最大骑士团</string>
+    <string name="flash_auto_you">服务器替你行动了</string>
+    <string name="flash_declines">%1$s 拒绝了</string>
+    <string name="flash_counters">%1$s 提出了还价</string>
+    <string name="flash_traded">交易完成：%1$s 用 %2$s 换得 %3$s 的 %4$s</string>
+    <string name="flash_offer_declined">所有人都拒绝了 %1$s 的提议</string>
+    <string name="flash_offer_cancelled">%1$s 撤回了提议</string>
+    <string name="flash_bank">%1$s 向银行支付 %2$s，换得 1 张%3$s</string>
+    <string name="flash_bought">%1$s 买了一张发展卡</string>
+    <string name="flash_bought_card">%1$s 买了一张发展卡：%2$s</string>
+    <string name="flash_played">%1$s 打出了%2$s</string>
+    <string name="flash_monopoly">%1$s 打出垄断：拿到 %2$d 张%3$s</string>
+    <string name="flash_invention">%1$s 打出发明：拿到 %2$s</string>
+    <string name="flash_longest_route">%1$s 拿下了最长道路</string>
+    <string name="flash_largest_army">%1$s 拿下了最大骑士团</string>
+    <string name="flash_route_returned">现在没有人持有最长道路</string>
+
+    <!-- Profile -->
+    <string name="profile_title">个人资料</string>
+    <string name="profile_nickname">昵称</string>
+    <string name="profile_nickname_rule">1–20 个字母、数字、空格、_ 或 -</string>
+    <string name="profile_save">保存</string>
+    <string name="profile_saved">已保存</string>
+    <string name="profile_games">对局</string>
+    <string name="profile_wins">胜</string>
+    <string name="profile_losses">负</string>
+
+    <!-- Connection and notices -->
+    <string name="conn_reconnecting">正在重新连接…</string>
+    <string name="conn_retry_now">立即重试</string>
+    <string name="notice_room_closed">房间已关闭。</string>
+    <string name="notice_owner_left">房主离开了，房间已关闭。</string>
+    <string name="notice_idle">房间因长时间无操作已关闭。</string>
+    <string name="notice_finished">游戏已结束。</string>
+    <string name="notice_ended_away">你离开期间，房间里的对局已经结束。</string>
+
+    <!-- Errors -->
+    <string name="err_network">无法连接服务器。</string>
+    <string name="err_protocol">服务器返回了意外的内容。</string>
+    <string name="err_invalid_argument">输入无效。</string>
+    <string name="err_unauthenticated">请重新登录。</string>
+    <string name="err_forbidden">只有房主可以这样做。</string>
+    <string name="err_wrong_password">房间密码错误。</string>
+    <string name="err_not_your_turn">还没轮到你。</string>
+    <string name="err_not_found">房间不存在，或你不在该房间中。</string>
+    <string name="err_already_in_room">你已经在一个房间里了。</string>
+    <string name="err_room_full">房间已满。</string>
+    <string name="err_room_not_open">该房间已经开局。</string>
+    <string name="err_version_conflict">局面已经变化，请再试一次。</string>
+    <string name="err_rule">现在不能这样做。</string>
+    <string name="err_insufficient_resources">资源不足。</string>
+    <string name="err_supply_empty">资源库里的这种资源已经发完了。</string>
+    <string name="err_no_pieces">这种棋子已经用完了。</string>
+    <string name="err_deck_empty">发展卡牌堆已空。</string>
+    <string name="err_dev_limit">每回合只能打出一张发展卡。</string>
+    <string name="err_invalid_trade">这笔交易无效。</string>
+    <string name="err_trade_limit">不能再提议或回应交易了。</string>
+    <string name="err_rate_limited">请求太频繁，请稍候。</string>
+    <string name="err_unavailable">服务器繁忙，请稍后再试。</string>
+    <string name="err_internal">服务器出错了。</string>
+    <string name="err_unexpected">出错了。</string>
+
+    <!-- Counted phrases (Chinese has no plural forms: "other" only) -->
+    <plurals name="game_turn_length_description">
+        <item quantity="other">回合计时：每回合 %1$d 秒</item>
+    </plurals>
+    <plurals name="game_timer_description">
+        <item quantity="other">剩余时间：%1$d 秒</item>
+    </plurals>
+    <plurals name="status_discard">
+        <item quantity="other">弃掉 %1$d 张牌</item>
+    </plurals>
+    <plurals name="dock_steal_from">
+        <item quantity="other">抢 %1$s（%2$d 张牌）</item>
+    </plurals>
+    <plurals name="build_left">
+        <item quantity="other">剩 %1$d</item>
+    </plurals>
+    <plurals name="dock_cards">
+        <item quantity="other">发展卡 %1$d</item>
+    </plurals>
+    <plurals name="offer_answers_left">
+        <item quantity="other">还可回应 %1$d 次</item>
+    </plurals>
+    <plurals name="invention_play">
+        <item quantity="other">再选 %1$d 张</item>
+    </plurals>
+    <plurals name="results_settlements">
+        <item quantity="other">%1$d 座村庄</item>
+    </plurals>
+    <plurals name="results_cities">
+        <item quantity="other">%1$d 座城市</item>
+    </plurals>
+    <plurals name="results_vp_cards">
+        <item quantity="other">%1$d 张胜利点卡</item>
+    </plurals>
+
+    <!-- Credits -->
+    <string name="credits_open">美术鸣谢</string>
+    <string name="credits_title">美术、字体与音效鸣谢</string>
+    <string name="credits_intro">CatIsland 的画面取材自作者们无偿分享的照片和纹理。下列每个文件都为牌桌做过裁剪、缩放或重新打光；完整条款见各许可证链接。</string>
+    <string name="credits_dock_note">高亮条目的许可证要求署名；其余为公有领域或 CC0，我们照样致谢。</string>
+    <string name="credits_sources_title">素材来源</string>
+    <plurals name="credits_source_files">
+        <item quantity="other">%1$d 个文件 · %2$s</item>
+    </plurals>
+    <string name="credits_work">《%1$s》，作者 %2$s</string>
+    <string name="credits_license">许可证：%1$s — %2$s</string>
+    <string name="credits_changes">改动：%1$s</string>
+    <string name="credits_font_license_show">显示字体许可证</string>
+    <string name="credits_font_license_hide">隐藏字体许可证</string>
+    <string name="license_public_domain">公有领域</string>
+    <string name="credit_use_grain_card">谷物卡</string>
+    <string name="credit_use_ore_card">矿石卡</string>
+    <string name="credit_use_font">标题、按钮和数字标记</string>
+    <string name="credit_use_lumber_card">木材卡</string>
+    <string name="credit_use_brick_card">砖块卡</string>
+    <string name="credit_use_wool_card">羊毛卡</string>
+    <string name="credit_use_forest">森林</string>
+    <string name="credit_use_pasture">牧场</string>
+    <string name="credit_use_fields">农田</string>
+    <string name="credit_use_hills">丘陵</string>
+    <string name="credit_use_mountains">山脉</string>
+    <string name="credit_use_desert">沙漠与海滩</string>
+    <string name="credit_use_open_sea">远海</string>
+    <string name="credit_use_shallow_water">浅水</string>
+    <string name="credit_use_jetties">码头栈桥</string>
+    <string name="credit_use_mooring_posts">系船桩</string>
+    <string name="credit_use_number_tokens">数字标记</string>
+    <string name="credit_use_dice">骰子</string>
+    <string name="credit_use_wood_panels">木质面板</string>
+    <string name="credit_use_leather_panels">皮革面板</string>
+    <string name="credit_use_parchment">羊皮纸</string>
+    <string name="credit_use_brass">黄铜</string>
+    <string name="credit_use_day_sky">白天的天空</string>
+    <string name="credit_use_dusk_sky">黄昏的天空</string>
+    <string name="credit_change_cropped">裁剪并缩放</string>
+    <string name="credit_change_cropped_card">裁剪并缩放至 640×800</string>
+    <string name="credit_change_font">未修改；许可证全文随应用附带</string>
+    <string name="credit_change_baked">由法线贴图烘焙光照，并缩放</string>
+    <string name="credit_change_baked_recoloured">由法线贴图烘焙光照，缩放并重新着色</string>
+    <string name="credit_change_baked_gold">由法线贴图烘焙光照，缩放并重新着色为麦金色</string>
+    <string name="credit_change_tokens">合并颜色与不透明度贴图，并缩放</string>
+    <string name="credits_sound_title">音效</string>
+    <string name="credits_sound">所有音效都是用项目里的脚本，以正弦音和噪声专为 CatIsland 合成的；没有使用任何录音、采样或第三方音频。</string>
+
+    <!-- Settings -->
+    <string name="settings_title">设置</string>
+    <string name="settings_sound">音效</string>
+    <string name="settings_sound_on">开</string>
+    <string name="settings_sound_off">关</string>
+    <string name="settings_sound_hint">骰子、产出、建造、交易、骑士、强盗和终局的音效，以较低音量叠在你的音乐之下。</string>
+</resources>

@@ -85,7 +85,7 @@ landing page's download button and version line use.
 | `contracts/` | `openapi.yaml` (REST + WS), `island.json` (generated topology + rule constants), examples, contract tests |
 | `e2e/` | Black-box tests; boot their own server, or target one via `CATAN_E2E_URL` |
 | `deploy/` | Dockerfile, Compose, Kustomize manifests |
-| `docs/` | [Architecture](docs/ARCHITECTURE.md) · [Game rules](docs/GAME-RULES.md) · [Security](docs/SECURITY.md) · [Deployment](docs/DEPLOYMENT.md) · [Workpackages](docs/WORKPACKAGES.md) |
+| `docs/` | [Architecture](docs/ARCHITECTURE.md) · [Game rules](docs/GAME-RULES.md) · [Security](docs/SECURITY.md) · [Deployment](docs/DEPLOYMENT.md) · [Workpackages](docs/WORKPACKAGES.md) · [Glossary](docs/GLOSSARY.md) |
 | `research/` | Official-rules study and competitor reports behind the rules and server rules ([index](research/README.md)) |
 | `AGENTS.md`, `.agents/` | Conventions for coding agents: commands, rules, checklists, skills |
 

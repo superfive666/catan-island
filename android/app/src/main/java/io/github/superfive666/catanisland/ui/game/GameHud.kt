@@ -219,7 +219,8 @@ fun Banner(view: GameView, table: Table, clock: ServerClock?, modifier: Modifier
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                TurnLength(view)
+                // The pace gives way (ellipsis) before the countdown would: the clock must always be readable.
+                TurnLength(view, Modifier.weight(1f, fill = false))
                 Countdown(view, clock)
             }
         }
@@ -283,7 +284,7 @@ fun nameOf(view: GameView, seat: Int): String = if (seat == view.you) {
 
 /** This game's turn clock, picked by the host at start, so every seat knows the pace (absent from older servers). */
 @Composable
-private fun TurnLength(view: GameView) {
+private fun TurnLength(view: GameView, modifier: Modifier) {
     val seconds = view.turnSeconds ?: return
     if (view.phase == Phase.GAME_OVER) return
     val description = pluralStringResource(R.plurals.game_turn_length_description, seconds, seconds)
@@ -293,7 +294,8 @@ private fun TurnLength(view: GameView) {
         color = MaterialInk.Cream.copy(alpha = 0.8f),
         maxLines = 1,
         softWrap = false,
-        modifier = Modifier.testTag("game_turn_length").semantics { contentDescription = description },
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier.testTag("game_turn_length").semantics { contentDescription = description },
     )
 }
 
