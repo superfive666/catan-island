@@ -100,7 +100,9 @@ android {
         // Zero-warning policy; dependency versions are pinned deliberately to the AGP 8.7 toolchain.
         warningsAsErrors = true
         abortOnError = true
-        disable += setOf("GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable")
+        // OldTargetApi likewise: it compares targetSdk with the newest platform installed in the SDK, so its verdict
+        // follows whatever the machine (a CI runner image) preinstalls; raising targetSdk is a deliberate upgrade.
+        disable += setOf("GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable", "OldTargetApi")
     }
 
     testOptions {
