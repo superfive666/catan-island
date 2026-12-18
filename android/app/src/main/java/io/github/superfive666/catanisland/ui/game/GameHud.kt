@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -67,18 +68,30 @@ private const val URGENT_S = 10L
 private const val FLASH_MS = 1_500L
 private const val SECONDS_PER_MINUTE = 60
 
-/** The seats in turn order, the current one outlined; badges for you, bots, auto-played seats and pending discards. */
+/**
+ * The seats in turn order, the current one outlined; badges for you, bots, auto-played seats and pending discards,
+ * and, while a production show runs ([harvest] at [harvestMs]), each earning seat's "+n" as its cards are dealt.
+ */
 @Composable
-fun PlayersRail(view: GameView, modifier: Modifier = Modifier) {
+fun PlayersRail(
+    view: GameView,
+    modifier: Modifier = Modifier,
+    harvest: Harvest? = null,
+    harvestMs: () -> Float = { HARVEST_MS.toFloat() },
+) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         view.turnOrder.mapNotNull { seat -> view.players.firstOrNull { it.seat == seat } }.forEach { p ->
-            PlayerCard(view, p)
+            val grants = harvest?.grants.orEmpty()
+            val index = grants.indexOfFirst { it.seat == p.seat }
+            PlayerCard(view, p) {
+                grants.getOrNull(index)?.let { HarvestBadge(it, index, harvest?.version ?: 0, harvestMs) }
+            }
         }
     }
 }
 
 @Composable
-private fun PlayerCard(view: GameView, p: PlayerView) {
+private fun PlayerCard(view: GameView, p: PlayerView, harvestBadge: @Composable () -> Unit) {
     val current = p.seat == view.currentSeat && view.phase != Phase.GAME_OVER
     val shape = RoundedCornerShape(8.dp)
     MaterialPanel(
@@ -112,7 +125,10 @@ private fun PlayerCard(view: GameView, p: PlayerView) {
             }
             SmallLine(stringResource(R.string.game_player_cards, p.resourceCount, p.devCardCount))
             SmallLine(stringResource(R.string.game_player_army, p.knightsPlayed, p.routeLength))
-            Badges(view, p)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { Badges(view, p) }
+                harvestBadge()
+            }
         }
     }
 }
@@ -331,15 +347,6 @@ fun FlashNotice(view: GameView, flash: Flash?, modifier: Modifier = Modifier) {
 
 @Composable
 private fun flashText(view: GameView, line: FlashLine): String = when (line) {
-    is FlashLine.Produced -> {
-        val cards = cardsText(line.cards)
-        if (line.seat == view.you) {
-            stringResource(R.string.flash_produced_you, cards)
-        } else {
-            stringResource(R.string.flash_produced, nameOf(view, line.seat), cards)
-        }
-    }
-    FlashLine.NothingProduced -> stringResource(R.string.flash_nothing)
     is FlashLine.Stolen -> {
         val card = stringResource(resourceName(line.resource ?: Resource.UNKNOWN))
         when (view.you) {

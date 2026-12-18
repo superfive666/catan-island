@@ -91,6 +91,7 @@ data class GameActions(
     val playMonopoly: () -> Unit = {},
     val pickInvention: (Resource) -> Unit = {},
     val playInvention: () -> Unit = {},
+    val skipHarvest: () -> Unit = {},
     val retry: () -> Unit = {},
     val home: () -> Unit = {},
     val leave: () -> Unit = {},
@@ -124,6 +125,7 @@ data class GameActions(
             playMonopoly = vm::playMonopoly,
             pickInvention = vm::pickInvention,
             playInvention = vm::playInvention,
+            skipHarvest = vm::skipHarvest,
             retry = vm::retry,
             home = onHome,
             leave = vm::leave,
@@ -144,6 +146,7 @@ fun GameContent(state: GameUiState, command: CommandState, actions: GameActions)
         GameOverContent(view, view.winnerSeat, reason = null, onHome = actions.home)
         return
     }
+    val harvestMs = rememberHarvestElapsed(state.harvest)
     TableBackdrop(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxSize().safeDrawingPadding().padding(6.dp)) {
             if (view != null) {
@@ -154,10 +157,12 @@ fun GameContent(state: GameUiState, command: CommandState, actions: GameActions)
                         top = 2.dp,
                         bottom = 2.dp,
                     ),
+                    harvest = state.harvest,
+                    harvestMs = harvestMs,
                 )
             }
             SeaTray(Modifier.weight(1f).fillMaxHeight()) {
-                Stage(state, !command.busy, actions)
+                Stage(state, harvestMs, !command.busy, actions)
             }
             Spacer(Modifier.width(6.dp))
             MaterialPanel(
@@ -212,7 +217,7 @@ private val SHEET_MIN_WIDTH = 300.dp
 private const val REPLIES_PER_OFFER = 3
 
 @Composable
-private fun Stage(state: GameUiState, idle: Boolean, actions: GameActions) {
+private fun Stage(state: GameUiState, harvestMs: () -> Float, idle: Boolean, actions: GameActions) {
     val view = state.view
     val geometry = state.geometry
     val table = state.table
@@ -240,6 +245,11 @@ private fun Stage(state: GameUiState, idle: Boolean, actions: GameActions) {
             // a trade offer stays at the bottom left.
             Box(Modifier.align(Alignment.BottomEnd).padding(6.dp).widthIn(max = BANNER_WIDTH + 40.dp)) {
                 FlashNotice(view, state.flash)
+            }
+            // The roll's production over the island's middle, after the dice; never while a sheet is open or while
+            // the player picks a spot on the board (the rail still marks who collected).
+            if (state.sheet == null && table.pick == Pick.None) {
+                HarvestShow(view, state.harvest, harvestMs, actions.skipHarvest, Modifier.align(Alignment.Center))
             }
             if (state.sheet == null) {
                 Box(Modifier.align(Alignment.BottomStart).padding(6.dp).widthIn(max = BANNER_WIDTH + 24.dp)) {

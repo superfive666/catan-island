@@ -108,21 +108,15 @@ class TableTest {
     }
 
     @Test
-    fun flash_showsTheRollAndWhoCollected() {
+    fun flash_carriesTheRoll_whileProductionIsLeftToTheHarvestShow() {
         val flash = flashOf(state("WsMessage.game-state-main.json"))!!
         assertEquals(listOf(6, 3), flash.dice)
-        assertEquals(
-            FlashLine.Produced(1, listOf(Resource.WOOL to 1, Resource.GRAIN to 1)),
-            flash.lines.first(),
-        )
-        assertEquals(3, flash.lines.size)
+        assertEquals(emptyList<FlashLine>(), flash.lines)
     }
 
     @Test
-    fun flash_nothingProduced_stolen_andNoFlashForQuietPushes() {
+    fun flash_stolenAndDiscarded_andNoFlashForQuietPushes() {
         val base = state("WsMessage.game-state-main.json")
-        val dry = base.copy(events = listOf(GameEvent(EventType.DICE_ROLLED, seat = 1, dice = listOf(1, 1))))
-        assertEquals(listOf(FlashLine.NothingProduced), flashOf(dry)!!.lines)
         val seven = base.copy(events = listOf(GameEvent(EventType.DICE_ROLLED, seat = 1, dice = listOf(3, 4))))
         assertEquals(emptyList<FlashLine>(), flashOf(seven)!!.lines)
         val stolen = base.copy(

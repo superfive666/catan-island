@@ -36,6 +36,7 @@ import io.github.superfive666.catanisland.ui.common.CommandRunner
 import io.github.superfive666.catanisland.ui.common.CommandState
 import io.github.superfive666.catanisland.ui.game.board.BoardGeometry
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -68,6 +69,8 @@ data class GameUiState(
     val invention: List<Resource> = emptyList(),
     val clock: ServerClock? = null,
     val flash: Flash? = null,
+    /** The last live roll's production show, while it runs (null once it ends or is skipped). */
+    val harvest: Harvest? = null,
     /** No `game.state` for [GameViewModel.STALL_AFTER_MS] while one is due: offer Retry / Home. */
     val stalled: Boolean = false,
 )
@@ -90,6 +93,8 @@ class GameViewModel(
     private val stalled = MutableStateFlow(false)
     private val retries = MutableStateFlow(0)
     private val feedState = MutableStateFlow(FeedState())
+    private val harvest = MutableStateFlow<Harvest?>(null)
+    private var harvestEnd: Job? = null
 
     private val feed = repo.roomGame.map { rg -> rg.game?.takeIf { it.roomNumber == number } }
 
@@ -97,7 +102,13 @@ class GameViewModel(
     val command: StateFlow<CommandState> = runner.state
 
     /** The screen. */
-    val state: StateFlow<GameUiState> = combine(feedState, island, islandFailed, local, stalled, ::render)
+    val state: StateFlow<GameUiState> = combine(
+        combine(feedState, harvest, ::Pair),
+        island,
+        islandFailed,
+        local,
+        stalled,
+    ) { (fs, show), isle, failed, c, stall -> render(fs, show, isle, failed, c, stall) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, GameUiState())
 
     init {
@@ -153,6 +164,7 @@ class GameViewModel(
     fun chooseTool(tool: BuildTool?) {
         val view = now().view ?: return
         if (tool != null && table(view, null, tool).tool != tool) return
+        skipHarvest()
         local.update { it.copy(tool = if (it.tool == tool) null else tool, selection = null, sheet = null) }
     }
 
@@ -176,14 +188,24 @@ class GameViewModel(
 
     // ---- sheets ----
 
-    /** Opens [sheet] over the island (closing any other and putting the build tool away). */
-    fun openSheet(sheet: Sheet) = local.update { c ->
-        val trade = when (sheet) {
-            Sheet.COUNTER -> now().view?.pendingTrade?.let(TradeDraft::answering) ?: TradeDraft()
-            Sheet.OFFER -> if (c.sheet == Sheet.OFFER) c.trade else TradeDraft()
-            else -> c.trade
+    /** Opens [sheet] over the island (closing any other and putting the build tool away); ends a production show. */
+    fun openSheet(sheet: Sheet) {
+        skipHarvest()
+        local.update { c ->
+            val trade = when (sheet) {
+                Sheet.COUNTER -> now().view?.pendingTrade?.let(TradeDraft::answering) ?: TradeDraft()
+                Sheet.OFFER -> if (c.sheet == Sheet.OFFER) c.trade else TradeDraft()
+                else -> c.trade
+            }
+            c.copy(
+                sheet = sheet,
+                tool = null,
+                selection = null,
+                trade = trade,
+                monopoly = null,
+                invention = emptyList(),
+            )
         }
-        c.copy(sheet = sheet, tool = null, selection = null, trade = trade, monopoly = null, invention = emptyList())
     }
 
     fun closeSheet() = local.update { it.copy(sheet = null) }
@@ -283,6 +305,12 @@ class GameViewModel(
         repo.reconnectNow()
     }
 
+    /** Ends the production show now (a tap on it, or the player moving on); the table was never locked by it. */
+    fun skipHarvest() {
+        harvestEnd?.cancel()
+        harvest.value = null
+    }
+
     /** Clears the shown error. */
     fun clearError() = runner.clearError()
 
@@ -296,10 +324,11 @@ class GameViewModel(
      * [state], which is derived asynchronously and may still show the moment before a local change.
      */
     private fun now(): GameUiState =
-        render(feedState.value, island.value, islandFailed.value, local.value, stalled.value)
+        render(feedState.value, harvest.value, island.value, islandFailed.value, local.value, stalled.value)
 
     private fun render(
         fs: FeedState,
+        show: Harvest?,
         isle: Pair<BoardGeometry, IslandRules>?,
         failed: Boolean,
         c: Composing,
@@ -321,6 +350,7 @@ class GameViewModel(
             invention = c.invention,
             clock = fs.clock,
             flash = fs.flash,
+            harvest = show,
             stalled = stall,
         )
     }
@@ -331,9 +361,11 @@ class GameViewModel(
         val previous = feedState.value.feed
         if (feed == null) {
             feedState.value = FeedState()
+            skipHarvest()
             return
         }
         if (previous != null && previous.version == feed.version) return
+        stagedHarvest(previous, feed, monotonicMs())?.let(::stage)
         val newer = previous != null && feed.version > previous.version
         feedState.value = FeedState(
             feed = feed,
@@ -351,6 +383,16 @@ class GameViewModel(
                 discard = if (view.can(ActionType.DISCARD)) c.discard else emptyMap(),
                 trade = if (c.sheet == Sheet.COUNTER && offerChanged) TradeDraft() else c.trade,
             )
+        }
+    }
+
+    /** Shows [show] until its time is up (anchored to the push's arrival), replacing any show still running. */
+    private fun stage(show: Harvest) {
+        harvestEnd?.cancel()
+        harvest.value = show
+        harvestEnd = viewModelScope.launch {
+            delay(show.remainingMs(monotonicMs()))
+            if (harvest.value?.version == show.version) harvest.value = null
         }
     }
 

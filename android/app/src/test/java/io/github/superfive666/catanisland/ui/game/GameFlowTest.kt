@@ -9,6 +9,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -113,6 +114,48 @@ class GameFlowTest {
 
         // The bots play round 1 out; the turn comes back to us in round 2.
         compose.waitFor(hasTestTag("game_round") and hasText("Round 2 of 60"))
+        compose.waitFor(hasTestTag("game_status") and hasText("Your turn: roll the dice"))
+    }
+
+    @Test
+    fun roll_thenTheHarvestShow_aTapSkipsIt_andTheTurnGoesOn() {
+        compose.waitFor(hasTestTag("login_username"))
+        compose.onNodeWithTag("login_username").performTextInput("ada")
+        compose.onNodeWithTag("login_dev").performClick()
+        compose.waitFor(hasTestTag("home_create"))
+        compose.onNodeWithTag("home_create").performClick()
+        compose.onNodeWithTag("create_confirm").performClick()
+        compose.waitFor(hasTestTag("lobby_start"))
+        compose.onNodeWithTag("lobby_start").performScrollTo().performClick()
+        compose.waitFor(hasTestTag("board"))
+        val number = server.roomNumbers.last()
+        // Dice on which at least one seat collects, so the tally has a row.
+        val (seat, dice) = server.withGame(number) { game ->
+            game.completeSetup()
+            val total = listOf(2, 3, 4, 5, 6, 8, 9, 10, 11, 12).first { t -> game.earnedOn(t).any { it.sum() > 0 } }
+            val split = listOf(minOf(6, total - 1), total - minOf(6, total - 1))
+            game.nextDice.add(split)
+            game.earnedOn(total).indexOfFirst { it.sum() > 0 } to split
+        }
+
+        compose.waitFor(hasTestTag("dock_roll"))
+        // Step the frame clock by hand: the dice throw, then the tally once they land.
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("dock_roll").performClick()
+        frameUntil("the harvest show") {
+            compose.onAllNodesWithTag("harvest_seat_$seat", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("harvest_title", useUnmergedTree = true).assertTextIs("You rolled ${dice.sum()}")
+        compose.onNodeWithTag("player_${seat}_harvest").assertExists()
+        compose.onNodeWithTag("dock_end_turn").assertIsEnabled() // the show never locks the dock
+
+        compose.onNodeWithTag("harvest").performClick()
+        compose.mainClock.advanceTimeByFrame()
+        compose.onNodeWithTag("harvest").assertDoesNotExist()
+        compose.onNodeWithTag("player_${seat}_harvest").assertDoesNotExist()
+        compose.mainClock.autoAdvance = true
+
+        compose.onNodeWithTag("dock_end_turn").performScrollTo().assertIsEnabled().performClick()
         compose.waitFor(hasTestTag("game_status") and hasText("Your turn: roll the dice"))
     }
 
@@ -234,6 +277,16 @@ class GameFlowTest {
         val version = server.withGame(number) { it.version }
         eventually("client at server version $version") {
             container.repository.roomGame.value.game?.version == version
+        }
+    }
+
+    /** Advances the paused frame clock one frame at a time until [condition] holds (up to 5 s of real time). */
+    private fun frameUntil(what: String, condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 5_000
+        while (!condition()) {
+            check(System.currentTimeMillis() < deadline) { "timed out: $what" }
+            compose.mainClock.advanceTimeByFrame()
+            Thread.sleep(5)
         }
     }
 

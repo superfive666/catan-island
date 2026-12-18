@@ -253,10 +253,23 @@
     <string name="res_ore">ore</string>
     <string name="res_unknown">card</string>
 
+    <!-- Production show after a roll (events; the hands already hold the cards) -->
+    <string name="harvest_rolled_you">You rolled %1$d</string>
+    <string name="harvest_rolled">%1$s rolled %2$d</string>
+    <string name="harvest_rolled_anon">Rolled %1$d</string>
+    <string name="harvest_collects_you">You collect %1$s</string>
+    <string name="harvest_collects">%1$s collects %2$s</string>
+    <string name="harvest_shortage">Not enough %1$s in the supply: none dealt</string>
+    <string name="harvest_seven">Seven: no harvest, the robber moves</string>
+    <string name="harvest_nothing">No one collects this roll</string>
+    <string name="harvest_skip">Tap to skip</string>
+    <string name="harvest_badge">+%1$d</string>
+    <plurals name="harvest_badge_description">
+        <item quantity="one">Collects %1$d card</item>
+        <item quantity="other">Collects %1$d cards</item>
+    </plurals>
+
     <!-- Flash notices (events; the table itself is the truth) -->
-    <string name="flash_produced_you">You collect %1$s</string>
-    <string name="flash_produced">%1$s collects %2$s</string>
-    <string name="flash_nothing">No one collects this roll</string>
     <string name="flash_stole_you">You took a %1$s from %2$s</string>
     <string name="flash_stolen_from_you">%1$s took your %2$s</string>
     <string name="flash_stolen">%1$s took a card from %2$s</string>

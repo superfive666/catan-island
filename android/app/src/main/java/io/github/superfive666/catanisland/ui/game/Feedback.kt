@@ -8,14 +8,11 @@ import io.github.superfive666.catanisland.data.net.WsGameState
 import java.time.OffsetDateTime
 import java.time.format.DateTimeParseException
 
-/** One line of the short notice shown after a push (events are animation hooks; the view is the truth). */
+/**
+ * One line of the short notice shown after a push (events are animation hooks; the view is the truth). A roll's
+ * production is not a line: it has its own show ([Harvest]).
+ */
 sealed interface FlashLine {
-    /** [seat] collected [cards] from a roll. */
-    data class Produced(val seat: Int, val cards: List<Pair<Resource, Int>>) : FlashLine
-
-    /** A roll produced nothing for anyone. */
-    data object NothingProduced : FlashLine
-
     /** [thief] took a card from [victim]; [resource] only for those two seats (GAME-RULES §11). */
     data class Stolen(val thief: Int, val victim: Int, val resource: Resource?) : FlashLine
 
@@ -68,16 +65,12 @@ data class Flash(val version: Int, val dice: List<Int>?, val lines: List<FlashLi
 fun flashOf(state: WsGameState): Flash? {
     val events = state.events
     val dice = events.lastOrNull { it.type == EventType.DICE_ROLLED }?.dice
-    val lines = (tradeLine(events)?.let(::listOf).orEmpty() + events.mapNotNull(::lineOf)).toMutableList()
-    if (dice != null && dice.sum() != SEVEN && lines.none { it is FlashLine.Produced }) {
-        lines.add(0, FlashLine.NothingProduced)
-    }
+    val lines = tradeLine(events)?.let(::listOf).orEmpty() + events.mapNotNull(::lineOf)
     if (dice == null && lines.isEmpty()) return null
     return Flash(state.version, dice, lines.take(MAX_LINES))
 }
 
 private fun lineOf(event: GameEvent): FlashLine? = when (event.type) {
-    EventType.PRODUCED -> event.seat?.let { seat -> event.cards?.let { FlashLine.Produced(seat, it.entries()) } }
     EventType.STOLEN -> event.seat?.let { victim -> event.toSeat?.let { FlashLine.Stolen(it, victim, event.resource) } }
     EventType.DISCARDED -> event.seat?.let { seat ->
         FlashLine.Discarded(seat, event.cards?.entries()?.sumOf { it.second } ?: 0)
@@ -113,7 +106,6 @@ private fun tradeLine(events: List<GameEvent>): FlashLine? {
     return FlashLine.Traded(from, to, first.cards?.entries().orEmpty(), back?.cards?.entries().orEmpty())
 }
 
-private const val SEVEN = 7
 private const val MAX_LINES = 4
 
 /**

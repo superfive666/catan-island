@@ -12,6 +12,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import io.github.superfive666.catanisland.data.net.ActionType
 import io.github.superfive666.catanisland.data.net.DevCard
+import io.github.superfive666.catanisland.data.net.EventType
+import io.github.superfive666.catanisland.data.net.GameEvent
 import io.github.superfive666.catanisland.data.net.GameView
 import io.github.superfive666.catanisland.data.net.Hand
 import io.github.superfive666.catanisland.data.net.HeldDevCard
@@ -401,5 +403,79 @@ class GameContentTest {
         compose.onNodeWithTag("board").assertDoesNotExist()
         compose.onNodeWithTag("results_home").performClick()
         assertTrue(home)
+    }
+
+    @Test
+    fun harvestShow_dealsEachSeatsCards_marksTheRail_andATapSkipsIt() {
+        val pushed = state("WsMessage.game-state-main.json")
+        // The push arrived a second ago: the dice have landed and every grant is dealt.
+        var harvest by mutableStateOf(harvestOf(pushed, monotonicNowMs() - 1_200))
+        var skipped = 0
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            CatIslandTheme {
+                GameContent(
+                    ui(pushed.view).copy(harvest = harvest),
+                    CommandState(),
+                    GameActions(skipHarvest = { skipped++ }),
+                )
+            }
+        }
+        compose.mainClock.advanceTimeByFrame()
+        compose.onNodeWithTag("harvest_title", useUnmergedTree = true).assertTextIs("You rolled 9")
+        // Every seat sees every grant (production is public); seat 0 earned nothing.
+        compose.onNodeWithTag("harvest_seat_3_grain", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("harvest_seat_2_grain", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("harvest_seat_1_wool", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("harvest_seat_0", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("player_3_harvest").assertTextIs("+2")
+        compose.onNodeWithTag("player_2_harvest").assertTextIs("+1")
+        compose.onNodeWithTag("player_0_harvest").assertDoesNotExist()
+        // The dock is never locked by the show.
+        compose.onNodeWithTag("dock_end_turn").assertIsEnabled()
+
+        compose.onNodeWithTag("harvest").performClick()
+        assertEquals(1, skipped)
+        harvest = null // what the ViewModel does on skip
+        compose.mainClock.advanceTimeByFrame()
+        compose.onNodeWithTag("harvest").assertDoesNotExist()
+        compose.onNodeWithTag("player_3_harvest").assertDoesNotExist()
+        compose.mainClock.autoAdvance = true
+    }
+
+    @Test
+    fun harvestShow_shortageAndSeven_andNothingBeforeTheDiceLand() {
+        val base = state("WsMessage.game-state-main.json")
+        val shortage = base.copy(
+            events = listOf(
+                GameEvent(EventType.DICE_ROLLED, seat = 2, dice = listOf(5, 5)),
+                GameEvent(EventType.PRODUCED, resource = Resource.ORE, reason = "shortage"),
+            ),
+        )
+        var harvest by mutableStateOf(harvestOf(shortage, monotonicNowMs() - 1_200))
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            CatIslandTheme { GameContent(ui(base.view).copy(harvest = harvest), CommandState(), GameActions()) }
+        }
+        compose.mainClock.advanceTimeByFrame()
+        compose.onNodeWithTag(
+            "harvest_shortage_ore",
+            useUnmergedTree = true,
+        ).assertTextIs("Not enough ore in the supply: none dealt")
+        compose.onNodeWithTag("harvest_nothing", useUnmergedTree = true).assertExists()
+
+        val seven = base.copy(events = listOf(GameEvent(EventType.DICE_ROLLED, seat = 2, dice = listOf(3, 4))))
+        harvest = harvestOf(seven, monotonicNowMs() - 1_200)
+        compose.mainClock.advanceTimeByFrame()
+        compose.onNodeWithTag(
+            "harvest_seven",
+            useUnmergedTree = true,
+        ).assertTextIs("Seven: no harvest, the robber moves")
+
+        // A roll that just arrived: the dice are still in the air, so no panel (nothing to catch a tap) yet.
+        harvest = harvestOf(seven.copy(version = seven.version + 1), monotonicNowMs())
+        compose.mainClock.advanceTimeByFrame()
+        compose.onNodeWithTag("harvest").assertDoesNotExist()
+        compose.mainClock.autoAdvance = true
     }
 }
