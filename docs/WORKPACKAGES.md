@@ -251,3 +251,39 @@ longer language.
 - Emulator smoke in Chinese on the 667 x 375 dp floor against `make dev`: settings, home, create, lobby, setup,
   roll, production show, a seven and the robber, build menu, bank, offer and credits, no crash, nothing clipped
   (android/README.md).
+
+## v0.2.0 release status
+
+Checked item by item against WP5–WP8's definitions of done when v0.2.0 was cut (2026-12-19), plus the work that
+landed without a workpackage entry. **Done** = built and verified; **Partial** = built, but the stated check is
+narrower than written; **Not in v0.2** = deliberately left out. The release is `version.properties` 0.2.0 (code 3),
+release-signed, over contract 1.1.0.
+
+| Package | Item | Status |
+|---|---|---|
+| WP5 turn-duration | Contract 1.1.0 (`StartGameRequest {turn_seconds}`, `turn_seconds` on `Room` and `GameView`), additive, with examples and a `contracts/CHANGELOG.md` entry | Done |
+| WP5 turn-duration | Backend tests: bounds, owner/member/stranger order, lock on a second start, picked deadline and auto-play, take-back, hard cap, restart (`internal/room/turnclock_test.go`, `internal/httpapi/rooms_test.go`) | Done |
+| WP5 turn-duration | e2e: the picked clock fires on time, invalid values 400 with the room still open, no body = default (`e2e/turnclock_test.go`) | Done |
+| WP5 turn-duration | Host's tier picker in the lobby dock, the game's pace on the table | Done (on the emulator: the lobby and setup screenshots) |
+| WP6 production-feed | The tally after every main-phase roll, rail "+n" tabs, skip, catch-ups never replay | Done: `HarvestTest`, `HarvestViewModelTest`, `GameContentTest`, `GameFlowTest`; emulator smoke in android/README.md step 9 |
+| WP6 production-feed | "All motion ends inside the 1.5 s animation grace" | Done at 60 fps; on a starved main thread the show's clock now advances frame by frame, so it slows rather than skips and ends by 4.2 s (`0e85586`) |
+| WP7 sound | Nine synthesised effects (`research/assets/06-sound/`), live pushes only, no audio focus, settings screen with Sound *On* / *Off* persisted | Done: `SoundBoardTest`, `SettingsStoreTest`, `CueTest`, `SoundCueViewModelTest`, `SettingsScreenTest`; on/off smoke read from `dumpsys audio` (android/README.md step 10); credits with SHA-256 per file |
+| WP8 i18n | Simplified Chinese for every player-facing string, *System* / *English* / *简体中文* applied at once and persisted, `docs/GLOSSARY.md` | Done: `LanguageSettingTest`, `StringResourcesTest`, `HardcodedTextTest` in `make check`; Chinese smoke on the 667 x 375 dp floor (android/README.md step 11) |
+| art rework | Forest, pasture and hills textures and the brick and lumber cards replaced (all CC0), wool recropped, every terrain one lightness step from the next so they separate in greyscale and CVD simulation; credits in the repo, the app and on the landing page | Done (`4f09e3d`, `c49798a`, `8fe55a3`, `1bcd26c`) |
+| display polish | The tiles a roll paid out on light up with the tally; the tally keeps clear of the status banner on the smallest phone | Done (`0e85586`, `1add9ae`; a Compose test pins the 667 x 375 dp layout) |
+| fixes | Back + relaunch no longer stops the socket 30 s later (process-wide `AppPresence`, `AppPresenceTest`); lobby taps no longer lost, late owner-action answers no longer revive a closed room, reads that began during a write are dropped, a board pick made before a command's answer is kept (`RepositoryTest`, `WriteTrackerTest`, `GameViewModelTest`) | Done (`2a62d21`, `fa61a11`, `5ec7ace`, `2958e9f`) |
+| CI | All five GitHub Actions jobs green on `main` (PR #2: push-first flow tests, SDK-independent lint, GNU `mktemp`, the build CA as a secret, base images on the project's Go and Node lines) | Done |
+| screenshots | README, `docs/screenshots/` and the landing gallery reshot from the v0.2.0 build: home with *Settings*, lobby with the timer, setup, dice, the harvest (English and Chinese), trade, mid-game, settings, credits, results, and the landing page | Partial: `android-v2-standard-tier.jpg` still shows the pre-rework art (it needs a 1.5 GB emulator boot) and is no longer on the landing page |
+| all | `make check-strict` | See the v0.2.0 release report (run at release time) |
+
+### Not in v0.2
+
+Unchanged from v0.1.0 unless listed: Prometheus metrics, `/r/{number}` invite links and App Links, 5–6 players and
+expansions, PNG icons / social card and a Lighthouse run for the landing page, bot-initiated offers and counters,
+in-game chat, spectators, replays, ranked play. Also:
+
+- The **landing page stays English** (WP8 scope); only the app speaks Chinese.
+- The **debug server URL** stays a build property (`-Pcatan.serverUrl`), not a setting (WP7).
+- Sounds are short effects only: **no music**, no per-effect volume.
+- The release APK built by plain `make apk` talks to `http://10.0.2.2:8080` (an emulator on the build machine); a
+  production APK is `make apk SERVER_URL=https://…`, built when deploying (docs/DEPLOYMENT.md §7).
