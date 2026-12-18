@@ -63,6 +63,7 @@ class HomeActions(
     val openRoom: () -> Unit = {},
     val openProfile: () -> Unit = {},
     val openCredits: () -> Unit = {},
+    val openSettings: () -> Unit = {},
 )
 
 /** The home screen, wired to [vm]; [room] is the caller's current room, if any. */
@@ -74,6 +75,7 @@ fun HomeScreen(
     openRoom: () -> Unit,
     openProfile: () -> Unit,
     openCredits: () -> Unit,
+    openSettings: () -> Unit,
 ) {
     val panel by vm.panel.collectAsStateWithLifecycle()
     val create by vm.create.collectAsStateWithLifecycle()
@@ -100,13 +102,14 @@ fun HomeScreen(
             openRoom = openRoom,
             openProfile = openProfile,
             openCredits = openCredits,
+            openSettings = openSettings,
         ),
     )
 }
 
 /**
- * Stateless home UI. By default: greeting, record and the current room card on the stage; create / join / profile in
- * the dock. The create and join forms replace the stage (fields) and the dock (confirm / cancel) instead of opening
+ * Stateless home UI. By default: greeting, record and the current room card on the stage; create / join / profile /
+ * settings / credits in the dock. The create and join forms replace the stage (fields) and the dock (confirm / cancel) instead of opening
  * a dialog: on a landscape phone the keyboard takes most of the height, and a centred dialog would be squashed.
  */
 @Composable
@@ -156,6 +159,12 @@ fun HomeContent(
                 )
                 if (!free) Text(stringResource(R.string.home_in_room_hint), style = MaterialTheme.typography.bodySmall)
                 DockButton(stringResource(R.string.home_profile), actions.openProfile, "home_profile", primary = false)
+                DockButton(
+                    stringResource(R.string.home_settings),
+                    actions.openSettings,
+                    "home_settings",
+                    primary = false,
+                )
                 DockButton(stringResource(R.string.credits_open), actions.openCredits, "home_credits", primary = false)
             },
         )

@@ -23,6 +23,9 @@ sealed interface Screen {
 
     /** Who made the art and type, and their licences. */
     data object Credits : Screen
+
+    /** The player's settings (sound on or off). */
+    data object Settings : Screen
 }
 
 /** The back stack; [top] is shown. Never empty. */
@@ -79,11 +82,15 @@ object Navigation {
         return NavState(if (entered && kept.last() != target) kept + target!! else kept)
     }
 
-    /** Opens [screen] on top (Profile or Credits from anywhere signed in, a held room's screen only from Home). */
+    /**
+     * Opens [screen] on top (Profile, Credits or Settings from anywhere signed in, a held room's screen only from
+     * Home).
+     */
     fun open(nav: NavState, screen: Screen): NavState = if (nav.top == screen ||
         nav.top !is Screen.Home &&
         screen !is Screen.Profile &&
-        screen !is Screen.Credits
+        screen !is Screen.Credits &&
+        screen !is Screen.Settings
     ) {
         nav
     } else {

@@ -33,6 +33,7 @@
     <string name="home_create">Create room</string>
     <string name="home_join">Join room</string>
     <string name="home_profile">Profile</string>
+    <string name="home_settings">Settings</string>
     <string name="home_in_room_hint">Leave your current room to create or join another.</string>
     <string name="home_current_room">Room %1$s</string>
     <string name="home_room_waiting">Waiting in the lobby · seats taken: %1$d/%2$d</string>
@@ -404,4 +405,9 @@
     <string name="credits_changes">Changes: %1$s</string>
     <string name="credits_font_license_show">Show font licence</string>
     <string name="credits_font_license_hide">Hide font licence</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_sound">Sound effects</string>
+    <string name="settings_sound_on">On</string>
+    <string name="settings_sound_off">Off</string>
+    <string name="settings_sound_hint">Dice, harvests, building, trades, knights, the robber and the end of a game, mixed quietly under any music you are playing. The choice applies at once and is kept on this phone.</string>
 </resources>

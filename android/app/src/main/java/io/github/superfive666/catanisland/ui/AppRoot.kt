@@ -55,6 +55,8 @@ import io.github.superfive666.catanisland.ui.nav.Navigation
 import io.github.superfive666.catanisland.ui.nav.Screen
 import io.github.superfive666.catanisland.ui.profile.ProfileScreen
 import io.github.superfive666.catanisland.ui.profile.ProfileViewModel
+import io.github.superfive666.catanisland.ui.settings.SettingsScreen
+import io.github.superfive666.catanisland.ui.settings.SettingsViewModel
 import kotlinx.coroutines.launch
 
 /** Root of the UI: the back stack's top screen, the reconnect banner and one-off notices. */
@@ -110,6 +112,7 @@ private fun ScreenContent(screen: Screen, container: AppContainer, auth: AuthSta
                 openRoom = { roomGame.room?.let { app.open(Navigation.roomScreen(it)) } },
                 openProfile = { app.open(Screen.Profile) },
                 openCredits = { app.open(Screen.Credits) },
+                openSettings = { app.open(Screen.Settings) },
             )
         }
         is Screen.Lobby -> {
@@ -140,6 +143,7 @@ private fun ScreenContent(screen: Screen, container: AppContainer, auth: AuthSta
             )
         }
         Screen.Credits -> CreditsScreen(app::back)
+        Screen.Settings -> SettingsScreen(viewModel { SettingsViewModel(container.sounds) }, app::back)
     }
 }
 

@@ -109,6 +109,17 @@ class NavigationTest {
     }
 
     @Test
+    fun settings_openFromHomeOrAnyScreen_once_andBackReturns() {
+        val settings = Navigation.open(home, Screen.Settings)
+        assertEquals(listOf(Screen.Home, Screen.Settings), settings.stack)
+        assertEquals(settings, Navigation.open(settings, Screen.Settings))
+        assertEquals(settings, Navigation.open(settings, Screen.Lobby("482913"))) // rooms only from Home
+        val fromProfile = Navigation.open(Navigation.open(home, Screen.Profile), Screen.Settings)
+        assertEquals(listOf(Screen.Home, Screen.Profile, Screen.Settings), fromProfile.stack)
+        assertEquals(home, Navigation.back(settings))
+    }
+
+    @Test
     fun enteringARoomFromProfile_stacksTheLobbyOnTop() {
         val profile = Navigation.open(home, Screen.Profile)
         val nav = Navigation.reconcile(profile, signedIn, null, room())
