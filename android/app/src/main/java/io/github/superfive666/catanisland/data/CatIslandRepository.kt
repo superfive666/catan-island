@@ -297,15 +297,15 @@ class CatIslandRepository(
     private suspend fun <T> changingRoom(block: suspend () -> T): T = roomWrites.write(block)
 
     /** Owner: a bot takes the lowest empty seat. */
-    suspend fun addBot() = applyRoom(api.addBot(requireRoom()))
+    suspend fun addBot() = applyHeldRoom(api.addBot(requireRoom()))
 
     /** Owner: removes the bot in [seat]. */
-    suspend fun removeBot(seat: Int) = applyRoom(api.removeBot(requireRoom(), seat))
+    suspend fun removeBot(seat: Int) = applyHeldRoom(api.removeBot(requireRoom(), seat))
 
     /** Owner: starts the game (empty seats become bots) with [turnSeconds] per turn, or the server default. */
     suspend fun startGame(turnSeconds: Int? = null) {
         val room = api.startGame(requireRoom(), turnSeconds)
-        applyRoom(room)
+        applyHeldRoom(room)
         if (room.status == RoomStatus.PLAYING) bestEffort { refreshGame(room.number) }
     }
 
@@ -383,6 +383,15 @@ class CatIslandRepository(
     }
 
     private suspend fun applyRoom(room: Room) = apply(RoomGameInput.RoomSnapshot(room))
+
+    /**
+     * An owner action's answer for [room]: applied only while that room is still held. The server pushes before it
+     * answers, so the answer can land after a `room.closed` that followed, and must not revive the closed room.
+     */
+    private suspend fun applyHeldRoom(room: Room) = stateLock.withLock {
+        val current = _roomGame.value
+        if (current.room?.number == room.number) _roomGame.value = reduce(current, RoomGameInput.RoomSnapshot(room))
+    }
 
     private suspend fun apply(input: RoomGameInput) = stateLock.withLock {
         _roomGame.value = reduce(_roomGame.value, input)

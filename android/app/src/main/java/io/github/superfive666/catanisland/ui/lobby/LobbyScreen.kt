@@ -142,6 +142,7 @@ fun LobbyContent(
                                     room,
                                     myUserId,
                                     canRemove = isOwner && open,
+                                    removeEnabled = !command.busy,
                                     onRemove = actions.removeBot,
                                 )
                             }
@@ -231,7 +232,14 @@ private fun TurnClockPicker(picked: TurnClock, enabled: Boolean, onPick: (TurnCl
 }
 
 @Composable
-private fun SeatCard(seat: Seat, room: Room, myUserId: Long, canRemove: Boolean, onRemove: (Int) -> Unit) {
+private fun SeatCard(
+    seat: Seat,
+    room: Room,
+    myUserId: Long,
+    canRemove: Boolean,
+    removeEnabled: Boolean,
+    onRemove: (Int) -> Unit,
+) {
     val empty = seat.kind == SeatKind.EMPTY
     MaterialPanel(
         if (empty) Material.PARCHMENT else Material.LEATHER,
@@ -264,7 +272,12 @@ private fun SeatCard(seat: Seat, room: Room, myUserId: Long, canRemove: Boolean,
             }
             if (seat.kind == SeatKind.HUMAN) ConnectedDot(seat.connected != false)
             if (seat.kind == SeatKind.BOT && canRemove) {
-                IconButton(onClick = { onRemove(seat.seat) }, modifier = Modifier.testTag("seat_${seat.seat}_remove")) {
+                // Disabled while a command runs, like the other lobby controls (the runner would ignore the tap).
+                IconButton(
+                    onClick = { onRemove(seat.seat) },
+                    enabled = removeEnabled,
+                    modifier = Modifier.testTag("seat_${seat.seat}_remove"),
+                ) {
                     Icon(
                         Icons.Filled.Close,
                         contentDescription = stringResource(
