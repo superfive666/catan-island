@@ -126,13 +126,13 @@ class SoundCueViewModelTest {
         vm.endTurn() // the three bots roll and play
         vm.idle { it.table?.mode == Mode.ROLL && it.view?.round == round + 1 }
         flush()
-        assertEquals(listOf("prepare", "release"), output.calls)
+        assertEquals(listOf("release"), output.calls)
 
         board.setOn(true)
         vm.rollFor(totalWhere { it.isNotEmpty() })
         vm.idle { it.view?.round == round + 1 && it.table?.mode == Mode.MAIN }
         flush()
-        assertEquals(listOf("prepare", "release", "prepare", "play DICE"), output.calls.take(4))
+        assertEquals(listOf("release", "prepare", "play DICE"), output.calls.take(3))
     }
 
     @Test
@@ -165,6 +165,9 @@ class SoundCueViewModelTest {
         server.withGame(number) { it.completeSetup() }
         val vm = GameViewModel(client.repo, number, sounds = board)
         vm.idle { it.table?.mode == Mode.ROLL && it.geometry != null }
+        // The bots' setup pieces may still arrive as live pushes (and sound); start each test from silence.
+        flush()
+        output.clear()
         return vm
     }
 

@@ -25,6 +25,12 @@ class RecordingOutput : SoundOutput {
         calls += "release"
     }
 
+    /** Forgets everything recorded so far. */
+    fun clear() {
+        calls.clear()
+        plays.clear()
+    }
+
     /** Just the sounds played, in order. */
     fun sounds(): List<Sound> = plays.map { it.first }
 }
