@@ -392,7 +392,7 @@
     </plurals>
     <!-- Credits (licence notices for the bundled art and font) -->
     <string name="credits_open">Art credits</string>
-    <string name="credits_title">Art &amp; type credits</string>
+    <string name="credits_title">Art, type &amp; sound credits</string>
     <string name="credits_intro">CatIsland is painted with photographs and textures their authors shared freely. Every file below was cropped, scaled or relit for the table; the licence links give the full terms.</string>
     <string name="credits_dock_note">Highlighted entries require attribution; the rest are public domain or CC0 and credited anyway.</string>
     <string name="credits_sources_title">Where the art comes from</string>
@@ -405,6 +405,8 @@
     <string name="credits_changes">Changes: %1$s</string>
     <string name="credits_font_license_show">Show font licence</string>
     <string name="credits_font_license_hide">Hide font licence</string>
+    <string name="credits_sound_title">Sound</string>
+    <string name="credits_sound">Every sound effect was synthesised for CatIsland from sine tones and noise by a script in the project; no recordings, samples or third-party audio.</string>
     <string name="settings_title">Settings</string>
     <string name="settings_sound">Sound effects</string>
     <string name="settings_sound_on">On</string>

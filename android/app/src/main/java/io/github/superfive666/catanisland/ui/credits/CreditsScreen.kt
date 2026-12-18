@@ -42,6 +42,7 @@ import io.github.superfive666.catanisland.ui.game.parchmentTile
 /**
  * Who made the art and type in the app, and under which licence (research/assets/05-art/CREDITS.md). The CC BY
  * photos and the OFL font require this in-app notice: author, title, original link, licence and the changes made.
+ * The sound effects are our own (research/assets/06-sound/CREDITS.md) and say so.
  */
 @Composable
 fun CreditsScreen(onBack: () -> Unit) {
@@ -59,6 +60,7 @@ fun CreditsScreen(onBack: () -> Unit) {
                     Text(stringResource(R.string.credits_intro), style = MaterialTheme.typography.bodySmall)
                     ArtCredits.all.forEachIndexed { i, credit -> CreditEntry(credit, "credit_$i") }
                     FontLicense()
+                    SoundNote()
                 }
             }
         },
@@ -143,6 +145,18 @@ private fun CreditEntry(credit: Credit, tag: String) {
                 .clickable { runCatching { uri.openUri(credit.source) } }
                 .testTag("${tag}_source"),
         )
+    }
+}
+
+/** Where the sound effects come from: made for the app, no third-party audio. */
+@Composable
+private fun SoundNote() {
+    Column(
+        Modifier.fillMaxWidth().parchmentTile(framed = false).padding(8.dp).testTag("credits_sound"),
+        verticalArrangement = Arrangement.spacedBy(1.dp),
+    ) {
+        Text(stringResource(R.string.credits_sound_title), fontWeight = FontWeight.Bold, color = MaterialInk.Ink)
+        Text(stringResource(R.string.credits_sound), color = MaterialInk.Ink, fontSize = 12.sp)
     }
 }
 

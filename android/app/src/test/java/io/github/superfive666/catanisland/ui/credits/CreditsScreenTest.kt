@@ -47,4 +47,16 @@ class CreditsScreenTest {
         assertTrue(text.contains("SIL OPEN FONT LICENSE Version 1.1"))
         assertTrue(text.contains("Cinzel"))
     }
+
+    @Test
+    fun soundEffects_areCreditedAsOurOwn() {
+        compose.setContent { CatIslandTheme { CreditsScreen(onBack = {}) } }
+        val text = compose.onNodeWithTag("credits_sound", useUnmergedTree = true).performScrollTo()
+            .fetchSemanticsNode().let { node ->
+                node.children.flatMap { it.config.getOrElse(SemanticsProperties.Text) { emptyList() } }
+                    .joinToString(" ") { it.text }
+            }
+        assertTrue(text.contains("synthesised for CatIsland"))
+        assertTrue(text.contains("no recordings, samples or third-party audio"))
+    }
 }
