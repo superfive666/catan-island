@@ -242,6 +242,7 @@ type room struct {
 	HasPassword bool   `json:"has_password"`
 	MaxPlayers  int    `json:"max_players"`
 	MaxRounds   int    `json:"max_rounds"`
+	TurnSeconds int    `json:"turn_seconds"`
 	Seats       []seat `json:"seats"`
 }
 
@@ -349,10 +350,12 @@ type gameView struct {
 	WinnerSeat   *int          `json:"winner_seat"`
 	PendingTrade *pendingTrade `json:"pending_trade"`
 	Timer        *struct {
-		Kind  string `json:"kind"`
-		Seats []int  `json:"seats"`
+		Kind       string    `json:"kind"`
+		Seats      []int     `json:"seats"`
+		DeadlineAt time.Time `json:"deadline_at"`
 	} `json:"timer"`
 	LegalActions []legalAction `json:"legal_actions"`
+	TurnSeconds  int           `json:"turn_seconds"`
 }
 
 // legal returns the legal action of type typ, or nil.
@@ -390,9 +393,10 @@ func (e gameEvent) int(key string) int {
 }
 
 type gameState struct {
-	Version int         `json:"version"`
-	View    gameView    `json:"view"`
-	Events  []gameEvent `json:"events"`
+	Version    int         `json:"version"`
+	ServerTime time.Time   `json:"server_time"`
+	View       gameView    `json:"view"`
+	Events     []gameEvent `json:"events"`
 }
 
 // hasEvent reports whether events hold one of type typ.
