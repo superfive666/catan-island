@@ -7,9 +7,26 @@ game never waits for a fourth player. A Go game server, a **landscape-only** And
 hands out the APK. Personal project; the rules are the base game adapted for phones, online play and bots
 ([docs/GAME-RULES.md](docs/GAME-RULES.md)), and every player-facing name, art and copy is our own.
 
+**v0.2.0** (code 3): sound, Simplified Chinese, a host-picked turn clock, the harvest after every roll, and reworked
+resource art, over contract 1.1.0. What it includes and leaves out, item by item:
+[docs/WORKPACKAGES.md](docs/WORKPACKAGES.md#v020-release-status).
+
+- **Sound effects** for the dice, each harvest, building, trades, knights, the robber and the end of a game, mixed
+  quietly under the player's own music; *Settings* on the home screen turns them off.
+- **English or 简体中文**: *Settings* switches the language at once (or follows the phone), mid-game included.
+- **Turn timer**: before starting, the host picks Quick 30 s, Standard 60 s, Relaxed 90 s or Long 120 s per turn.
+- **The harvest**: after every roll (yours, a bot's, a seven) a tally shows who collected what, the paying tiles
+  light up and the seat rail shows "+n"; a tap skips it and it never blocks the table. Sounds and the show only
+  play for live moves, never on a reconnect.
+- **Resource art reworked** so brick, lumber, wool, grain and ore and their terrains tell apart at a glance, in
+  greyscale and for colour-blind players.
+- Fixes: going Back and reopening the app no longer drops the game 30 s later; lobby taps and late answers no longer
+  race each other on a slow network.
+
 **v0.1.0**: the first release. Server, contract 1.0.1, the whole Android table and the black-box e2e suite (a full
-human + bot game, crash recovery) are done; what v0.1.0 does not include is listed in
-[docs/WORKPACKAGES.md](docs/WORKPACKAGES.md#v010-release-status).
+human + bot game, crash recovery) ([v0.1.0 status](docs/WORKPACKAGES.md#v010-release-status)).
+
+The game as a whole:
 
 - **Sign in** with a Google account (config-driven OIDC; dev-login mode for local testing and e2e).
 - **Rooms**: create one room at a time, share its 6-digit number, optionally lock it with a 6-digit password; the
@@ -21,30 +38,36 @@ human + bot game, crash recovery) are done; what v0.1.0 does not include is list
   bank and harbour trades.
 - **Trades with the table**: offer to everyone, see every answer, counter-offers, then pick who you trade with.
 - **Bots** fill empty seats, take over anyone who leaves, and can never stall a game.
-- **Fair clocks**: every turn has a hard cap; a reconnecting phone redraws the whole table from one push
-  (docs/ARCHITECTURE.md §6).
-- **Profile**: nickname and win/loss record.
+- **Fair clocks**: the host picks the turn length, every turn has a hard cap; a reconnecting phone redraws the whole
+  table from one push (docs/ARCHITECTURE.md §6).
+- **Profile**: nickname and win/loss record. **Settings**: sound on/off, English / 简体中文.
 
 ## Screenshots
 
-Captured from a build of the current Android app (the realistic table art, after the v0.1.0 release) on the same
-emulator profile as before (`catan-island` AVD: Pixel 7 profile, API 35, landscape 2400 × 1080), against `make dev` with
-bots in the other seats. The emulator ran with 4 GB of memory, so the app picks its high graphics tier
-(`android-v2-standard-tier.jpg` used 1.5 GB to show the standard one). The dice shot is a frame from a screen recording,
-since a screenshot is too slow to catch the throw. Shorter turn clocks and bot delays for staging were set through the
-server's `CATAN_*` variables; the app is unmodified.
+Captured from the v0.2.0 release build on the `catan-island` AVD (Pixel 7 profile, API 35, landscape 2400 × 1080, 4 GB
+of memory, so the app picks its high graphics tier) against `make dev` with bots in the other seats. The dice and
+harvest shots are frames from a screen recording, since a screenshot is too slow to catch them. Shorter turn clocks
+and bot delays for staging were set through the server's `CATAN_*` variables; the app is unmodified.
 
 <p>
-  <img src="docs/screenshots/android-v2-dice-roll.jpg" width="370" alt="A turn on the island: two ivory dice mid-throw beside the textured hex board, the seat rail on the left and your hand of photo cards with Road, Settlement, City and Dev card in the dock">
-  <img src="docs/screenshots/android-v2-home.jpg" width="370" alt="Home: the CatIsland title over a sunlit sea, Welcome mira with games, wins and losses, a small island of textured hexes, and Create room, Join room, Profile and Art credits on a wooden panel">
+  <img src="docs/screenshots/android-v2-production.jpg" width="370" alt="The harvest after a roll: You rolled 6, a parchment tally with You collecting 1 lumber and Bot 3 1 grain, the two paying tiles lit with gilt rims, +1 tabs on the seat rail, and the build menu live beside it">
+  <img src="docs/screenshots/android-v2-dice-roll.jpg" width="370" alt="A turn on the island: two ivory dice tumbling across the sea beside the hex board with its brick, timber, meadow, rock and wheat tiles, and the build menu with photo cost chips in the dock">
 </p>
 <p>
-  <img src="docs/screenshots/android-v2-setup.jpg" width="370" alt="Setup pass 1 of 2: every legal corner glows around the island, harbours on wooden jetties, the robber on the desert, and a 0:29 countdown to pick a corner for a settlement">
-  <img src="docs/screenshots/android-v2-trade.jpg" width="370" alt="The offer-to-all sheet on parchment: give 2 lumber, get 1 grain, with gold plus and minus buttons per resource and Send offer at the top">
+  <img src="docs/screenshots/android-v2-home.jpg" width="370" alt="Home: the CatIsland title over a sunlit sea, Welcome mira with games, wins and losses, a small island of textured hexes, and Create room, Join room, Profile, Settings and Art credits on a wooden panel">
+  <img src="docs/screenshots/android-v2-lobby.jpg" width="370" alt="Room lobby: mira as host, Bot 1 and Bot 2 with remove crosses and an open seat, and the host's turn timer set to Relaxed, 90 s, with 30, 60, 90 and 120 s tiles above Start game">
 </p>
 <p>
-  <img src="docs/screenshots/android-v2-results.jpg" width="370" alt="Game over: a gold medal and Bot 3 wins, with every seat ranked by victory points, its settlements, cities, awards and the cards left in hand">
-  <img src="docs/screenshots/landing-desktop.png" width="370" alt="The landing page served by the Go server: the home and dice screenshots beside the download button, the release line, the gallery and the art credits">
+  <img src="docs/screenshots/android-v2-setup.jpg" width="370" alt="Setup pass 1 of 2: every legal corner glows around the island, harbours on wooden jetties, the robber on the desert, and a 0:27 countdown under 90 s turns to pick a corner for a settlement">
+  <img src="docs/screenshots/android-v2-trade.jpg" width="370" alt="The offer-to-all sheet on parchment: give 2 ore, get 1 wool and 1 grain, with gold plus and minus buttons beside each resource's photo card and Send offer at the top">
+</p>
+<p>
+  <img src="docs/screenshots/android-v2-production-zh.jpg" width="370" alt="The same table in Simplified Chinese: 你掷出 8 点 with Bot 1, Bot 2 and 你 each collecting, the round and turn banner, the seat rail in points, and the build menu, bank and trade buttons in Chinese">
+  <img src="docs/screenshots/android-v2-settings.jpg" width="370" alt="Settings on parchment: Sound effects On or Off, and Language System, English or 简体中文, with Back on the wooden panel">
+</p>
+<p>
+  <img src="docs/screenshots/android-v2-results.jpg" width="370" alt="Game over: a gold medal and Bot 2 wins, with every seat ranked by victory points, its settlements, cities, awards and the photo cards left in hand">
+  <img src="docs/screenshots/landing-desktop.png" width="370" alt="The landing page served by the Go server: the home and dice screenshots beside the download button, version 0.2.0 with size and SHA-256, the features, the gallery and the art credits">
 </p>
 
 More in [docs/screenshots/](docs/screenshots/). The table art is CC0 / public-domain photos and textures plus two
