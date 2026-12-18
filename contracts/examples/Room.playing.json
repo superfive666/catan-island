@@ -1,0 +1,15 @@
+{
+  "number": "482913",
+  "status": "playing",
+  "owner_id": 7,
+  "has_password": true,
+  "max_players": 4,
+  "max_rounds": 60,
+  "turn_seconds": 90,
+  "seats": [
+    { "seat": 0, "kind": "human", "user_id": 7, "nickname": "Ada", "connected": true },
+    { "seat": 1, "kind": "bot", "nickname": "Bot 1" },
+    { "seat": 2, "kind": "human", "user_id": 12, "nickname": "Bo", "connected": false },
+    { "seat": 3, "kind": "bot", "nickname": "Bot 3" }
+  ]
+}

@@ -10,6 +10,7 @@
       "phase": "main",
       "round": 6,
       "max_rounds": 60,
+      "turn_seconds": 60,
       "current_seat": 1,
       "turn_order": [1, 3, 0, 2],
       "board": {

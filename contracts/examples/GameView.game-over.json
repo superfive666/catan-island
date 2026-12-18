@@ -4,6 +4,7 @@
   "phase": "game_over",
   "round": 23,
   "max_rounds": 60,
+  "turn_seconds": 60,
   "current_seat": 1,
   "turn_order": [3, 2, 1, 0],
   "board": {

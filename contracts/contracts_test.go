@@ -75,7 +75,7 @@ func TestValidExamples(t *testing.T) {
 // use examples/ as test fixtures (docs/WORKPACKAGES.md).
 func TestKeySchemasHaveExamples(t *testing.T) {
 	for _, name := range []string{"ActionRequest", "GameView", "GameEvent", "WsMessage", "Error", "Room", "Session",
-		"User", "AuthConfig", "AppRelease", "CreateRoomRequest"} {
+		"User", "AuthConfig", "AppRelease", "CreateRoomRequest", "StartGameRequest"} {
 		labelled, _ := filepath.Glob("examples/" + name + ".*.json")
 		if _, err := os.Stat("examples/" + name + ".json"); err != nil && len(labelled) == 0 {
 			t.Errorf("no example for %s", name)

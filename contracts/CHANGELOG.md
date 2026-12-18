@@ -2,6 +2,23 @@
 
 Additive changes only after 1.0.0 (see docs/WORKPACKAGES.md). Newest first.
 
+## 1.1.0
+- Owner-picked turn clock (additive). `POST /api/v1/rooms/{number}/start` takes an optional body, the new
+  `StartGameRequest` `{turn_seconds?}`: the length of this game's turn clock (ARCHITECTURE §6.0) in whole seconds.
+  No body or `{}` keeps the server default (`CATAN_TURN_TIMEOUT`, 60 s) exactly as in 1.0.1, so old clients are
+  unaffected. The server accepts 30 s (or its default, if an operator configured a shorter one) up to its turn hard
+  cap (`CATAN_TURN_HARD_CAP`, 180 s by default); outside that, or a body that is not a `StartGameRequest`, is 400
+  `invalid_argument` (the route gains a 400 response). Ownership is checked before the bounds: a non-member still
+  gets 404 and a non-owner 403. A picked value is stored with the game, survives a restart and is locked: a second
+  start is 409 `room_not_open` as before. Every other clock (setup, discard, robber, trade, the hard cap, the
+  animation grace) is unchanged, and the turn clock keeps its pauses.
+- New optional `turn_seconds` (new `TurnSeconds`: integer ≥ 1) on `Room`, present once a game has started, and on
+  `GameView`, always sent by the server: the clock in effect for this game, so late joiners and reconnecting
+  clients render the same value.
+  Examples: `StartGameRequest.custom` / `StartGameRequest.default`, `Room.playing`; the `GameView.*` and
+  `WsMessage.game-state-*` examples now carry `turn_seconds`. Rejected: `invalid/StartGameRequest.zero`,
+  `.fractional`, `.string`, `.unknown-field`.
+
 ## 1.0.1
 - Leaving a running game, specified (no schema change). The leaver is released at once: `rooms/current` is 404
   and `POST /api/v1/rooms` / `join` no longer answer 409 `already_in_room` for that room. When the owner leaves,

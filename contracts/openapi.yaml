@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: CatIsland API
-  version: 1.0.1
+  version: 1.1.0
   description: |
     Contract between the Go server, the Android client, the landing page and e2e tests.
     Semantics: docs/ARCHITECTURE.md (API, lifecycle, server rules, realtime) and docs/GAME-RULES.md (engine).
@@ -255,9 +255,21 @@ paths:
       operationId: startGame
       description: |
         Owner only, room open. Empty seats are filled with bots, then the server draws turn order, island layout
-        and deck order (crypto RNG) and the setup snake draft begins.
+        and deck order (crypto RNG) and the setup snake draft begins. The optional body (since 1.1.0) picks this
+        game's turn clock (`StartGameRequest.turn_seconds`); without it, or with `{}`, the server default applies
+        exactly as before 1.1.0. A picked value is locked for the game: it is stored with the game, survives a
+        server restart and cannot be changed (a second start is 409 `room_not_open`). Every member sees the clock
+        in effect as `Room.turn_seconds` and `GameView.turn_seconds`. A body that is not a StartGameRequest is 400
+        before anything else; then a non-member gets 404 and a non-owner 403 whatever the value; a value outside
+        the server's bounds is 400 `invalid_argument`, and the room stays open.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StartGameRequest" }
       responses:
         "200": { $ref: "#/components/responses/Room" }
+        "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
@@ -505,6 +517,22 @@ components:
         password: { $ref: "#/components/schemas/RoomPassword" }
         max_players: { type: integer, minimum: 3, maximum: 4, default: 4 }
         max_rounds: { type: integer, minimum: 20, maximum: 100, default: 60 }
+    TurnSeconds:
+      type: integer
+      minimum: 1
+      description: |
+        Length of a game's turn clock in whole seconds (docs/ARCHITECTURE.md §6.0, rounded up): the budget each
+        human turn gets, paused while a trade offer, a discard or the robber has its own clock. The turn hard cap
+        (§6.2) still bounds every turn.
+    StartGameRequest:
+      type: object
+      additionalProperties: false
+      description: |
+        Optional body of `startGame` (since 1.1.0). `turn_seconds` omitted means the server default
+        (`CATAN_TURN_TIMEOUT`, 60 s unless the operator changed it). The server accepts 30 s (or its default, if an
+        operator configured a shorter one) up to its turn hard cap (`CATAN_TURN_HARD_CAP`, 180 s by default).
+      properties:
+        turn_seconds: { $ref: "#/components/schemas/TurnSeconds" }
     Room:
       type: object
       description: |
@@ -519,6 +547,11 @@ components:
         has_password: { type: boolean }
         max_players: { type: integer, minimum: 3, maximum: 4 }
         max_rounds: { type: integer, minimum: 20, maximum: 100 }
+        turn_seconds:
+          allOf: [{ $ref: "#/components/schemas/TurnSeconds" }]
+          description: |
+            Since 1.1.0. Present once a game has started: the turn clock in effect for that game. Absent while
+            the room is open (the owner picks it when starting).
         seats:
           type: array
           minItems: 3
@@ -958,6 +991,9 @@ components:
           description: "Phase `discard` only: seats that still owe a discard, in seat order."
           items: { $ref: "#/components/schemas/SeatIndex" }
         free_roads: { type: integer, minimum: 1, maximum: 2, description: "Phase `road_building` only" }
+        turn_seconds:
+          allOf: [{ $ref: "#/components/schemas/TurnSeconds" }]
+          description: Since 1.1.0. This game's turn clock (the owner's pick at start, else the server default).
         longest_route_seat: { $ref: "#/components/schemas/SeatIndex" }
         largest_army_seat: { $ref: "#/components/schemas/SeatIndex" }
         winner_seat: { $ref: "#/components/schemas/SeatIndex" }
