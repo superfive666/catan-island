@@ -11,20 +11,17 @@ import io.github.superfive666.catanisland.ui.art.ArtQuality
 import io.github.superfive666.catanisland.ui.art.LocalArtQuality
 import io.github.superfive666.catanisland.ui.art.LocalSounds
 import io.github.superfive666.catanisland.ui.theme.CatIslandTheme
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 /**
  * The single activity. The manifest locks it to landscape (a hard product requirement), so every Compose screen
  * may assume a wide, short window; see [io.github.superfive666.catanisland.ui.LandscapeFrame].
  *
- * Being the only activity, its start/stop is the app's foreground/background: realtime resumes at once on return
- * and pauses after a short grace in the background (sharing the room number must not drop the socket). Sound effects
- * stop at once in the background.
+ * Its start/stop is the app's foreground/background, reported to the process-wide [AppPresence]: realtime resumes
+ * at once on return and pauses after a short grace in the background; sound effects stop at once. The activity holds
+ * no timer of its own: after Back finishes it, the pending pause belongs to the process, so the next instance's
+ * start cancels it.
  */
 class MainActivity : ComponentActivity() {
-    private var pauseJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -43,21 +40,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        pauseJob?.cancel()
-        container.sounds.foreground = true
-        container.repository.resumeRealtime()
+        container.presence.activityStarted()
     }
 
     override fun onStop() {
         super.onStop()
-        container.sounds.foreground = false
-        pauseJob = container.appScope.launch {
-            delay(BACKGROUND_GRACE_MS)
-            container.repository.pauseRealtime()
-        }
-    }
-
-    private companion object {
-        const val BACKGROUND_GRACE_MS = 30_000L
+        container.presence.activityStopped()
     }
 }

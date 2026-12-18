@@ -77,6 +77,18 @@ class AppContainer(
         onDropped = { Log.e(LOG_TAG, "realtime message dropped", it) },
     ).also { repositoryRef = it }
 
+    /** Foreground/background across activity instances: sounds stop at once, realtime pauses after a grace. */
+    val presence = AppPresence(
+        scope = appScope,
+        graceMs = AppPresence.BACKGROUND_GRACE_MS,
+        onForeground = {
+            sounds.foreground = true
+            repository.resumeRealtime()
+        },
+        onBackground = { sounds.foreground = false },
+        pause = { repository.pauseRealtime() },
+    )
+
     private companion object {
         const val LOG_TAG = "CatIslandNet"
         const val CONNECT_TIMEOUT_S = 10L
