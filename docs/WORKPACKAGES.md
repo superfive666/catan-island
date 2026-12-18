@@ -162,3 +162,29 @@ The turn clock was a server constant (`CATAN_TURN_TIMEOUT`, env only); players a
   while an unpicked game follows the new default.
 - e2e: picked clock fires on time (not at the default), invalid values 400 and room stays open, no body = default.
 - Contract change additive, with examples, logged in `contracts/CHANGELOG.md`.
+
+### WP6 — production-feed · branch `feat/production-feed`
+
+After a roll the production went straight into the snapshot: nobody saw who collected what, and bot turns flew by.
+
+**Owns:** `android/**` only (no contract or server change: `dice_rolled` and `produced`, including the seatless
+`reason: shortage` events, already carry everything), plus this entry.
+**Builds:** a production show after every main-phase roll (ours, another human's, a bot's; a seven; a dry roll): a
+parchment tally over the island once the dice land (≈ 0.86 s after the push), with the roll, then each earning seat
+(its seat token and name) and its cards dealt one seat after another, a line per resource withheld by the shortage
+rule, or one line for a seven / a roll nobody collects from; each earning seat's card in the rail gets a "+n" tab in
+its colour. Production is public, so every seat sees every grant; no hand contents or totals are added. All motion
+ends inside the 1.5 s animation grace; the tally then stays readable until 3 s after the push and fades. It never
+locks the table: a tap on it skips it, choosing a build tool or opening a sheet ends it, it hides while the player
+picks a spot on the board, and the dock stays live throughout. Only a live push starts a show (an action's own
+response or a push received while connected), timed from its arrival: the connect snapshot after a reconnect, a REST
+re-read and the first snapshot a screen sees are catch-ups and never replay a missed roll. The text flash no longer
+carries production lines.
+**Definition of done**
+- `make -C android check STRICT=1` green, then the root `make check`.
+- JVM sequence tests (`HarvestTest`, `HarvestViewModelTest`): many seats, one seat, a seven, a shortage, a bot's
+  roll, skip and moving on, the show ending by itself, and a reconnect that does not replay a missed roll.
+- Compose tests: the tally, rail tabs and a tap to skip (`GameContentTest`); roll → show → skip → end turn through
+  the whole app (`GameFlowTest`).
+- Emulator smoke against `make dev`: a game to the main phase, the show after our roll and the bots' rolls, and a
+  tap that skips it (android/README.md).

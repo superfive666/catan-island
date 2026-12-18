@@ -80,7 +80,9 @@ Rules the client keeps (docs/ARCHITECTURE.md §6.3, §8):
   types to `UNKNOWN`; a view missing `pending_trade`, `timer` or `legal_actions` is rejected as non-contract.
 - Requests are validated before sending and carry no seat, dice or steal index; the server owns them.
 - Every `game.state` replaces the held view (versions only move forward); events are animation hooks only (a
-  ≤ 1.5 s notice on the board, never over the hand or the dock).
+  ≤ 1.5 s notice on the board, never over the hand or the dock, and the production show below). Only a *live*
+  push animates: an action's own response or a push received while connected. The connect snapshot after a
+  (re)connect, a REST re-read and the first snapshot a screen sees are catch-ups, so a missed roll is never replayed.
 - The table is a pure function of the latest view plus what the player is composing (a picked target, a discard
   draft); a pick the new view no longer allows is dropped, so a reconnect redraws everything from the snapshot.
 - Countdowns run to `timer.deadline_at` from the push's `server_time`, anchored at the moment the push arrived
@@ -145,6 +147,27 @@ submit button stays pinned below its scrolling body.
 - **Results**: winner first, then by VP (revealed at game over), each seat's settlements, cities, awards, VP cards
   and hand; *Home* dismisses them.
 
+## Production show after a roll
+
+Every main-phase roll (ours, another human's, a bot's, a seven, a roll nobody collects from) gets a short show,
+built from the push's `dice_rolled` and `produced` events; the hands in the view already hold the cards.
+
+- **Timing**, from the push's arrival: the dice throw (1.15 s); as they settle (0.86 s) a parchment tally fades in over
+  the island's middle with *You rolled 8* / *Bot 2 rolled 8*, then one row per earning seat in turn order (its seat
+  token and name, its cards with counts) dealt 0.14 s apart. All motion ends inside the 1.5 s animation grace. The
+  tally then stays readable and fades out at 3 s. Each earning seat's card in the rail gets a "+n" tab in its colour
+  as its row is dealt.
+- **Shortage**: each resource the shortage rule withheld (two or more seats earned it, the supply could not cover
+  them) gets a red line, *Not enough ore in the supply: none dealt*. A seven says *Seven: no harvest, the robber
+  moves*; a dry roll *No one collects this roll*.
+- **Skip**: tap the tally (*Tap to skip*) and it and the rail tabs go at once. Choosing a build tool or opening a sheet
+  (bank, offer, cards) also ends it. A new roll replaces it.
+- **Never in the way**: nothing catches a tap before the dice land; the tally hides while you pick a spot on the board
+  (robber, a build) and while a sheet is open; the dock is never locked, so you can act during the show. It does not
+  touch any clock: the countdown is the server's.
+- **Hidden information**: production is public, so every seat sees every seat's grant. The show adds nothing about
+  hand contents or totals.
+
 ## Tests
 
 `make check` runs everything on the JVM, no emulator needed:
@@ -177,6 +200,14 @@ submit button stays pinned below its scrolling body.
   and a settlement from the build menu and the board, an offer a bot accepts and we confirm, end turn) and a win
   into the Results screen and back home; `GameContentTest` renders the build menu, bank, counter, both sides of an
   offer, the cards sheet and the results. `RepositoryTest` reproduces both read-after-write races.
+- **The production show.** `HarvestTest` covers the pure model over the fixtures (many seats in turn order, one
+  seat, a seven, a shortage, no dice, timing, and which pushes stage a show: only newer live ones, in time).
+  `HarvestViewModelTest` plays sequences through the real client stack (`FakeGame` applies the shortage rule and takes
+  dice for bots too): our roll with many seats collecting and a skip, one seat and the show ending by itself, a seven,
+  a drained supply's shortage, the bots' rolls after a timed-out turn, a sheet ending the show, and a roll made for us
+  while offline that the reconnect does not replay. `GameContentTest` renders the tally, the rail tabs and a tap that
+  skips it, the shortage and seven lines, and no panel before the dice land; `GameFlowTest` rolls in the whole app,
+  steps the frame clock until the tally shows, skips it with a tap and ends the turn.
 
 ## Run it against a local server
 
@@ -219,7 +250,13 @@ submit button stays pinned below its scrolling body.
    seat. Bots never propose (GAME-RULES §6.2), so an offer *to* you needs a second dev user (step 6) on a second
    emulator; the answer, counter and answer-limit paths are covered by the JVM tests. Play a game to the end (or set a low
    `max_rounds`): the results replace the table, stay after the server closes the room, and *Home* returns.
-9. Restart the app: the saved session and your room come back without signing in. *Profile* shows the record and
+9. Production show (verified on the `catan-island` landscape AVD, API 35, against
+   `CATAN_SETUP_TIMEOUT=5s make dev`, so the server places our setup pieces): after *Roll dice* the dice land and the
+   tally rises over the island (*You rolled 4* with Bot 1, Bot 3, You and Bot 2 and their cards, "+1" tabs in the
+   rail) while the build menu is already live; left alone it fades at 3 s, and a tap on it removes it at once. After
+   *End turn* each bot's roll gets its own tally (*Bot 2 rolled 4*, *Bot 3 rolled 6*). Record with
+   `adb shell screenrecord` and pull frames with ffmpeg; `screencap` is too slow for the 3 s window.
+10. Restart the app: the saved session and your room come back without signing in. *Profile* shows the record and
    renames you; *Sign out* revokes the session.
 
 Google sign-in appears only when the server has `CATAN_OIDC_CLIENT_IDS` configured (docs/DEPLOYMENT.md); the app
