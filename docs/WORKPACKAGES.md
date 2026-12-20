@@ -287,3 +287,39 @@ in-game chat, spectators, replays, ranked play. Also:
 - Sounds are short effects only: **no music**, no per-effect volume.
 - The release APK built by plain `make apk` talks to `http://10.0.2.2:8080` (an emulator on the build machine); a
   production APK is `make apk SERVER_URL=https://…`, built when deploying (docs/DEPLOYMENT.md §7).
+
+## After v0.2.0
+
+### WP9 — admin · branches `feat/admin-backend`, `feat/admin-ui`, `feat/admin-e2e` (one working tree, three tracks)
+
+The operator had no console: health, players and moderation meant SQL on the server. The Harbourmaster adds a
+private admin on its own listener (docs/ADMIN-DESIGN.md).
+
+**Owns:** Track A `backend/**` and the contract's admin additions (`contracts/openapi.yaml`,
+`contracts/CHANGELOG.md`, `contracts/examples/Admin*.json`, `contracts/contracts_test.go`); Track B the new
+`admin/**`; Track C `e2e/**`. The integration run owns the root `Makefile`, `README.md`, `docs/ARCHITECTURE.md`,
+`docs/SECURITY.md`, `docs/DEPLOYMENT.md`, this entry, `deploy/**`, `.github/**`, `.dockerignore`, `.gitignore`.
+**Builds:** contract 1.2.0 (additive admin API + 403 on the two logins); migration 0002 (ban fields, last sign-in,
+audit, ops samples, indexes); the admin listener (off by default, bcrypt credential, development-only plaintext,
+loopback-only CIDR gate, in-memory sessions with idle/absolute expiry and lockout); read-only analytics handle with
+caps, timeouts and cache; ban/unban/revoke/remove/reset/quarantine with player-lifecycle semantics and audit; the
+Harbourmaster SPA (Vite + vanilla TS, in-house SVG charts, Night Harbour design system); e2e of every route and
+the security gates.
+**Definition of done**
+- `make contracts-check`, `make -C backend check`, `make -C admin check`, `make -C e2e check` green, then the root
+  `make check` (with `admin` in `COMPONENTS`); `make -C backend test-pg` and `make -C e2e compose-postgres` green.
+- Every case of docs/ADMIN-DESIGN.md §12 implemented and passing (A-01…A-68, F-01…F-22, E-01…E-29), §12.6 reviewed.
+- The public listener answers 404 for `/api/admin/*`; the admin is unreachable with no `CATAN_ADMIN_ADDR`.
+- Screenshots of the dashboard, the dice tab and the user detail on `make dev` with seeded data.
+
+**Status (integration run, 2026-12-20; evidence in docs/ADMIN-VERIFICATION.md)**
+
+| Item | Status |
+|---|---|
+| Root `make check` with `admin` in `COMPONENTS` | Done (GATE GREEN) |
+| `make -C backend test-pg` | Done (PostgreSQL 18: store, room, httpapi, auth, adminapi) |
+| E-01…E-28 against the real backend; E-29 = the whole e2e suite on PostgreSQL | Done (`make -C e2e run`, also with `CATAN_E2E_DB_DSN`) |
+| `make -C e2e compose-postgres` | Not run in the integration run: the admin is off in the shipped compose files, so the admin cases skip there; E-29 is proven with the bootstrapped server on PostgreSQL (Track C note 10) |
+| §12.6 security cross-check | Done, plus live probes (docs/ADMIN-VERIFICATION.md §3) |
+| Screenshots (dashboard, dice tab, user detail) | **Not done**: left to the README/screenshot run (needs a scripted headless-browser login); the release run of 2026-12-20 tried and could not launch the server in its sandbox, so the README says there are none yet |
+| README section, this entry, contract 1.2.0 CHANGELOG entry | Done (release run, 2026-12-20) |
