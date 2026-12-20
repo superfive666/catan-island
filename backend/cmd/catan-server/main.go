@@ -2,7 +2,8 @@
 // (docs/ARCHITECTURE.md, docs/DEPLOYMENT.md).
 //
 // With -healthcheck it instead probes /healthz of a server running in the same container and exits 0 or 1; the
-// distroless image has no shell or curl for the compose healthcheck.
+// distroless image has no shell or curl for the compose healthcheck. With -admin-hash it reads the operator password
+// from stdin and prints its bcrypt hash for CATAN_ADMIN_PASSWORD_HASH (docs/ADMIN-DESIGN.md §4.4).
 package main
 
 import (
@@ -19,6 +20,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/superfive666/catan-island/backend/internal/admin"
 	"github.com/superfive666/catan-island/backend/internal/auth"
 	"github.com/superfive666/catan-island/backend/internal/config"
 	"github.com/superfive666/catan-island/backend/internal/game"
@@ -34,9 +36,13 @@ var errDraining = errors.New("shutting down")
 
 func main() {
 	healthcheck := flag.Bool("healthcheck", false, "probe the local server's /healthz and exit")
+	adminHash := flag.Bool("admin-hash", false, "read the admin password from stdin, print its bcrypt hash and exit")
 	flag.Parse()
 	if *healthcheck {
 		os.Exit(probe())
+	}
+	if *adminHash {
+		os.Exit(hashAdminPassword(os.Stdin, os.Stdout, os.Stderr))
 	}
 	if err := run(); err != nil {
 		slog.Error("server stopped", "err", err)
@@ -108,7 +114,7 @@ func run() error {
 	defer rooms.Shutdown() // after HTTP has drained: in-flight actions finish, then every actor and clock stops
 	authSvc := auth.NewService(st, auth.NewGoogleVerifier(ctx, cfg.OIDCIssuer, cfg.OIDCClientIDs), cfg.SessionTTL,
 		cfg.DevLogin)
-	go housekeeping(ctx, log, rooms, authSvc)
+	go housekeeping(ctx, log, rooms, authSvc, sampler{st: st, rooms: rooms, hub: hub})
 
 	ln, err := net.Listen("tcp", cfg.HTTPAddr)
 	if err != nil {
@@ -148,11 +154,16 @@ func run() error {
 			_ = srv.Close()
 		}
 	}()
+	adminSrv, err := startAdmin(ctx, cfg, log, st, rooms, hub, stop)
+	if err != nil {
+		return err
+	}
 	log.Info("listening", "addr", cfg.HTTPAddr, "env", cfg.Env, "google_login", cfg.GoogleLoginEnabled())
 	if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
 	<-drained
+	adminSrv.shutdown(log)
 	log.Info("shutdown complete")
 	return nil
 }
@@ -163,16 +174,20 @@ const (
 	purgeInterval = time.Hour
 )
 
-// housekeeping reaps idle rooms and purges expired sessions until ctx ends.
-func housekeeping(ctx context.Context, log *slog.Logger, rooms *room.Manager, authSvc *auth.Service) {
+// housekeeping reaps idle rooms, purges expired sessions and records the ops samples until ctx ends.
+func housekeeping(ctx context.Context, log *slog.Logger, rooms *room.Manager, authSvc *auth.Service, smp sampler) {
 	reap := time.NewTicker(reapInterval)
 	defer reap.Stop()
 	purge := time.NewTicker(purgeInterval)
 	defer purge.Stop()
+	sample := time.NewTicker(admin.SampleInterval)
+	defer sample.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case <-sample.C:
+			smp.run(ctx, log, time.Now())
 		case <-reap.C:
 			rooms.ReapIdle()
 		case <-purge.C:

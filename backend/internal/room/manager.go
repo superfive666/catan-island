@@ -208,8 +208,9 @@ func (m *Manager) Create(ctx context.Context, u store.User, p CreateParams) (Roo
 	if _, ok := m.userRoom(u.ID); ok {
 		return Room{}, ErrAlreadyInRoom
 	}
+	now := m.opt.Clock.Now()
 	r := store.Room{OwnerID: u.ID, Status: store.RoomOpen, MaxPlayers: p.MaxPlayers, MaxRounds: p.MaxRounds,
-		UpdatedAt: m.opt.Clock.Now(), Seats: []store.Seat{{Seat: 0, Kind: store.SeatHuman, UserID: u.ID,
+		CreatedAt: now, UpdatedAt: now, Seats: []store.Seat{{Seat: 0, Kind: store.SeatHuman, UserID: u.ID,
 			Nickname: u.Nickname}}}
 	if p.Password != "" {
 		hash, err := HashPassword(p.Password)

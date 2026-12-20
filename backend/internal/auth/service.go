@@ -19,6 +19,8 @@ var (
 	ErrInvalidArgument = errors.New("invalid argument")
 	// ErrDevLoginDisabled is returned by LoginDev when dev login is off; the route is not even registered then.
 	ErrDevLoginDisabled = errors.New("dev login disabled")
+	// ErrBanned is returned by a login for a user an operator banned; no session is created (HTTP 403).
+	ErrBanned = errors.New("account suspended")
 )
 
 // Profile constraints (SECURITY.md §3 input validation).
@@ -46,6 +48,7 @@ type Store interface {
 	SessionUser(ctx context.Context, tokenHash []byte, now time.Time) (store.User, error)
 	DeleteSession(ctx context.Context, tokenHash []byte) error
 	DeleteExpiredSessions(ctx context.Context, now time.Time) error
+	TouchLogin(ctx context.Context, userID int64, now time.Time) error
 }
 
 // Session is a newly issued session. Token is shown to the client once; only its SHA-256 is stored.
@@ -99,7 +102,11 @@ func (s *Service) LoginDev(ctx context.Context, username string) (Session, error
 	return s.newSession(ctx, u)
 }
 
+// newSession issues a session for u, refusing a banned user before anything is written, and records the sign-in.
 func (s *Service) newSession(ctx context.Context, u store.User) (Session, error) {
+	if u.BannedAt != nil {
+		return Session{}, ErrBanned
+	}
 	raw, hash, err := NewToken()
 	if err != nil {
 		return Session{}, err
@@ -107,6 +114,9 @@ func (s *Service) newSession(ctx context.Context, u store.User) (Session, error)
 	now := s.now()
 	exp := now.Add(s.ttl)
 	if err := s.store.CreateSession(ctx, hash, u.ID, now, exp); err != nil {
+		return Session{}, err
+	}
+	if err := s.store.TouchLogin(ctx, u.ID, now); err != nil {
 		return Session{}, err
 	}
 	return Session{Token: raw, ExpiresAt: time.Unix(exp.Unix(), 0).UTC(), User: u}, nil

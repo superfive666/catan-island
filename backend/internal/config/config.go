@@ -68,6 +68,8 @@ type Config struct {
 	LogLevel      string
 	// TrustedProxies are reverse proxies whose X-Forwarded-For is believed for per-IP rate limits.
 	TrustedProxies []netip.Prefix
+	// Admin configures the operator console (off unless Admin.Addr is set).
+	Admin Admin
 }
 
 // GoogleLoginEnabled reports whether at least one accepted OIDC audience is configured.
@@ -128,6 +130,7 @@ func Load(lookup func(string) (string, bool)) (Config, error) {
 		l.errs = append(l.errs, errors.New("CATAN_AUTH_DEV_LOGIN: must be true or false"))
 	}
 	c.DevLogin = devLogin
+	c.Admin = loadAdmin(l)
 	l.errs = append(l.errs, c.validate()...)
 	if err := errors.Join(l.errs...); err != nil {
 		return Config{}, err
@@ -208,6 +211,7 @@ func (c Config) validate() []error {
 	if c.Timers.TurnHardCap < c.Timers.Turn {
 		errs = append(errs, errors.New("CATAN_TURN_HARD_CAP: must be at least CATAN_TURN_TIMEOUT"))
 	}
+	errs = append(errs, c.validateAdmin()...)
 	return append(errs, c.validateDB()...)
 }
 

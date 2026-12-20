@@ -59,6 +59,7 @@ var domainErrors = []struct {
 	{wire.ErrInvalidAction, badRequest("the action does not match the contract")},
 	{auth.ErrUnauthenticated, errUnauthenticated},
 	{auth.ErrDevLoginDisabled, errNotFound},
+	{auth.ErrBanned, apiError{http.StatusForbidden, "forbidden", "account suspended"}},
 }
 
 func toAPIError(err error) apiError {

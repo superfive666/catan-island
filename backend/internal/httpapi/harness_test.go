@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -49,6 +50,32 @@ func spec(t *testing.T) (*openapi3.T, routers.Router) {
 		t.Fatalf("openapi.yaml: %v", specErr)
 	}
 	return specDoc, specRouter
+}
+
+// TestHarnessRoutesEveryPublicOperation guards validate(): every /api/v1 operation of the contract must resolve from
+// a test-server URL, or its responses would silently go unvalidated (they did, until routing used path+query only).
+func TestHarnessRoutesEveryPublicOperation(t *testing.T) {
+	doc, router := spec(t)
+	n := 0
+	for path, item := range doc.Paths.Map() {
+		if !strings.HasPrefix(path, "/api/v1/") {
+			continue
+		}
+		concrete := strings.NewReplacer("{number}", "123456", "{seat}", "1").Replace(path)
+		for method := range item.Operations() {
+			req := httptest.NewRequest(method, "http://127.0.0.1:41234"+concrete, nil)
+			local := req.Clone(context.Background())
+			local.URL = &url.URL{Path: req.URL.Path}
+			local.Host = ""
+			if _, _, err := router.FindRoute(local); err != nil {
+				t.Errorf("%s %s: %v", method, path, err)
+			}
+			n++
+		}
+	}
+	if n < 15 {
+		t.Fatalf("only %d public operations found in the contract", n)
+	}
 }
 
 // fastTimers make whole games take about a second of wall clock: humans who never act are played by the clocks.
@@ -121,11 +148,19 @@ func (a *api) do(method, path, token, body string) (int, []byte, http.Header) {
 func (a *api) validate(req *http.Request, res *http.Response, raw []byte) {
 	a.t.Helper()
 	_, router := spec(a.t)
-	route, params, err := router.FindRoute(req)
+	// Route on path and query only: the legacy router does not match the test server's absolute URL against the
+	// spec's "/" server, and every response used to fall through to "not a contract route" unvalidated.
+	local := req.Clone(context.Background())
+	local.URL = &url.URL{Path: req.URL.Path, RawQuery: req.URL.RawQuery}
+	local.Host = ""
+	route, params, err := router.FindRoute(local)
 	if err != nil {
-		return // not a contract route (unknown paths, landing page)
+		if strings.HasPrefix(req.URL.Path, "/api/v1/") && res.StatusCode != http.StatusNotFound {
+			a.t.Errorf("%s %s -> %d is not a contract route: %v", req.Method, req.URL.Path, res.StatusCode, err)
+		}
+		return // unknown paths and the landing page are not contract routes
 	}
-	in := &openapi3filter.RequestValidationInput{Request: req, PathParams: params, Route: route,
+	in := &openapi3filter.RequestValidationInput{Request: local, PathParams: params, Route: route,
 		Options: &openapi3filter.Options{AuthenticationFunc: openapi3filter.NoopAuthenticationFunc}}
 	out := &openapi3filter.ResponseValidationInput{RequestValidationInput: in, Status: res.StatusCode,
 		Header: res.Header, Body: io.NopCloser(bytes.NewReader(raw))}

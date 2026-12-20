@@ -32,6 +32,7 @@ type Room struct {
 	PasswordHash string // empty when the room has no password
 	MaxPlayers   int
 	MaxRounds    int
+	CreatedAt    time.Time
 	UpdatedAt    time.Time
 	Seats        []Seat
 }
@@ -187,20 +188,20 @@ func endRoom(ctx context.Context, tx conn, roomID int64, status string, now int6
 // ActiveRooms loads every open or playing room with its seats (startup recovery).
 func (s *Store) ActiveRooms(ctx context.Context) ([]Room, error) {
 	rows, err := s.query(ctx, `SELECT id, number, owner_id, status, COALESCE(password_hash, ''), max_players,
-		max_rounds, updated_at FROM rooms WHERE status IN ('open', 'playing') ORDER BY id`)
+		max_rounds, created_at, updated_at FROM rooms WHERE status IN ('open', 'playing') ORDER BY id`)
 	if err != nil {
 		return nil, fmt.Errorf("list rooms: %w", err)
 	}
 	var rooms []Room
 	for rows.Next() {
 		var r Room
-		var updated int64
+		var created, updated int64
 		if err := rows.Scan(&r.ID, &r.Number, &r.OwnerID, &r.Status, &r.PasswordHash, &r.MaxPlayers, &r.MaxRounds,
-			&updated); err != nil {
+			&created, &updated); err != nil {
 			_ = rows.Close()
 			return nil, fmt.Errorf("scan room: %w", err)
 		}
-		r.UpdatedAt = time.Unix(updated, 0)
+		r.CreatedAt, r.UpdatedAt = time.Unix(created, 0), time.Unix(updated, 0)
 		rooms = append(rooms, r)
 	}
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {

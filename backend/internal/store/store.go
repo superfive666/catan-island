@@ -181,6 +181,9 @@ type dialect struct {
 	lockSQL string
 	// constraint names the violated unique constraint of a driver error, or "" if err is not one.
 	constraint func(error) string
+	// sizeSQL reports the database size in bytes (empty for SQLite, whose size is the file's); it is the only
+	// dialect-specific read the admin adds (docs/ADMIN-DESIGN.md §7.6).
+	sizeSQL string
 }
 
 // pgMigrationLockKey is an arbitrary app-wide key for pg_advisory_xact_lock.
@@ -202,6 +205,7 @@ var (
 		name:        DriverPostgres,
 		dollarBinds: true,
 		lockSQL:     "SELECT pg_advisory_xact_lock(" + strconv.Itoa(pgMigrationLockKey) + ")",
+		sizeSQL:     "SELECT pg_database_size(current_database())",
 		constraint: func(err error) string {
 			var pe *pgconn.PgError
 			if !errors.As(err, &pe) || pe.Code != "23505" { // unique_violation

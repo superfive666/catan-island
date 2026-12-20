@@ -15,9 +15,9 @@ lint:
 test:
 	$(GO) test -race -count=1 ./...
 
-# test-pg runs every database-backed suite (store, room, httpapi) against a real PostgreSQL 18 (docker compose,
-# ephemeral port; each test gets its own schema). Needs Docker; kept out of `check` so the default gate stays
-# Docker-free.
+# test-pg runs every database-backed suite (store, room, httpapi, auth, adminapi) against a real PostgreSQL 18
+# (docker compose, ephemeral port; each test gets its own schema). Needs Docker; kept out of `check` so the default
+# gate stays Docker-free.
 PG_COMPOSE = docker compose -f compose.test.yml
 PG_DSN = postgres://catan:catan-test@$$($(PG_COMPOSE) port postgres 5432)/catan_test?sslmode=disable
 
@@ -28,7 +28,8 @@ pg-down:
 	$(PG_COMPOSE) down -v
 
 test-pg: pg-up
-	CATAN_TEST_POSTGRES_DSN="$(PG_DSN)" CATAN_SOAK_GAMES=100 $(GO) test -race -count=1 -p 1 ./internal/store/... ./internal/room/... ./internal/httpapi/...; \
+	CATAN_TEST_POSTGRES_DSN="$(PG_DSN)" CATAN_SOAK_GAMES=100 $(GO) test -race -count=1 -p 1 ./internal/store/... ./internal/room/... ./internal/httpapi/... \
+		./internal/auth/... ./internal/adminapi/...; \
 	status=$$?; $(PG_COMPOSE) down -v; exit $$status
 
 build:

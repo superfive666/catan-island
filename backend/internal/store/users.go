@@ -17,15 +17,23 @@ type User struct {
 	GamesPlayed int
 	Wins        int
 	Losses      int
+	// BannedAt is set while an operator ban is in force (docs/ADMIN-DESIGN.md §7.3): no session resolves and no
+	// login succeeds.
+	BannedAt *time.Time
 }
 
-const userCols = `id, nickname, gender, games_played, wins, losses`
+const userCols = `id, nickname, gender, games_played, wins, losses, banned_at`
 
 func scanUser(row interface{ Scan(...any) error }) (User, error) {
 	var u User
-	err := row.Scan(&u.ID, &u.Nickname, &u.Gender, &u.GamesPlayed, &u.Wins, &u.Losses)
+	var banned sql.NullInt64
+	err := row.Scan(&u.ID, &u.Nickname, &u.Gender, &u.GamesPlayed, &u.Wins, &u.Losses, &banned)
 	if errors.Is(err, sql.ErrNoRows) {
 		return User{}, ErrNotFound
+	}
+	if banned.Valid {
+		t := time.Unix(banned.Int64, 0).UTC()
+		u.BannedAt = &t
 	}
 	return u, err
 }
@@ -96,15 +104,24 @@ func (s *Store) CreateSession(ctx context.Context, tokenHash []byte, userID int6
 	return nil
 }
 
-// SessionUser returns the owner of an unexpired session, or ErrNotFound.
+// SessionUser returns the owner of an unexpired session, or ErrNotFound. A banned user's sessions never resolve,
+// even one created before the ban.
 func (s *Store) SessionUser(ctx context.Context, tokenHash []byte, now time.Time) (User, error) {
-	u, err := scanUser(s.queryRow(ctx, `SELECT u.id, u.nickname, u.gender, u.games_played, u.wins, u.losses
-		FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?`,
-		tokenHash, now.Unix()))
+	u, err := scanUser(s.queryRow(ctx, `SELECT u.id, u.nickname, u.gender, u.games_played, u.wins, u.losses,
+		u.banned_at FROM sessions s JOIN users u ON u.id = s.user_id
+		WHERE s.token_hash = ? AND s.expires_at > ? AND u.banned_at IS NULL`, tokenHash, now.Unix()))
 	if err != nil {
 		return User{}, fmt.Errorf("session lookup: %w", err)
 	}
 	return u, nil
+}
+
+// TouchLogin records a successful sign-in (users.last_login_at); called once per login, never per request.
+func (s *Store) TouchLogin(ctx context.Context, userID int64, now time.Time) error {
+	if _, err := s.exec(ctx, `UPDATE users SET last_login_at = ? WHERE id = ?`, now.Unix(), userID); err != nil {
+		return fmt.Errorf("touch login %d: %w", userID, err)
+	}
+	return nil
 }
 
 // DeleteSession revokes a session.
