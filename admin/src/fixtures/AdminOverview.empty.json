@@ -1,0 +1,146 @@
+{
+  "generated_at": "2026-12-20T13:35:10Z",
+  "tz_offset": 480,
+  "live": {
+    "online_players": 0,
+    "rooms_open": 0,
+    "rooms_playing": 0,
+    "humans_seated": 0,
+    "bots_seated": 0
+  },
+  "today": {
+    "date": "2026-12-20",
+    "new_users": 0,
+    "players_seated": 0,
+    "games_started": 0,
+    "games_finished": 0,
+    "games_abandoned": 0
+  },
+  "yesterday": {
+    "date": "2026-12-19",
+    "new_users": 0,
+    "players_seated": 0,
+    "games_started": 0,
+    "games_finished": 0,
+    "games_abandoned": 0
+  },
+  "totals": {
+    "users": 1,
+    "banned_users": 0,
+    "games_finished": 0,
+    "games_abandoned": 0,
+    "actions": 0
+  },
+  "series_14d": [
+    {
+      "date": "2026-12-07",
+      "games_started": 0,
+      "games_finished": 0,
+      "new_users": 0,
+      "players_seated": 0
+    },
+    {
+      "date": "2026-12-08",
+      "games_started": 0,
+      "games_finished": 0,
+      "new_users": 0,
+      "players_seated": 0
+    },
+    {
+      "date": "2026-12-09",
+      "games_started": 0,
+      "games_finished": 0,
+      "new_users": 0,
+      "players_seated": 0
+    },
+    {
+      "date": "2026-12-10",
+      "games_started": 0,
+      "games_finished": 0,
+      "new_users": 0,
+      "players_seated": 0
+    },
+    {
+      "date": "2026-12-11",
+      "games_started": 0,
+      "games_finished": 0,
+      "new_users": 0,
+      "players_seated": 0
+    },
+    {
+      "date": "2026-12-12",
+      "games_started": 0,
+      "games_finished": 0,
+      "new_users": 0,
+      "players_seated": 0
+    },
+    {
+      "date": "2026-12-13",
+      "games_started": 0,
+      "games_finished": 0,
+      "new_users": 0,
+      "players_seated": 0
+    },
+    {
+      "date": "2026-12-14",
+      "games_started": 0,
+      "games_finished": 0,
+      "new_users": 0,
+      "players_seated": 0
+    },
+    {
+      "date": "2026-12-15",
+      "games_started": 0,
+      "games_finished": 0,
+      "new_users": 0,
+      "players_seated": 0
+    },
+    {
+      "date": "2026-12-16",
+      "games_started": 0,
+      "games_finished": 0,
+      "new_users": 0,
+      "players_seated": 0
+    },
+    {
+      "date": "2026-12-17",
+      "games_started": 0,
+      "games_finished": 0,
+      "new_users": 0,
+      "players_seated": 0
+    },
+    {
+      "date": "2026-12-18",
+      "games_started": 0,
+      "games_finished": 0,
+      "new_users": 0,
+      "players_seated": 0
+    },
+    {
+      "date": "2026-12-19",
+      "games_started": 0,
+      "games_finished": 0,
+      "new_users": 0,
+      "players_seated": 0
+    },
+    {
+      "date": "2026-12-20",
+      "games_started": 0,
+      "games_finished": 0,
+      "new_users": 0,
+      "players_seated": 0
+    }
+  ],
+  "concurrency_24h": [],
+  "health": {
+    "status": "ok",
+    "uptime_seconds": 86400,
+    "db_ping_ms": 0.4,
+    "goroutines": 41,
+    "heap_bytes": 18350080,
+    "fallbacks_24h": 0,
+    "abandoned_24h": 0
+  },
+  "recent_games": [],
+  "recent_audit": []
+}

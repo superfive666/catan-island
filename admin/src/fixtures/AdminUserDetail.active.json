@@ -1,0 +1,65 @@
+{
+  "id": 30,
+  "nickname": "mira",
+  "kind": "google",
+  "gender": "unspecified",
+  "created_at": "2026-12-19T08:02:00Z",
+  "last_login_at": "2026-12-20T13:01:00Z",
+  "stats": {
+    "games_played": 4,
+    "wins": 1,
+    "losses": 3,
+    "win_rate": 0.25
+  },
+  "status": "active",
+  "online": true,
+  "in_room": "482913",
+  "updated_at": "2026-12-20T13:01:00Z",
+  "ban": null,
+  "sessions_active": 2,
+  "recent_games": [
+    {
+      "game_id": 34,
+      "room_number": "482913",
+      "status": "playing",
+      "seat": 0,
+      "outcome": "playing",
+      "started_at": "2026-12-20T13:01:00Z",
+      "duration_seconds": 2080
+    },
+    {
+      "game_id": 30,
+      "room_number": "660218",
+      "status": "finished",
+      "seat": 1,
+      "outcome": "won",
+      "started_at": "2026-12-19T20:05:00Z",
+      "duration_seconds": 2530
+    },
+    {
+      "game_id": 25,
+      "room_number": "118023",
+      "status": "finished",
+      "seat": 2,
+      "outcome": "left",
+      "started_at": "2026-12-18T19:00:00Z",
+      "duration_seconds": 1900
+    },
+    {
+      "game_id": 21,
+      "room_number": "300045",
+      "status": "abandoned",
+      "seat": 0,
+      "outcome": "abandoned",
+      "started_at": "2026-12-18T12:00:00Z",
+      "duration_seconds": 400
+    }
+  ],
+  "action_mix": {
+    "human": 180,
+    "bot": 22,
+    "timeout": 31,
+    "fallback": 0
+  },
+  "audit": []
+}

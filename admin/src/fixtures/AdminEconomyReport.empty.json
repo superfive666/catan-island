@@ -1,0 +1,59 @@
+{
+  "range": {
+    "from": "2026-11-21",
+    "to": "2026-12-20",
+    "tz_offset": 480,
+    "days": 30
+  },
+  "generated_at": "2026-12-20T13:36:00Z",
+  "cache_age_seconds": 0,
+  "truncated": false,
+  "scanned": 0,
+  "skipped": 0,
+  "resources": ["brick", "lumber", "wool", "grain", "ore"],
+  "builds": {
+    "roads": 0,
+    "settlements": 0,
+    "cities": 0,
+    "dev_cards_bought": 0
+  },
+  "setup": {
+    "settlements": 0,
+    "roads": 0
+  },
+  "dev_cards_played": {
+    "knight": 0,
+    "road_building": 0,
+    "monopoly": 0,
+    "invention": 0
+  },
+  "bank_trades": {
+    "total": 0,
+    "matrix": [
+      [0, 0, 0, 0, 0],
+      [0, 0, 0, 0, 0],
+      [0, 0, 0, 0, 0],
+      [0, 0, 0, 0, 0],
+      [0, 0, 0, 0, 0]
+    ]
+  },
+  "discards": {
+    "events": 0,
+    "cards": [0, 0, 0, 0, 0]
+  },
+  "monopoly": [0, 0, 0, 0, 0],
+  "invention": [0, 0, 0, 0, 0],
+  "player_trades": {
+    "proposed": 0,
+    "responses": {
+      "accept": 0,
+      "reject": 0,
+      "counter": 0,
+      "other": 0
+    },
+    "confirmed": 0,
+    "cancelled": 0,
+    "acceptance_rate": 0
+  },
+  "robber_moves": 0
+}

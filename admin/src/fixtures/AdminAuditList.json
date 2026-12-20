@@ -1,0 +1,84 @@
+{
+  "total": 14,
+  "limit": 25,
+  "offset": 0,
+  "entries": [
+    {
+      "id": 14,
+      "at": "2026-12-20T13:40:00Z",
+      "action": "ban",
+      "target_type": "user",
+      "target_id": "6",
+      "outcome": "ok",
+      "ip": "127.0.0.1",
+      "session_id8": "9f2c41aa",
+      "detail": {
+        "reason": "abusive nickname, repeated",
+        "sessions_revoked": 1,
+        "room_effect": "none"
+      }
+    },
+    {
+      "id": 13,
+      "at": "2026-12-20T13:38:00Z",
+      "action": "quarantine_room",
+      "target_type": "room",
+      "target_id": "731902",
+      "outcome": "ok",
+      "ip": "127.0.0.1",
+      "session_id8": "9f2c41aa",
+      "detail": {
+        "reason": "stuck table",
+        "room_number": "731902",
+        "game_id": 31
+      }
+    },
+    {
+      "id": 12,
+      "at": "2026-12-20T13:35:00Z",
+      "action": "login_ok",
+      "target_type": "session",
+      "target_id": "9f2c41aa",
+      "outcome": "ok",
+      "ip": "127.0.0.1",
+      "session_id8": "9f2c41aa",
+      "detail": {}
+    },
+    {
+      "id": 11,
+      "at": "2026-12-20T13:34:10Z",
+      "action": "login_failed",
+      "target_type": "session",
+      "target_id": null,
+      "outcome": "denied",
+      "ip": "127.0.0.1",
+      "session_id8": null,
+      "detail": {}
+    },
+    {
+      "id": 10,
+      "at": "2026-12-19T22:01:00Z",
+      "action": "reset_nickname",
+      "target_type": "user",
+      "target_id": "9",
+      "outcome": "ok",
+      "ip": "127.0.0.1",
+      "session_id8": "1b77e0c2",
+      "detail": {
+        "old_nickname": "rude_name",
+        "new_nickname": "Player 9"
+      }
+    },
+    {
+      "id": 9,
+      "at": "2026-12-19T21:50:00Z",
+      "action": "logout",
+      "target_type": "session",
+      "target_id": "1b77e0c2",
+      "outcome": "ok",
+      "ip": "127.0.0.1",
+      "session_id8": "1b77e0c2",
+      "detail": {}
+    }
+  ]
+}

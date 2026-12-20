@@ -1,0 +1,529 @@
+/* Chart styling (ADMIN-UI-RESEARCH §7): dashed horizontal grid, no axis lines, 11 px mist ticks, top-rounded bars,
+   2 px lines, 28→0% area gradients, 14 px donut rings, a foam dotted "expected" overlay, one highlight per chart. */
+
+/* Colour keys → CSS custom property (used by fill/stroke/stop rules below). */
+.c-gold {
+  --c: var(--gold);
+}
+.c-lagoon {
+  --c: var(--lagoon);
+}
+.c-violet {
+  --c: var(--violet);
+}
+.c-ok {
+  --c: var(--ok);
+}
+.c-warn {
+  --c: var(--warn);
+}
+.c-info {
+  --c: var(--info);
+}
+.c-danger {
+  --c: var(--danger);
+}
+.c-foam {
+  --c: var(--foam);
+}
+.c-sea {
+  --c: var(--sea-line);
+}
+.c-mist {
+  --c: var(--mist);
+}
+.c-parchment {
+  --c: var(--parchment);
+}
+.c-brick {
+  --c: var(--res-brick);
+}
+.c-lumber {
+  --c: var(--res-lumber);
+}
+.c-wool {
+  --c: var(--res-wool);
+}
+.c-grain {
+  --c: var(--res-grain);
+}
+.c-ore {
+  --c: var(--res-ore);
+}
+.c-seat0 {
+  --c: var(--seat-0);
+}
+.c-seat1 {
+  --c: var(--seat-1);
+}
+.c-seat2 {
+  --c: var(--seat-2);
+}
+.c-seat3 {
+  --c: var(--seat-3);
+}
+
+.chart-card .card-body {
+  gap: var(--s-2);
+}
+.chart-stage {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+}
+.chart-stage > svg {
+  display: block;
+  overflow: visible;
+}
+.chart-stage > .sk-wrap {
+  align-self: stretch;
+}
+.chart-banner:empty {
+  display: none;
+}
+.chart-banner {
+  display: flex;
+  gap: var(--s-2);
+  flex-wrap: wrap;
+}
+.chart {
+  font: 500 11px/1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+.chart:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 4px;
+  border-radius: var(--r-xs);
+}
+.chart text {
+  fill: var(--mist);
+}
+.axis .grid {
+  stroke: var(--line);
+  stroke-dasharray: 2 4;
+}
+.axis .baseline {
+  stroke: var(--line-strong);
+}
+.axis-x .hl {
+  fill: var(--gold);
+  font-weight: 700;
+}
+
+/* Bars */
+.bar,
+.seg {
+  fill: var(--c);
+  transform-box: fill-box;
+  transform-origin: bottom;
+  transition:
+    opacity var(--d-fast),
+    filter var(--d-fast);
+}
+.bar {
+  opacity: 0.85;
+}
+.bar.dim {
+  opacity: 0.7;
+}
+.bar.hl {
+  opacity: 1;
+}
+.bar.glow {
+  filter: var(--glow-bar);
+}
+.bar.is-active,
+.bar:hover {
+  opacity: 1;
+  filter: brightness(1.15);
+}
+.stack.dim {
+  opacity: 0.78;
+}
+.animate .bar,
+.animate .stack {
+  animation: bar-grow var(--d-chart) var(--e-out) both;
+  animation-delay: var(--delay, 0ms);
+}
+.stack {
+  transform-box: fill-box;
+  transform-origin: bottom;
+}
+.expected-line {
+  fill: none;
+  stroke: var(--foam);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 4;
+  stroke-linecap: round;
+}
+.expected .marker {
+  fill: var(--abyss);
+  stroke: var(--foam);
+  stroke-width: 1.5;
+}
+.animate .expected {
+  animation: fade-in var(--d-chart) var(--e-out) 300ms both;
+}
+
+/* Lines + areas */
+.line {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.line.dashed {
+  stroke-width: 1.5;
+  stroke-dasharray: 4 4;
+  opacity: 0.8;
+}
+.animate .line[pathLength] {
+  stroke-dasharray: 1;
+  animation: draw var(--d-chart) var(--e-out) both;
+}
+.area {
+  stroke: none;
+}
+.area.solid {
+  fill: color-mix(in srgb, var(--c) 42%, transparent);
+}
+.animate .area {
+  animation: fade-in var(--d-chart) var(--e-out) both;
+}
+.stop-top {
+  stop-color: var(--c);
+  stop-opacity: 0.28;
+}
+.stop-bottom {
+  stop-color: var(--c);
+  stop-opacity: 0;
+}
+.area.solid ~ .area.solid {
+  fill: color-mix(in srgb, var(--c) 42%, transparent);
+}
+.lines .area.solid {
+  fill-opacity: 1;
+}
+.point {
+  fill: var(--c);
+  stroke: var(--abyss);
+  stroke-width: 1.5;
+}
+.guide {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--d-fast);
+}
+.guide.on {
+  opacity: 1;
+}
+.guide line {
+  stroke: var(--line-gold);
+  stroke-dasharray: 3 3;
+}
+
+/* Stacked areas use the gradient as a translucent fill; strengthen it so layers read. */
+.line-chart .area.solid {
+  stroke: var(--c);
+  stroke-width: 1;
+  stroke-opacity: 0.7;
+}
+
+/* Donut */
+.donut-track {
+  fill: none;
+  stroke: var(--reef);
+  opacity: 0.6;
+}
+.arc {
+  fill: none;
+  stroke: var(--c);
+  stroke-linecap: butt;
+  transition:
+    filter var(--d-fast),
+    opacity var(--d-fast);
+}
+.arc.is-active,
+.arc:hover {
+  filter: brightness(1.2) drop-shadow(0 0 6px var(--c));
+}
+.animate .arc {
+  stroke-dasharray: 1;
+  animation: draw var(--d-chart) var(--e-out) both;
+  animation-delay: var(--delay, 0ms);
+}
+.donut-value {
+  fill: var(--parchment) !important;
+  font: var(--t-xl);
+  letter-spacing: -0.02em;
+}
+.donut-caption {
+  fill: var(--mist);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+/* Matrix */
+.cell-bg {
+  fill: var(--c);
+  transition: filter var(--d-fast);
+}
+.cell-zero {
+  fill: var(--reef);
+  fill-opacity: 0.5;
+}
+.cell:hover .cell-bg,
+.cell.is-active .cell-bg {
+  filter: brightness(1.2);
+  stroke: var(--gold-bright);
+  stroke-width: 1;
+}
+.cell text {
+  fill: var(--parchment-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+.cell text.on-strong {
+  fill: var(--ink);
+}
+.matrix-label text {
+  fill: var(--parchment-2);
+  font-size: 12px;
+}
+.matrix-label .dot {
+  fill: var(--c);
+}
+.animate .cell {
+  animation: fade-in var(--d-chart) var(--e-out) both;
+}
+
+/* Gauge */
+.gauge-fig {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+.gauge-fig figcaption {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--parchment-2);
+}
+.gauge {
+  display: block;
+  overflow: visible;
+  font: 500 11px/1 var(--font-ui);
+}
+.gauge-track {
+  fill: none;
+  stroke: var(--reef);
+  stroke-width: 10;
+  stroke-linecap: round;
+}
+.gauge-value {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 10;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  animation: draw var(--d-chart) var(--e-out) both;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--c) 60%, transparent));
+}
+.gauge-mark {
+  stroke: var(--warn);
+  stroke-width: 2;
+}
+.gauge-mark.m1 {
+  stroke: var(--danger);
+}
+.gauge-mark-label {
+  fill: var(--mist);
+  font-size: 10px;
+}
+.gauge-value-text {
+  fill: var(--parchment);
+  font: var(--t-lg);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Empty overlay */
+.chart-empty text {
+  fill: var(--mist);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* Legend */
+.legend {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-2);
+  margin: 0;
+  padding: 0;
+}
+.legend:empty {
+  display: none;
+}
+.legend-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--parchment-2);
+  font-size: 12px;
+  transition:
+    background var(--d-fast),
+    opacity var(--d-fast);
+}
+.legend-chip:hover:not(:disabled) {
+  background: var(--reef);
+}
+.legend-chip:disabled {
+  cursor: default;
+  opacity: 1;
+}
+.legend-chip.off {
+  opacity: 0.45;
+}
+.legend-chip.off .dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--c);
+}
+.dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c);
+  flex: none;
+}
+.dot.dotted {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--c);
+}
+.chart-stats {
+  display: flex;
+  gap: var(--s-5);
+}
+.chart-stat {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+}
+.chart-stat b {
+  font-size: 15px;
+}
+.chart-table {
+  width: 100%;
+  max-height: 100%;
+  overflow: auto;
+  align-self: stretch;
+}
+
+/* 100% horizontal bar */
+.hbar-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  width: 100%;
+}
+.hbar {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  border-radius: var(--r-pill);
+  background: var(--reef);
+  overflow: hidden;
+}
+.hbar-seg {
+  flex-basis: 0;
+  background: var(--c);
+  transform-origin: left;
+  animation: grow-x var(--d-chart) var(--e-out) both;
+}
+.hbar-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 12px;
+}
+.hbar-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--parchment-2);
+}
+.hbar-legend .num {
+  color: var(--parchment);
+  font-weight: 600;
+}
+
+/* Sparkline */
+.sparkline {
+  display: block;
+  overflow: visible;
+}
+.sparkline .line {
+  stroke-width: 2;
+}
+.spark-base {
+  stroke: var(--line-strong);
+  stroke-dasharray: 2 4;
+}
+
+/* Tooltip */
+.tooltip {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: var(--z-tooltip);
+  min-width: 140px;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  background: var(--glass-strong);
+  backdrop-filter: blur(var(--blur-overlay));
+  -webkit-backdrop-filter: blur(var(--blur-overlay));
+  box-shadow: var(--shadow-3);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--d-fast) var(--e-out);
+}
+.tooltip.on {
+  opacity: 1;
+}
+.tooltip-title {
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--parchment);
+}
+.tooltip-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 20px;
+}
+.tooltip-row .lbl {
+  flex: 1;
+  color: var(--parchment-2);
+}
+.tooltip-row .val {
+  color: var(--parchment);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}

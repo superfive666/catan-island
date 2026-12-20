@@ -1,0 +1,236 @@
+{
+  "range": {
+    "from": "2026-11-21",
+    "to": "2026-12-20",
+    "tz_offset": 480,
+    "days": 30
+  },
+  "generated_at": "2026-12-20T13:36:00Z",
+  "cache_age_seconds": 0,
+  "totals": {
+    "human": 0,
+    "bot": 0,
+    "timeout": 0,
+    "fallback": 0
+  },
+  "days": [
+    {
+      "date": "2026-11-21",
+      "human": 0,
+      "bot": 0,
+      "timeout": 0,
+      "fallback": 0
+    },
+    {
+      "date": "2026-11-22",
+      "human": 0,
+      "bot": 0,
+      "timeout": 0,
+      "fallback": 0
+    },
+    {
+      "date": "2026-11-23",
+      "human": 0,
+      "bot": 0,
+      "timeout": 0,
+      "fallback": 0
+    },
+    {
+      "date": "2026-11-24",
+      "human": 0,
+      "bot": 0,
+      "timeout": 0,
+      "fallback": 0
+    },
+    {
+      "date": "2026-11-25",
+      "human": 0,
+      "bot": 0,
+      "timeout": 0,
+      "fallback": 0
+    },
+    {
+      "date": "2026-11-26",
+      "human": 0,
+      "bot": 0,
+      "timeout": 0,
+      "fallback": 0
+    },
+    {
+      "date": "2026-11-27",
+      "human": 0,
+      "bot": 0,
+      "timeout": 0,
+      "fallback": 0
+    },
+    {
+      "date": "2026-11-28",
+      "human": 0,
+      "bot": 0,
+      "timeout": 0,
+      "fallback": 0
+    },
+    {
+      "date": "2026-11-29",
+      "human": 0,
+      "bot": 0,
+      "timeout": 0,
+      "fallback": 0
+    },
+    {
+      "date": "2026-11-30",
+      "human": 0,
+      "bot": 0,
+      "timeout": 0,
+      "fallback": 0
+    },
+    {
+      "date": "2026-12-01",
+      "human": 0,
+      "bot": 0,
+      "timeout": 0,
+      "fallback": 0
+    },
+    {
+      "date": "2026-12-02",
+      "human": 0,
+      "bot": 0,
+      "timeout": 0,
+      "fallback": 0
+    },
+    {
+      "date": "2026-12-03",
+      "human": 0,
+      "bot": 0,
+      "timeout": 0,
+      "fallback": 0
+    },
+    {
+      "date": "2026-12-04",
+      "human": 0,
+      "bot": 0,
+      "timeout": 0,
+      "fallback": 0
+    },
+    {
+      "date": "2026-12-05",
+      "human": 0,
+      "bot": 0,
+      "timeout": 0,
+      "fallback": 0
+    },
+    {
+      "date": "2026-12-06",
+      "human": 0,
+      "bot": 0,
+      "timeout": 0,
+      "fallback": 0
+    },
+    {
+      "date": "2026-12-07",
+      "human": 0,
+      "bot": 0,
+      "timeout": 0,
+      "fallback": 0
+    },
+    {
+      "date": "2026-12-08",
+      "human": 0,
+      "bot": 0,
+      "timeout": 0,
+      "fallback": 0
+    },
+    {
+      "date": "2026-12-09",
+      "human": 0,
+      "bot": 0,
+      "timeout": 0,
+      "fallback": 0
+    },
+    {
+      "date": "2026-12-10",
+      "human": 0,
+      "bot": 0,
+      "timeout": 0,
+      "fallback": 0
+    },
+    {
+      "date": "2026-12-11",
+      "human": 0,
+      "bot": 0,
+      "timeout": 0,
+      "fallback": 0
+    },
+    {
+      "date": "2026-12-12",
+      "human": 0,
+      "bot": 0,
+      "timeout": 0,
+      "fallback": 0
+    },
+    {
+      "date": "2026-12-13",
+      "human": 0,
+      "bot": 0,
+      "timeout": 0,
+      "fallback": 0
+    },
+    {
+      "date": "2026-12-14",
+      "human": 0,
+      "bot": 0,
+      "timeout": 0,
+      "fallback": 0
+    },
+    {
+      "date": "2026-12-15",
+      "human": 0,
+      "bot": 0,
+      "timeout": 0,
+      "fallback": 0
+    },
+    {
+      "date": "2026-12-16",
+      "human": 0,
+      "bot": 0,
+      "timeout": 0,
+      "fallback": 0
+    },
+    {
+      "date": "2026-12-17",
+      "human": 0,
+      "bot": 0,
+      "timeout": 0,
+      "fallback": 0
+    },
+    {
+      "date": "2026-12-18",
+      "human": 0,
+      "bot": 0,
+      "timeout": 0,
+      "fallback": 0
+    },
+    {
+      "date": "2026-12-19",
+      "human": 0,
+      "bot": 0,
+      "timeout": 0,
+      "fallback": 0
+    },
+    {
+      "date": "2026-12-20",
+      "human": 0,
+      "bot": 0,
+      "timeout": 0,
+      "fallback": 0
+    }
+  ],
+  "timeout_share": 0,
+  "fallback_games": [],
+  "seats": {
+    "human": 0,
+    "bot": 0
+  },
+  "games": 0,
+  "actions_per_game": 0
+}

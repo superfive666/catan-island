@@ -1,0 +1,129 @@
+{
+  "range": {
+    "from": "2026-11-21",
+    "to": "2026-12-20",
+    "tz_offset": 480,
+    "days": 30
+  },
+  "generated_at": "2026-12-20T13:36:00Z",
+  "cache_age_seconds": 0,
+  "truncated": false,
+  "scanned": 0,
+  "rolls": 0,
+  "skipped": 0,
+  "sums": [
+    {
+      "sum": 2,
+      "observed": 0,
+      "expected": 0
+    },
+    {
+      "sum": 3,
+      "observed": 0,
+      "expected": 0
+    },
+    {
+      "sum": 4,
+      "observed": 0,
+      "expected": 0
+    },
+    {
+      "sum": 5,
+      "observed": 0,
+      "expected": 0
+    },
+    {
+      "sum": 6,
+      "observed": 0,
+      "expected": 0
+    },
+    {
+      "sum": 7,
+      "observed": 0,
+      "expected": 0
+    },
+    {
+      "sum": 8,
+      "observed": 0,
+      "expected": 0
+    },
+    {
+      "sum": 9,
+      "observed": 0,
+      "expected": 0
+    },
+    {
+      "sum": 10,
+      "observed": 0,
+      "expected": 0
+    },
+    {
+      "sum": 11,
+      "observed": 0,
+      "expected": 0
+    },
+    {
+      "sum": 12,
+      "observed": 0,
+      "expected": 0
+    }
+  ],
+  "faces": [
+    {
+      "face": 1,
+      "observed": 0,
+      "expected": 0
+    },
+    {
+      "face": 2,
+      "observed": 0,
+      "expected": 0
+    },
+    {
+      "face": 3,
+      "observed": 0,
+      "expected": 0
+    },
+    {
+      "face": 4,
+      "observed": 0,
+      "expected": 0
+    },
+    {
+      "face": 5,
+      "observed": 0,
+      "expected": 0
+    },
+    {
+      "face": 6,
+      "observed": 0,
+      "expected": 0
+    }
+  ],
+  "sevens": {
+    "observed": 0,
+    "expected": 0,
+    "rate": 0
+  },
+  "chi_square": {
+    "sums": {
+      "statistic": 0,
+      "df": 10,
+      "critical_05": 18.307,
+      "critical_01": 23.209
+    },
+    "faces": {
+      "statistic": 0,
+      "df": 5,
+      "critical_05": 11.07,
+      "critical_01": 15.086
+    }
+  },
+  "verdict": "insufficient_data",
+  "by_actor": {
+    "human": 0,
+    "bot": 0,
+    "timeout": 0,
+    "fallback": 0
+  }
+}

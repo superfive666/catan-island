@@ -1,0 +1,1106 @@
+{
+  "range": {
+    "from": "2026-11-21",
+    "to": "2026-12-20",
+    "tz_offset": 480,
+    "days": 30
+  },
+  "generated_at": "2026-12-20T13:36:00Z",
+  "cache_age_seconds": 12,
+  "totals": {
+    "new_users": 45,
+    "rooms_created": 198,
+    "games_started": 168,
+    "games_finished": 157,
+    "games_abandoned": 10,
+    "players_seated": 41,
+    "returning_players": 27
+  },
+  "days": [
+    {
+      "date": "2026-11-21",
+      "new_users": 0,
+      "players_seated": 5,
+      "rooms_created": 4,
+      "games_started": 3,
+      "games_finished": 2,
+      "games_abandoned": 1,
+      "games_playing": 0
+    },
+    {
+      "date": "2026-11-22",
+      "new_users": 3,
+      "players_seated": 6,
+      "rooms_created": 5,
+      "games_started": 4,
+      "games_finished": 4,
+      "games_abandoned": 0,
+      "games_playing": 0
+    },
+    {
+      "date": "2026-11-23",
+      "new_users": 2,
+      "players_seated": 7,
+      "rooms_created": 6,
+      "games_started": 5,
+      "games_finished": 5,
+      "games_abandoned": 0,
+      "games_playing": 0
+    },
+    {
+      "date": "2026-11-24",
+      "new_users": 1,
+      "players_seated": 8,
+      "rooms_created": 7,
+      "games_started": 6,
+      "games_finished": 5,
+      "games_abandoned": 1,
+      "games_playing": 0
+    },
+    {
+      "date": "2026-11-25",
+      "new_users": 0,
+      "players_seated": 8,
+      "rooms_created": 7,
+      "games_started": 6,
+      "games_finished": 6,
+      "games_abandoned": 0,
+      "games_playing": 0
+    },
+    {
+      "date": "2026-11-26",
+      "new_users": 3,
+      "players_seated": 9,
+      "rooms_created": 8,
+      "games_started": 7,
+      "games_finished": 7,
+      "games_abandoned": 0,
+      "games_playing": 0
+    },
+    {
+      "date": "2026-11-27",
+      "new_users": 2,
+      "players_seated": 9,
+      "rooms_created": 8,
+      "games_started": 7,
+      "games_finished": 6,
+      "games_abandoned": 1,
+      "games_playing": 0
+    },
+    {
+      "date": "2026-11-28",
+      "new_users": 1,
+      "players_seated": 9,
+      "rooms_created": 8,
+      "games_started": 7,
+      "games_finished": 7,
+      "games_abandoned": 0,
+      "games_playing": 0
+    },
+    {
+      "date": "2026-11-29",
+      "new_users": 0,
+      "players_seated": 9,
+      "rooms_created": 8,
+      "games_started": 7,
+      "games_finished": 7,
+      "games_abandoned": 0,
+      "games_playing": 0
+    },
+    {
+      "date": "2026-11-30",
+      "new_users": 3,
+      "players_seated": 9,
+      "rooms_created": 8,
+      "games_started": 7,
+      "games_finished": 6,
+      "games_abandoned": 1,
+      "games_playing": 0
+    },
+    {
+      "date": "2026-12-01",
+      "new_users": 2,
+      "players_seated": 8,
+      "rooms_created": 7,
+      "games_started": 6,
+      "games_finished": 6,
+      "games_abandoned": 0,
+      "games_playing": 0
+    },
+    {
+      "date": "2026-12-02",
+      "new_users": 1,
+      "players_seated": 8,
+      "rooms_created": 7,
+      "games_started": 6,
+      "games_finished": 6,
+      "games_abandoned": 0,
+      "games_playing": 0
+    },
+    {
+      "date": "2026-12-03",
+      "new_users": 0,
+      "players_seated": 7,
+      "rooms_created": 6,
+      "games_started": 5,
+      "games_finished": 4,
+      "games_abandoned": 1,
+      "games_playing": 0
+    },
+    {
+      "date": "2026-12-04",
+      "new_users": 3,
+      "players_seated": 7,
+      "rooms_created": 6,
+      "games_started": 5,
+      "games_finished": 5,
+      "games_abandoned": 0,
+      "games_playing": 0
+    },
+    {
+      "date": "2026-12-05",
+      "new_users": 2,
+      "players_seated": 6,
+      "rooms_created": 5,
+      "games_started": 4,
+      "games_finished": 4,
+      "games_abandoned": 0,
+      "games_playing": 0
+    },
+    {
+      "date": "2026-12-06",
+      "new_users": 1,
+      "players_seated": 6,
+      "rooms_created": 5,
+      "games_started": 4,
+      "games_finished": 3,
+      "games_abandoned": 1,
+      "games_playing": 0
+    },
+    {
+      "date": "2026-12-07",
+      "new_users": 0,
+      "players_seated": 5,
+      "rooms_created": 4,
+      "games_started": 3,
+      "games_finished": 3,
+      "games_abandoned": 0,
+      "games_playing": 0
+    },
+    {
+      "date": "2026-12-08",
+      "new_users": 3,
+      "players_seated": 5,
+      "rooms_created": 4,
+      "games_started": 3,
+      "games_finished": 3,
+      "games_abandoned": 0,
+      "games_playing": 0
+    },
+    {
+      "date": "2026-12-09",
+      "new_users": 2,
+      "players_seated": 5,
+      "rooms_created": 4,
+      "games_started": 3,
+      "games_finished": 2,
+      "games_abandoned": 1,
+      "games_playing": 0
+    },
+    {
+      "date": "2026-12-10",
+      "new_users": 1,
+      "players_seated": 5,
+      "rooms_created": 4,
+      "games_started": 3,
+      "games_finished": 3,
+      "games_abandoned": 0,
+      "games_playing": 0
+    },
+    {
+      "date": "2026-12-11",
+      "new_users": 0,
+      "players_seated": 5,
+      "rooms_created": 4,
+      "games_started": 3,
+      "games_finished": 3,
+      "games_abandoned": 0,
+      "games_playing": 0
+    },
+    {
+      "date": "2026-12-12",
+      "new_users": 3,
+      "players_seated": 6,
+      "rooms_created": 5,
+      "games_started": 4,
+      "games_finished": 3,
+      "games_abandoned": 1,
+      "games_playing": 0
+    },
+    {
+      "date": "2026-12-13",
+      "new_users": 2,
+      "players_seated": 7,
+      "rooms_created": 6,
+      "games_started": 5,
+      "games_finished": 5,
+      "games_abandoned": 0,
+      "games_playing": 0
+    },
+    {
+      "date": "2026-12-14",
+      "new_users": 1,
+      "players_seated": 7,
+      "rooms_created": 6,
+      "games_started": 5,
+      "games_finished": 5,
+      "games_abandoned": 0,
+      "games_playing": 0
+    },
+    {
+      "date": "2026-12-15",
+      "new_users": 0,
+      "players_seated": 8,
+      "rooms_created": 7,
+      "games_started": 6,
+      "games_finished": 5,
+      "games_abandoned": 1,
+      "games_playing": 0
+    },
+    {
+      "date": "2026-12-16",
+      "new_users": 3,
+      "players_seated": 9,
+      "rooms_created": 8,
+      "games_started": 7,
+      "games_finished": 7,
+      "games_abandoned": 0,
+      "games_playing": 0
+    },
+    {
+      "date": "2026-12-17",
+      "new_users": 2,
+      "players_seated": 10,
+      "rooms_created": 9,
+      "games_started": 8,
+      "games_finished": 8,
+      "games_abandoned": 0,
+      "games_playing": 0
+    },
+    {
+      "date": "2026-12-18",
+      "new_users": 1,
+      "players_seated": 11,
+      "rooms_created": 10,
+      "games_started": 9,
+      "games_finished": 8,
+      "games_abandoned": 1,
+      "games_playing": 0
+    },
+    {
+      "date": "2026-12-19",
+      "new_users": 0,
+      "players_seated": 12,
+      "rooms_created": 11,
+      "games_started": 10,
+      "games_finished": 10,
+      "games_abandoned": 0,
+      "games_playing": 0
+    },
+    {
+      "date": "2026-12-20",
+      "new_users": 3,
+      "players_seated": 12,
+      "rooms_created": 11,
+      "games_started": 10,
+      "games_finished": 9,
+      "games_abandoned": 0,
+      "games_playing": 1
+    }
+  ],
+  "concurrency": {
+    "sampling_since": "2026-12-18T00:00:00Z",
+    "points": [
+      {
+        "at": "2026-12-18T00:00:00Z",
+        "online": 5,
+        "rooms_open": 1,
+        "rooms_playing": 2
+      },
+      {
+        "at": "2026-12-18T00:30:00Z",
+        "online": 6,
+        "rooms_open": 1,
+        "rooms_playing": 2
+      },
+      {
+        "at": "2026-12-18T01:00:00Z",
+        "online": 6,
+        "rooms_open": 1,
+        "rooms_playing": 3
+      },
+      {
+        "at": "2026-12-18T01:30:00Z",
+        "online": 7,
+        "rooms_open": 1,
+        "rooms_playing": 3
+      },
+      {
+        "at": "2026-12-18T02:00:00Z",
+        "online": 7,
+        "rooms_open": 1,
+        "rooms_playing": 3
+      },
+      {
+        "at": "2026-12-18T02:30:00Z",
+        "online": 8,
+        "rooms_open": 1,
+        "rooms_playing": 3
+      },
+      {
+        "at": "2026-12-18T03:00:00Z",
+        "online": 8,
+        "rooms_open": 1,
+        "rooms_playing": 4
+      },
+      {
+        "at": "2026-12-18T03:30:00Z",
+        "online": 9,
+        "rooms_open": 1,
+        "rooms_playing": 4
+      },
+      {
+        "at": "2026-12-18T04:00:00Z",
+        "online": 9,
+        "rooms_open": 1,
+        "rooms_playing": 4
+      },
+      {
+        "at": "2026-12-18T04:30:00Z",
+        "online": 9,
+        "rooms_open": 1,
+        "rooms_playing": 4
+      },
+      {
+        "at": "2026-12-18T05:00:00Z",
+        "online": 9,
+        "rooms_open": 1,
+        "rooms_playing": 4
+      },
+      {
+        "at": "2026-12-18T05:30:00Z",
+        "online": 9,
+        "rooms_open": 1,
+        "rooms_playing": 4
+      },
+      {
+        "at": "2026-12-18T06:00:00Z",
+        "online": 9,
+        "rooms_open": 1,
+        "rooms_playing": 4
+      },
+      {
+        "at": "2026-12-18T06:30:00Z",
+        "online": 8,
+        "rooms_open": 1,
+        "rooms_playing": 4
+      },
+      {
+        "at": "2026-12-18T07:00:00Z",
+        "online": 8,
+        "rooms_open": 1,
+        "rooms_playing": 3
+      },
+      {
+        "at": "2026-12-18T07:30:00Z",
+        "online": 7,
+        "rooms_open": 1,
+        "rooms_playing": 3
+      },
+      {
+        "at": "2026-12-18T08:00:00Z",
+        "online": 7,
+        "rooms_open": 1,
+        "rooms_playing": 3
+      },
+      {
+        "at": "2026-12-18T08:30:00Z",
+        "online": 6,
+        "rooms_open": 1,
+        "rooms_playing": 3
+      },
+      {
+        "at": "2026-12-18T09:00:00Z",
+        "online": 6,
+        "rooms_open": 1,
+        "rooms_playing": 2
+      },
+      {
+        "at": "2026-12-18T09:30:00Z",
+        "online": 5,
+        "rooms_open": 1,
+        "rooms_playing": 2
+      },
+      {
+        "at": "2026-12-18T10:00:00Z",
+        "online": 4,
+        "rooms_open": 1,
+        "rooms_playing": 2
+      },
+      {
+        "at": "2026-12-18T10:30:00Z",
+        "online": 4,
+        "rooms_open": 1,
+        "rooms_playing": 1
+      },
+      {
+        "at": "2026-12-18T11:00:00Z",
+        "online": 3,
+        "rooms_open": 1,
+        "rooms_playing": 1
+      },
+      {
+        "at": "2026-12-18T11:30:00Z",
+        "online": 2,
+        "rooms_open": 1,
+        "rooms_playing": 1
+      },
+      {
+        "at": "2026-12-18T12:00:00Z",
+        "online": 2,
+        "rooms_open": 1,
+        "rooms_playing": 0
+      },
+      {
+        "at": "2026-12-18T12:30:00Z",
+        "online": 2,
+        "rooms_open": 1,
+        "rooms_playing": 0
+      },
+      {
+        "at": "2026-12-18T13:00:00Z",
+        "online": 1,
+        "rooms_open": 1,
+        "rooms_playing": 0
+      },
+      {
+        "at": "2026-12-18T13:30:00Z",
+        "online": 1,
+        "rooms_open": 1,
+        "rooms_playing": 0
+      },
+      {
+        "at": "2026-12-18T14:00:00Z",
+        "online": 1,
+        "rooms_open": 1,
+        "rooms_playing": 0
+      },
+      {
+        "at": "2026-12-18T14:30:00Z",
+        "online": 1,
+        "rooms_open": 1,
+        "rooms_playing": 0
+      },
+      {
+        "at": "2026-12-18T15:00:00Z",
+        "online": 1,
+        "rooms_open": 1,
+        "rooms_playing": 0
+      },
+      {
+        "at": "2026-12-18T15:30:00Z",
+        "online": 1,
+        "rooms_open": 1,
+        "rooms_playing": 0
+      },
+      {
+        "at": "2026-12-18T16:00:00Z",
+        "online": 2,
+        "rooms_open": 1,
+        "rooms_playing": 0
+      },
+      {
+        "at": "2026-12-18T16:30:00Z",
+        "online": 2,
+        "rooms_open": 1,
+        "rooms_playing": 1
+      },
+      {
+        "at": "2026-12-18T17:00:00Z",
+        "online": 3,
+        "rooms_open": 1,
+        "rooms_playing": 1
+      },
+      {
+        "at": "2026-12-18T17:30:00Z",
+        "online": 3,
+        "rooms_open": 1,
+        "rooms_playing": 1
+      },
+      {
+        "at": "2026-12-18T18:00:00Z",
+        "online": 4,
+        "rooms_open": 1,
+        "rooms_playing": 1
+      },
+      {
+        "at": "2026-12-18T18:30:00Z",
+        "online": 5,
+        "rooms_open": 1,
+        "rooms_playing": 2
+      },
+      {
+        "at": "2026-12-18T19:00:00Z",
+        "online": 5,
+        "rooms_open": 1,
+        "rooms_playing": 2
+      },
+      {
+        "at": "2026-12-18T19:30:00Z",
+        "online": 6,
+        "rooms_open": 1,
+        "rooms_playing": 2
+      },
+      {
+        "at": "2026-12-18T20:00:00Z",
+        "online": 6,
+        "rooms_open": 1,
+        "rooms_playing": 3
+      },
+      {
+        "at": "2026-12-18T20:30:00Z",
+        "online": 7,
+        "rooms_open": 1,
+        "rooms_playing": 3
+      },
+      {
+        "at": "2026-12-18T21:00:00Z",
+        "online": 8,
+        "rooms_open": 1,
+        "rooms_playing": 3
+      },
+      {
+        "at": "2026-12-18T21:30:00Z",
+        "online": 8,
+        "rooms_open": 1,
+        "rooms_playing": 4
+      },
+      {
+        "at": "2026-12-18T22:00:00Z",
+        "online": 8,
+        "rooms_open": 1,
+        "rooms_playing": 4
+      },
+      {
+        "at": "2026-12-18T22:30:00Z",
+        "online": 9,
+        "rooms_open": 1,
+        "rooms_playing": 4
+      },
+      {
+        "at": "2026-12-18T23:00:00Z",
+        "online": 9,
+        "rooms_open": 1,
+        "rooms_playing": 4
+      },
+      {
+        "at": "2026-12-18T23:30:00Z",
+        "online": 9,
+        "rooms_open": 1,
+        "rooms_playing": 4
+      },
+      {
+        "at": "2026-12-19T00:00:00Z",
+        "online": 9,
+        "rooms_open": 1,
+        "rooms_playing": 4
+      },
+      {
+        "at": "2026-12-19T00:30:00Z",
+        "online": 9,
+        "rooms_open": 1,
+        "rooms_playing": 4
+      },
+      {
+        "at": "2026-12-19T01:00:00Z",
+        "online": 9,
+        "rooms_open": 1,
+        "rooms_playing": 4
+      },
+      {
+        "at": "2026-12-19T01:30:00Z",
+        "online": 8,
+        "rooms_open": 1,
+        "rooms_playing": 4
+      },
+      {
+        "at": "2026-12-19T02:00:00Z",
+        "online": 8,
+        "rooms_open": 1,
+        "rooms_playing": 3
+      },
+      {
+        "at": "2026-12-19T02:30:00Z",
+        "online": 7,
+        "rooms_open": 1,
+        "rooms_playing": 3
+      },
+      {
+        "at": "2026-12-19T03:00:00Z",
+        "online": 7,
+        "rooms_open": 1,
+        "rooms_playing": 3
+      },
+      {
+        "at": "2026-12-19T03:30:00Z",
+        "online": 6,
+        "rooms_open": 1,
+        "rooms_playing": 3
+      },
+      {
+        "at": "2026-12-19T04:00:00Z",
+        "online": 5,
+        "rooms_open": 1,
+        "rooms_playing": 2
+      },
+      {
+        "at": "2026-12-19T04:30:00Z",
+        "online": 5,
+        "rooms_open": 1,
+        "rooms_playing": 2
+      },
+      {
+        "at": "2026-12-19T05:00:00Z",
+        "online": 4,
+        "rooms_open": 1,
+        "rooms_playing": 2
+      },
+      {
+        "at": "2026-12-19T05:30:00Z",
+        "online": 3,
+        "rooms_open": 1,
+        "rooms_playing": 1
+      },
+      {
+        "at": "2026-12-19T06:00:00Z",
+        "online": 3,
+        "rooms_open": 1,
+        "rooms_playing": 1
+      },
+      {
+        "at": "2026-12-19T06:30:00Z",
+        "online": 2,
+        "rooms_open": 1,
+        "rooms_playing": 1
+      },
+      {
+        "at": "2026-12-19T07:00:00Z",
+        "online": 2,
+        "rooms_open": 1,
+        "rooms_playing": 0
+      },
+      {
+        "at": "2026-12-19T07:30:00Z",
+        "online": 1,
+        "rooms_open": 1,
+        "rooms_playing": 0
+      },
+      {
+        "at": "2026-12-19T08:00:00Z",
+        "online": 1,
+        "rooms_open": 1,
+        "rooms_playing": 0
+      },
+      {
+        "at": "2026-12-19T08:30:00Z",
+        "online": 1,
+        "rooms_open": 1,
+        "rooms_playing": 0
+      },
+      {
+        "at": "2026-12-19T09:00:00Z",
+        "online": 1,
+        "rooms_open": 1,
+        "rooms_playing": 0
+      },
+      {
+        "at": "2026-12-19T09:30:00Z",
+        "online": 1,
+        "rooms_open": 1,
+        "rooms_playing": 0
+      },
+      {
+        "at": "2026-12-19T10:00:00Z",
+        "online": 1,
+        "rooms_open": 1,
+        "rooms_playing": 0
+      },
+      {
+        "at": "2026-12-19T10:30:00Z",
+        "online": 1,
+        "rooms_open": 1,
+        "rooms_playing": 0
+      },
+      {
+        "at": "2026-12-19T11:00:00Z",
+        "online": 2,
+        "rooms_open": 1,
+        "rooms_playing": 0
+      },
+      {
+        "at": "2026-12-19T11:30:00Z",
+        "online": 2,
+        "rooms_open": 1,
+        "rooms_playing": 1
+      },
+      {
+        "at": "2026-12-19T12:00:00Z",
+        "online": 3,
+        "rooms_open": 1,
+        "rooms_playing": 1
+      },
+      {
+        "at": "2026-12-19T12:30:00Z",
+        "online": 3,
+        "rooms_open": 1,
+        "rooms_playing": 1
+      },
+      {
+        "at": "2026-12-19T13:00:00Z",
+        "online": 4,
+        "rooms_open": 1,
+        "rooms_playing": 2
+      },
+      {
+        "at": "2026-12-19T13:30:00Z",
+        "online": 5,
+        "rooms_open": 1,
+        "rooms_playing": 2
+      },
+      {
+        "at": "2026-12-19T14:00:00Z",
+        "online": 5,
+        "rooms_open": 1,
+        "rooms_playing": 2
+      },
+      {
+        "at": "2026-12-19T14:30:00Z",
+        "online": 6,
+        "rooms_open": 1,
+        "rooms_playing": 3
+      },
+      {
+        "at": "2026-12-19T15:00:00Z",
+        "online": 7,
+        "rooms_open": 1,
+        "rooms_playing": 3
+      },
+      {
+        "at": "2026-12-19T15:30:00Z",
+        "online": 7,
+        "rooms_open": 1,
+        "rooms_playing": 3
+      },
+      {
+        "at": "2026-12-19T16:00:00Z",
+        "online": 8,
+        "rooms_open": 1,
+        "rooms_playing": 3
+      },
+      {
+        "at": "2026-12-19T16:30:00Z",
+        "online": 8,
+        "rooms_open": 1,
+        "rooms_playing": 4
+      },
+      {
+        "at": "2026-12-19T17:00:00Z",
+        "online": 9,
+        "rooms_open": 1,
+        "rooms_playing": 4
+      },
+      {
+        "at": "2026-12-19T17:30:00Z",
+        "online": 9,
+        "rooms_open": 1,
+        "rooms_playing": 4
+      },
+      {
+        "at": "2026-12-19T18:00:00Z",
+        "online": 9,
+        "rooms_open": 1,
+        "rooms_playing": 4
+      },
+      {
+        "at": "2026-12-19T18:30:00Z",
+        "online": 9,
+        "rooms_open": 1,
+        "rooms_playing": 4
+      },
+      {
+        "at": "2026-12-19T19:00:00Z",
+        "online": 9,
+        "rooms_open": 1,
+        "rooms_playing": 4
+      },
+      {
+        "at": "2026-12-19T19:30:00Z",
+        "online": 9,
+        "rooms_open": 1,
+        "rooms_playing": 4
+      },
+      {
+        "at": "2026-12-19T20:00:00Z",
+        "online": 8,
+        "rooms_open": 1,
+        "rooms_playing": 4
+      },
+      {
+        "at": "2026-12-19T20:30:00Z",
+        "online": 8,
+        "rooms_open": 1,
+        "rooms_playing": 4
+      },
+      {
+        "at": "2026-12-19T21:00:00Z",
+        "online": 8,
+        "rooms_open": 1,
+        "rooms_playing": 3
+      },
+      {
+        "at": "2026-12-19T21:30:00Z",
+        "online": 7,
+        "rooms_open": 1,
+        "rooms_playing": 3
+      },
+      {
+        "at": "2026-12-19T22:00:00Z",
+        "online": 6,
+        "rooms_open": 1,
+        "rooms_playing": 3
+      },
+      {
+        "at": "2026-12-19T22:30:00Z",
+        "online": 6,
+        "rooms_open": 1,
+        "rooms_playing": 2
+      },
+      {
+        "at": "2026-12-19T23:00:00Z",
+        "online": 5,
+        "rooms_open": 1,
+        "rooms_playing": 2
+      },
+      {
+        "at": "2026-12-19T23:30:00Z",
+        "online": 4,
+        "rooms_open": 1,
+        "rooms_playing": 2
+      },
+      {
+        "at": "2026-12-20T00:00:00Z",
+        "online": 4,
+        "rooms_open": 1,
+        "rooms_playing": 1
+      },
+      {
+        "at": "2026-12-20T00:30:00Z",
+        "online": 3,
+        "rooms_open": 1,
+        "rooms_playing": 1
+      },
+      {
+        "at": "2026-12-20T01:00:00Z",
+        "online": 3,
+        "rooms_open": 1,
+        "rooms_playing": 1
+      },
+      {
+        "at": "2026-12-20T01:30:00Z",
+        "online": 2,
+        "rooms_open": 1,
+        "rooms_playing": 1
+      },
+      {
+        "at": "2026-12-20T02:00:00Z",
+        "online": 2,
+        "rooms_open": 1,
+        "rooms_playing": 0
+      },
+      {
+        "at": "2026-12-20T02:30:00Z",
+        "online": 1,
+        "rooms_open": 1,
+        "rooms_playing": 0
+      },
+      {
+        "at": "2026-12-20T03:00:00Z",
+        "online": 1,
+        "rooms_open": 1,
+        "rooms_playing": 0
+      },
+      {
+        "at": "2026-12-20T03:30:00Z",
+        "online": 1,
+        "rooms_open": 1,
+        "rooms_playing": 0
+      },
+      {
+        "at": "2026-12-20T04:00:00Z",
+        "online": 1,
+        "rooms_open": 1,
+        "rooms_playing": 0
+      },
+      {
+        "at": "2026-12-20T04:30:00Z",
+        "online": 1,
+        "rooms_open": 1,
+        "rooms_playing": 0
+      },
+      {
+        "at": "2026-12-20T05:00:00Z",
+        "online": 1,
+        "rooms_open": 1,
+        "rooms_playing": 0
+      },
+      {
+        "at": "2026-12-20T05:30:00Z",
+        "online": 2,
+        "rooms_open": 1,
+        "rooms_playing": 0
+      },
+      {
+        "at": "2026-12-20T06:00:00Z",
+        "online": 2,
+        "rooms_open": 1,
+        "rooms_playing": 0
+      },
+      {
+        "at": "2026-12-20T06:30:00Z",
+        "online": 2,
+        "rooms_open": 1,
+        "rooms_playing": 1
+      },
+      {
+        "at": "2026-12-20T07:00:00Z",
+        "online": 3,
+        "rooms_open": 1,
+        "rooms_playing": 1
+      },
+      {
+        "at": "2026-12-20T07:30:00Z",
+        "online": 4,
+        "rooms_open": 1,
+        "rooms_playing": 1
+      },
+      {
+        "at": "2026-12-20T08:00:00Z",
+        "online": 4,
+        "rooms_open": 1,
+        "rooms_playing": 2
+      },
+      {
+        "at": "2026-12-20T08:30:00Z",
+        "online": 5,
+        "rooms_open": 1,
+        "rooms_playing": 2
+      },
+      {
+        "at": "2026-12-20T09:00:00Z",
+        "online": 6,
+        "rooms_open": 1,
+        "rooms_playing": 2
+      },
+      {
+        "at": "2026-12-20T09:30:00Z",
+        "online": 6,
+        "rooms_open": 1,
+        "rooms_playing": 3
+      },
+      {
+        "at": "2026-12-20T10:00:00Z",
+        "online": 7,
+        "rooms_open": 1,
+        "rooms_playing": 3
+      },
+      {
+        "at": "2026-12-20T10:30:00Z",
+        "online": 7,
+        "rooms_open": 1,
+        "rooms_playing": 3
+      },
+      {
+        "at": "2026-12-20T11:00:00Z",
+        "online": 8,
+        "rooms_open": 1,
+        "rooms_playing": 3
+      },
+      {
+        "at": "2026-12-20T11:30:00Z",
+        "online": 8,
+        "rooms_open": 1,
+        "rooms_playing": 4
+      },
+      {
+        "at": "2026-12-20T12:00:00Z",
+        "online": 9,
+        "rooms_open": 1,
+        "rooms_playing": 4
+      },
+      {
+        "at": "2026-12-20T12:30:00Z",
+        "online": 9,
+        "rooms_open": 1,
+        "rooms_playing": 4
+      },
+      {
+        "at": "2026-12-20T13:00:00Z",
+        "online": 9,
+        "rooms_open": 1,
+        "rooms_playing": 4
+      },
+      {
+        "at": "2026-12-20T13:30:00Z",
+        "online": 9,
+        "rooms_open": 1,
+        "rooms_playing": 4
+      },
+      {
+        "at": "2026-12-20T14:00:00Z",
+        "online": 9,
+        "rooms_open": 1,
+        "rooms_playing": 4
+      },
+      {
+        "at": "2026-12-20T14:30:00Z",
+        "online": 9,
+        "rooms_open": 1,
+        "rooms_playing": 4
+      },
+      {
+        "at": "2026-12-20T15:00:00Z",
+        "online": 8,
+        "rooms_open": 1,
+        "rooms_playing": 4
+      },
+      {
+        "at": "2026-12-20T15:30:00Z",
+        "online": 8,
+        "rooms_open": 1,
+        "rooms_playing": 3
+      },
+      {
+        "at": "2026-12-20T16:00:00Z",
+        "online": 7,
+        "rooms_open": 1,
+        "rooms_playing": 3
+      },
+      {
+        "at": "2026-12-20T16:30:00Z",
+        "online": 7,
+        "rooms_open": 1,
+        "rooms_playing": 3
+      }
+    ]
+  }
+}

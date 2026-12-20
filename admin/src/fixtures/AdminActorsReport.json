@@ -1,0 +1,243 @@
+{
+  "range": {
+    "from": "2026-11-21",
+    "to": "2026-12-20",
+    "tz_offset": 480,
+    "days": 30
+  },
+  "generated_at": "2026-12-20T13:36:00Z",
+  "cache_age_seconds": 0,
+  "totals": {
+    "human": 8445,
+    "bot": 50385,
+    "timeout": 10355,
+    "fallback": 1
+  },
+  "days": [
+    {
+      "date": "2026-11-21",
+      "human": 200,
+      "bot": 1400,
+      "timeout": 250,
+      "fallback": 0
+    },
+    {
+      "date": "2026-11-22",
+      "human": 237,
+      "bot": 1491,
+      "timeout": 303,
+      "fallback": 0
+    },
+    {
+      "date": "2026-11-23",
+      "human": 274,
+      "bot": 1582,
+      "timeout": 356,
+      "fallback": 0
+    },
+    {
+      "date": "2026-11-24",
+      "human": 311,
+      "bot": 1673,
+      "timeout": 409,
+      "fallback": 0
+    },
+    {
+      "date": "2026-11-25",
+      "human": 348,
+      "bot": 1764,
+      "timeout": 262,
+      "fallback": 0
+    },
+    {
+      "date": "2026-11-26",
+      "human": 235,
+      "bot": 1855,
+      "timeout": 315,
+      "fallback": 0
+    },
+    {
+      "date": "2026-11-27",
+      "human": 272,
+      "bot": 1946,
+      "timeout": 368,
+      "fallback": 0
+    },
+    {
+      "date": "2026-11-28",
+      "human": 309,
+      "bot": 1437,
+      "timeout": 421,
+      "fallback": 0
+    },
+    {
+      "date": "2026-11-29",
+      "human": 346,
+      "bot": 1528,
+      "timeout": 274,
+      "fallback": 0
+    },
+    {
+      "date": "2026-11-30",
+      "human": 233,
+      "bot": 1619,
+      "timeout": 327,
+      "fallback": 0
+    },
+    {
+      "date": "2026-12-01",
+      "human": 270,
+      "bot": 1710,
+      "timeout": 380,
+      "fallback": 0
+    },
+    {
+      "date": "2026-12-02",
+      "human": 307,
+      "bot": 1801,
+      "timeout": 433,
+      "fallback": 0
+    },
+    {
+      "date": "2026-12-03",
+      "human": 344,
+      "bot": 1892,
+      "timeout": 286,
+      "fallback": 0
+    },
+    {
+      "date": "2026-12-04",
+      "human": 231,
+      "bot": 1983,
+      "timeout": 339,
+      "fallback": 0
+    },
+    {
+      "date": "2026-12-05",
+      "human": 268,
+      "bot": 1474,
+      "timeout": 392,
+      "fallback": 0
+    },
+    {
+      "date": "2026-12-06",
+      "human": 305,
+      "bot": 1565,
+      "timeout": 445,
+      "fallback": 0
+    },
+    {
+      "date": "2026-12-07",
+      "human": 342,
+      "bot": 1656,
+      "timeout": 298,
+      "fallback": 0
+    },
+    {
+      "date": "2026-12-08",
+      "human": 229,
+      "bot": 1747,
+      "timeout": 351,
+      "fallback": 0
+    },
+    {
+      "date": "2026-12-09",
+      "human": 266,
+      "bot": 1838,
+      "timeout": 404,
+      "fallback": 0
+    },
+    {
+      "date": "2026-12-10",
+      "human": 303,
+      "bot": 1929,
+      "timeout": 257,
+      "fallback": 0
+    },
+    {
+      "date": "2026-12-11",
+      "human": 340,
+      "bot": 1420,
+      "timeout": 310,
+      "fallback": 0
+    },
+    {
+      "date": "2026-12-12",
+      "human": 227,
+      "bot": 1511,
+      "timeout": 363,
+      "fallback": 0
+    },
+    {
+      "date": "2026-12-13",
+      "human": 264,
+      "bot": 1602,
+      "timeout": 416,
+      "fallback": 1
+    },
+    {
+      "date": "2026-12-14",
+      "human": 301,
+      "bot": 1693,
+      "timeout": 269,
+      "fallback": 0
+    },
+    {
+      "date": "2026-12-15",
+      "human": 338,
+      "bot": 1784,
+      "timeout": 322,
+      "fallback": 0
+    },
+    {
+      "date": "2026-12-16",
+      "human": 225,
+      "bot": 1875,
+      "timeout": 375,
+      "fallback": 0
+    },
+    {
+      "date": "2026-12-17",
+      "human": 262,
+      "bot": 1966,
+      "timeout": 428,
+      "fallback": 0
+    },
+    {
+      "date": "2026-12-18",
+      "human": 299,
+      "bot": 1457,
+      "timeout": 281,
+      "fallback": 0
+    },
+    {
+      "date": "2026-12-19",
+      "human": 336,
+      "bot": 1548,
+      "timeout": 334,
+      "fallback": 0
+    },
+    {
+      "date": "2026-12-20",
+      "human": 223,
+      "bot": 1639,
+      "timeout": 387,
+      "fallback": 0
+    }
+  ],
+  "timeout_share": 0.5508,
+  "fallback_games": [
+    {
+      "game_id": 24,
+      "room_number": "402215",
+      "started_at": "2026-12-13T10:00:00Z",
+      "fallbacks": 1
+    }
+  ],
+  "seats": {
+    "human": 43,
+    "bot": 89
+  },
+  "games": 33,
+  "actions_per_game": 180.36
+}

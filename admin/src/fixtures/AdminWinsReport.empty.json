@@ -1,0 +1,50 @@
+{
+  "range": {
+    "from": "2026-11-21",
+    "to": "2026-12-20",
+    "tz_offset": 480,
+    "days": 30
+  },
+  "generated_at": "2026-12-20T13:36:00Z",
+  "cache_age_seconds": 0,
+  "truncated": false,
+  "scanned": 0,
+  "finished_games": 0,
+  "winner_kind": {
+    "human": 0,
+    "bot": 0
+  },
+  "seat_win_rates": {
+    "human": 0,
+    "bot": 0
+  },
+  "by_turn_position": [
+    {
+      "position": 1,
+      "games": 0,
+      "wins": 0,
+      "rate": 0
+    },
+    {
+      "position": 2,
+      "games": 0,
+      "wins": 0,
+      "rate": 0
+    },
+    {
+      "position": 3,
+      "games": 0,
+      "wins": 0,
+      "rate": 0
+    },
+    {
+      "position": 4,
+      "games": 0,
+      "wins": 0,
+      "rate": 0
+    }
+  ],
+  "by_humans": [],
+  "round_cap_wins": 0,
+  "top_players": []
+}

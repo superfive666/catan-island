@@ -1,0 +1,146 @@
+{
+  "range": {
+    "from": "2026-11-21",
+    "to": "2026-12-20",
+    "tz_offset": 480,
+    "days": 30
+  },
+  "generated_at": "2026-12-20T13:36:00Z",
+  "cache_age_seconds": 0,
+  "truncated": false,
+  "scanned": 0,
+  "outcomes": {
+    "finished": 0,
+    "abandoned": 0,
+    "playing": 0
+  },
+  "duration": {
+    "buckets": [
+      {
+        "label": "<10m",
+        "from_minutes": 0,
+        "to_minutes": 10,
+        "count": 0
+      },
+      {
+        "label": "10–20m",
+        "from_minutes": 10,
+        "to_minutes": 20,
+        "count": 0
+      },
+      {
+        "label": "20–30m",
+        "from_minutes": 20,
+        "to_minutes": 30,
+        "count": 0
+      },
+      {
+        "label": "30–45m",
+        "from_minutes": 30,
+        "to_minutes": 45,
+        "count": 0
+      },
+      {
+        "label": "45–60m",
+        "from_minutes": 45,
+        "to_minutes": 60,
+        "count": 0
+      },
+      {
+        "label": "60–90m",
+        "from_minutes": 60,
+        "to_minutes": 90,
+        "count": 0
+      },
+      {
+        "label": "90m+",
+        "from_minutes": 90,
+        "to_minutes": null,
+        "count": 0
+      }
+    ],
+    "median_seconds": null,
+    "p90_seconds": null,
+    "mean_seconds": null
+  },
+  "rounds": {
+    "buckets": [
+      {
+        "label": "1–10",
+        "from": 1,
+        "to": 10,
+        "count": 0
+      },
+      {
+        "label": "11–20",
+        "from": 11,
+        "to": 20,
+        "count": 0
+      },
+      {
+        "label": "21–30",
+        "from": 21,
+        "to": 30,
+        "count": 0
+      },
+      {
+        "label": "31–40",
+        "from": 31,
+        "to": 40,
+        "count": 0
+      },
+      {
+        "label": "41–60",
+        "from": 41,
+        "to": 60,
+        "count": 0
+      },
+      {
+        "label": "61–100",
+        "from": 61,
+        "to": 100,
+        "count": 0
+      }
+    ],
+    "median": null,
+    "mean": null
+  },
+  "end_reasons": {
+    "victory": 0,
+    "round_cap": 0
+  },
+  "table_size": [
+    {
+      "players": 3,
+      "count": 0
+    },
+    {
+      "players": 4,
+      "count": 0
+    }
+  ],
+  "humans_per_game": [
+    {
+      "humans": 1,
+      "count": 0
+    },
+    {
+      "humans": 2,
+      "count": 0
+    },
+    {
+      "humans": 3,
+      "count": 0
+    },
+    {
+      "humans": 4,
+      "count": 0
+    }
+  ],
+  "max_rounds_setting": [],
+  "leavers": {
+    "human_seats": 0,
+    "left_game": 0,
+    "rate": 0
+  }
+}

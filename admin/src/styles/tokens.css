@@ -1,0 +1,181 @@
+/* Night Harbour design tokens (docs/ADMIN-DESIGN.md §11.1–§11.4). The only file with raw colour values. */
+@font-face {
+  font-family: "Cinzel";
+  src: url("/fonts/Cinzel-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --abyss: #05101a;
+  --abyss-top: #08192a;
+  --deep: #0a1a26;
+  --deep-2: #071521;
+  --tide: #0e2433;
+  --reef: #143247;
+  --shoal: #1c4560;
+  --glass: rgba(20, 50, 71, 0.55);
+  --glass-strong: rgba(16, 40, 56, 0.78);
+  --topbar: rgba(10, 26, 38, 0.72);
+  --backdrop: rgba(3, 9, 14, 0.6);
+  --line: rgba(214, 236, 246, 0.08);
+  --line-strong: rgba(214, 236, 246, 0.16);
+  --line-gold: rgba(232, 196, 106, 0.28);
+
+  /* Text */
+  --parchment: #f6ecd2;
+  --parchment-2: #c9c2ae;
+  --mist: #8fa3ac;
+  --ink: #2a1c08;
+
+  /* Accents */
+  --gold: #e8c46a;
+  --gold-bright: #f3d78b;
+  --gold-deep: #b8913a;
+  --gold-btn-bottom: #e0b65a;
+  --sea: #0e5a78;
+  --sea-line: #3c8fae;
+  --lagoon: #2fb3c9;
+  --foam: #9fe7ec;
+  --wood: #7a4a2a;
+  --wood-deep: #3b2314;
+  --violet: #c98be0;
+
+  /* Semantic */
+  --ok: #5fcb8b;
+  --warn: #f0a84a;
+  --danger: #e5675a;
+  --info: #6db7ea;
+
+  /* Resources, seats */
+  --res-brick: #c8553d;
+  --res-lumber: #4e8a3e;
+  --res-wool: #a8d672;
+  --res-grain: #e8c46a;
+  --res-ore: #8c9bab;
+  --seat-0: #d9473b;
+  --seat-1: #3b6fd8;
+  --seat-2: #ede6d6;
+  --seat-3: #8e5bd6;
+
+  /* Light, glow */
+  --sun-glow: rgba(243, 215, 139, 0.16);
+  --sun-glow-strong: rgba(243, 215, 139, 0.22);
+  --sea-glow: rgba(47, 179, 201, 0.14);
+  --spot: rgba(243, 215, 139, 0.08);
+  --highlight: rgba(255, 255, 255, 0.05);
+  --shimmer: rgba(255, 255, 255, 0.05);
+  --selection: rgba(232, 196, 106, 0.3);
+  --hero-border: linear-gradient(
+    135deg,
+    rgba(243, 215, 139, 0.55),
+    rgba(47, 179, 201, 0.25) 50%,
+    rgba(243, 215, 139, 0.1)
+  );
+  --hero-sun: radial-gradient(240px at 100% 0, rgba(243, 215, 139, 0.18), transparent);
+  --hexgrid: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='97'%3E%3Cpath d='M28 0L56 16.17V48.5L28 64.67L0 48.5V16.17ZM28 64.67V97' fill='none' stroke='rgba(214,236,246,0.035)'/%3E%3C/svg%3E");
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
+
+  /* Type */
+  --font-display: "Cinzel", Georgia, serif;
+  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans SC", "PingFang SC", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --t-xs: 500 12px/16px var(--font-ui);
+  --t-sm: 400 13px/18px var(--font-ui);
+  --t-base: 400 14px/20px var(--font-ui);
+  --t-md: 500 16px/24px var(--font-ui);
+  --t-lg: 600 20px/28px var(--font-ui);
+  --t-xl: 600 24px/32px var(--font-ui);
+  --t-2xl: 700 32px/36px var(--font-ui);
+  --t-3xl: 700 44px/48px var(--font-ui);
+  --t-display: 700 28px/34px var(--font-display);
+
+  /* Spacing */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-8: 32px;
+  --s-10: 40px;
+  --s-14: 56px;
+  --gutter: 32px;
+
+  /* Radii */
+  --r-xs: 6px;
+  --r-sm: 10px;
+  --r-md: 16px;
+  --r-lg: 22px;
+  --r-pill: 999px;
+
+  /* Shadows */
+  --shadow-1:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 24px -12px rgba(0, 0, 0, 0.55);
+  --shadow-2: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 24px 48px -20px rgba(0, 0, 0, 0.7);
+  --shadow-3: 0 40px 80px -24px rgba(0, 0, 0, 0.8), 0 0 0 1px var(--line-strong);
+  --glow-gold: 0 0 0 1px rgba(232, 196, 106, 0.35), 0 10px 40px -12px rgba(232, 196, 106, 0.35);
+  --glow-lagoon: 0 0 0 1px rgba(47, 179, 201, 0.35), 0 10px 32px -12px rgba(47, 179, 201, 0.35);
+  --glow-bar: drop-shadow(0 0 8px rgba(232, 196, 106, 0.45));
+  --inset-gold: inset 2px 0 0 var(--gold);
+
+  /* Blur */
+  --blur-card: 16px;
+  --blur-overlay: 24px;
+
+  /* Motion */
+  --d-instant: 80ms;
+  --d-fast: 140ms;
+  --d-base: 220ms;
+  --d-enter: 360ms;
+  --d-chart: 600ms;
+  --d-count: 900ms;
+  --e-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --e-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --e-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --e-in: cubic-bezier(0.4, 0, 1, 1);
+
+  /* Layers */
+  --z-header: 10;
+  --z-sidebar: 20;
+  --z-drawer: 40;
+  --z-modal: 50;
+  --z-palette: 60;
+  --z-toast: 70;
+  --z-tooltip: 80;
+
+  /* Layout */
+  --sidebar-w: 248px;
+  --rail-w: 72px;
+  --topbar-h: 64px;
+}
+
+/* Reduced transparency, or no backdrop-filter: solid surfaces, no blur, no grain (§11.4). */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass: var(--tide);
+    --glass-strong: var(--tide);
+    --topbar: var(--deep);
+    --blur-card: 0px;
+    --blur-overlay: 0px;
+    --grain: none;
+  }
+}
+@supports not (backdrop-filter: blur(1px)) {
+  :root {
+    --glass: var(--tide);
+    --glass-strong: var(--tide);
+    --topbar: var(--deep);
+    --grain: none;
+  }
+}
+
+@media (max-width: 1279px) {
+  :root {
+    --gutter: 20px;
+  }
+}
