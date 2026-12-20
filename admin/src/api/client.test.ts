@@ -81,7 +81,8 @@ describe("F-03 client errors", () => {
 
   it("the shell's expire clears the token and lands on login with the expired flag", async () => {
     sessionStorage.clear();
-    saveLogin(FX.session());
+    // The fixture's absolute expiry is a fixed timestamp; move it into the future so the test is clock-independent.
+    saveLogin({ ...FX.session(), expires_at: new Date(Date.now() + 3_600_000).toISOString() });
     expect(sessionStorage.getItem(TOKEN_KEY)).not.toBeNull();
     const stub: PageModule = () => () => undefined;
     const pages = Object.fromEntries(
