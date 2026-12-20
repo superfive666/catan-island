@@ -7,6 +7,7 @@ import { safeNext } from "../app/router.ts";
 import { saveLogin } from "../app/session.ts";
 import { logo } from "../app/shell.ts";
 import { h, reducedMotion } from "../ui/dom.ts";
+import { beam } from "../ui/fx/fx.ts";
 import { icon } from "../ui/icons.ts";
 import { S } from "../ui/strings.ts";
 import { button, setBusy } from "../ui/components/basics.ts";
@@ -63,12 +64,14 @@ export const mountLogin: PageModule = (el, ctx) => {
       return;
     }
     setBusy(submit, true);
+    beam(cardEl, true);
     try {
       const sess = await ctx.api.login(pw);
       input.value = "";
       saveLogin(sess);
       ctx.go(safeNext(ctx.route.query.next));
     } catch (e) {
+      beam(cardEl, false);
       setBusy(submit, false);
       err.textContent = messageFor(e);
       if (e instanceof ApiError && e.status === 401 && !reducedMotion()) {

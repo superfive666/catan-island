@@ -1313,9 +1313,7 @@ input[type="date"].input {
   right: var(--s-6);
   bottom: var(--s-6);
   z-index: var(--z-toast);
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-2);
+  display: grid;
   width: 380px;
   max-width: calc(100vw - 32px);
   pointer-events: none;
@@ -1343,7 +1341,7 @@ input[type="date"].input {
   width: 3px;
   background: var(--c);
 }
-.toast.leaving {
+.toast.fading {
   animation: fade-out 160ms var(--e-in) both;
 }
 .t-ok.toast {

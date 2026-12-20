@@ -4,6 +4,7 @@
 import type { Api } from "../../api/endpoints.ts";
 import type { AdminUserSummary } from "../../api/types.ts";
 import { type Disposer, h, replace } from "../dom.ts";
+import { islandOpen } from "../fx/fx.ts";
 import { type IconName, icon } from "../icons.ts";
 import { S } from "../strings.ts";
 import { avatar } from "./basics.ts";
@@ -240,6 +241,8 @@ export function openPalette(deps: PaletteDeps, onClosed: () => void): () => void
   });
   document.body.append(backdrop);
   render();
+  // 动态岛变形: the panel grows out of the topbar search pill (also for ⌘K, so it always reads as "search opened").
+  islandOpen(panel, document.querySelector(".search-btn"));
   input.focus();
   return close;
 }

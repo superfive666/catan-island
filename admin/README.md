@@ -29,7 +29,7 @@ The mock is a dev-server middleware (`scripts/mock-api.ts`). It never reaches a 
   `setAttribute("style"`, or names an external URL other than the SVG namespace;
 - any CSS uses an external `url()` or `@import`;
 - any file contains the official game's name;
-- `fonts/OFL.txt` is missing, JS is over 180 KB or CSS is over 60 KB (raw).
+- `fonts/OFL.txt` is missing, JS is over 180 KB or CSS is over 68 KB (raw).
 
 In code this means: build DOM with `h()`/`s()` from `src/ui/dom.ts` (`createElement` + `textContent`), set dynamic
 styles only through `setVars()` (`style.setProperty`), and colour charts with `c-<key>` classes, never inline colours.

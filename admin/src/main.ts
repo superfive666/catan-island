@@ -5,6 +5,7 @@ import "./styles/layout.css";
 import "./styles/components.css";
 import "./styles/charts.css";
 import "./styles/pages.css";
+import "./styles/fx.css";
 import "./styles/motion.css";
 import { createClient } from "./api/client.ts";
 import { createApi } from "./api/endpoints.ts";
@@ -23,6 +24,7 @@ import { mountRooms } from "./pages/rooms.ts";
 import { mountSystem } from "./pages/system.ts";
 import { mountUserDetail } from "./pages/user-detail.ts";
 import { mountUsers } from "./pages/users.ts";
+import { installFx } from "./ui/fx/fx.ts";
 
 export const PAGES: Record<RouteName, PageModule> = {
   login: mountLogin,
@@ -64,6 +66,7 @@ function boot(): void {
   host.classList.remove("boot");
   host.removeAttribute("aria-busy");
   shell.start();
+  installFx();
 }
 
 boot();

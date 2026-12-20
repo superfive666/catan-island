@@ -1,7 +1,8 @@
 // Modal (docs/ADMIN-DESIGN.md §11.5): 480 px strong glass, focus trapped, Esc closes, focus restored on close.
 // `actionModal` is the moderation flavour: effects preview, reason textarea with counter, Confirm gated on validity.
 import { ApiError } from "../../api/client.ts";
-import { type Child, h } from "../dom.ts";
+import { type Child, h, reducedMotion } from "../dom.ts";
+import { beam, dissolve, recentPointer, revealFrom } from "../fx/fx.ts";
 import { type IconName, icon } from "../icons.ts";
 import { S } from "../strings.ts";
 import { type ButtonVariant, button, setBusy } from "./basics.ts";
@@ -20,7 +21,8 @@ export function validReason(text: string, optional = false): boolean {
 
 export interface ModalHandle {
   el: HTMLElement;
-  close(): void;
+  /** "dissolve" (粒子消散) is for a consummated action; Esc, Cancel and the backdrop use the plain fade. */
+  close(how?: "fade" | "dissolve"): void;
 }
 
 let seq = 0;
@@ -85,14 +87,23 @@ export function openModal(o: {
     }
   }
 
-  function close(): void {
-    if (closed) return;
-    closed = true;
-    document.removeEventListener("keydown", onKey, true);
+  function fadeOut(): void {
     backdrop.classList.add("closing");
     const done = (): void => backdrop.remove();
     if (typeof requestAnimationFrame === "function") setTimeout(done, 150);
     else done();
+  }
+
+  function close(how: "fade" | "dissolve" = "fade"): void {
+    if (closed) return;
+    closed = true;
+    document.removeEventListener("keydown", onKey, true);
+    if (how === "dissolve") {
+      // Sample the dialog first (hit-testing needs it interactive), then let clicks fall through at once.
+      const run = dissolve(dialog, reducedMotion());
+      backdrop.classList.add("dissolving");
+      void run.then((ran) => (ran ? backdrop.remove() : fadeOut()));
+    } else fadeOut();
     o.onClose?.();
     opener?.focus?.();
   }
@@ -102,6 +113,8 @@ export function openModal(o: {
   });
   document.addEventListener("keydown", onKey, true);
   document.body.append(backdrop);
+  // 径向主题切换, adapted: the dimmed focus layer spreads as a circle from the press that opened it.
+  revealFrom(backdrop, recentPointer());
   const firstField =
     dialog.querySelector<HTMLElement>("textarea, input, select") ??
     dialog.querySelector<HTMLElement>(".modal-foot button");
@@ -176,11 +189,13 @@ export function actionModal(o: ActionModalOptions): ModalHandle {
   confirm.addEventListener("click", async () => {
     if (confirm.disabled) return;
     setBusy(confirm, true);
+    beam(handle.el, true);
     err.hidden = true;
     try {
       await o.onConfirm(reason.trim());
-      handle.close();
+      handle.close("dissolve");
     } catch (e) {
+      beam(handle.el, false);
       setBusy(confirm, false);
       sync();
       err.textContent = e instanceof ApiError || e instanceof Error ? e.message : S.states.errorTitle;

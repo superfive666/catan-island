@@ -66,7 +66,7 @@ describe("F-20 budgets", () => {
     expect(verifyDist(dist).join("\n")).toContain("JS budget");
   });
 
-  it("CSS over 60 KB fails", () => {
+  it("CSS over 68 KB fails", () => {
     const dist = seed();
     appendFileSync(join(dist, "assets/index.css"), `/*${"x".repeat(CSS_BUDGET)}*/`);
     expect(verifyDist(dist).join("\n")).toContain("CSS budget");
@@ -74,6 +74,6 @@ describe("F-20 budgets", () => {
 
   it("budgets are the design's numbers", () => {
     expect(JS_BUDGET).toBe(180 * 1024);
-    expect(CSS_BUDGET).toBe(60 * 1024);
+    expect(CSS_BUDGET).toBe(68 * 1024);
   });
 });

@@ -6,7 +6,8 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const JS_BUDGET = 180 * 1024;
-export const CSS_BUDGET = 60 * 1024;
+// 60 → 68 KB for the motion pass (docs/ADMIN-DESIGN.md §18 M-2).
+export const CSS_BUDGET = 68 * 1024;
 
 const SINKS = ["innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function"];
 

@@ -1,6 +1,7 @@
 // Form controls (docs/ADMIN-DESIGN.md §11.5): search input with ⌘K hint, select, segmented control with a sliding
 // thumb, and text tabs with a sliding gold underline.
 import { h, setVars } from "../dom.ts";
+import { ensureGoo, liquidDrop, liquidStretch } from "../fx/fx.ts";
 import { icon } from "../icons.ts";
 
 /** Search input with a ⌕ icon; `kbd` adds the ⌘K hint chip. */
@@ -74,7 +75,10 @@ export function segmented(o: {
   options: Array<{ value: string; label: string }>;
   onChange: (v: string) => void;
 }): Segmented {
-  const thumb = h("span", { class: "seg-thumb", "aria-hidden": "true" });
+  ensureGoo();
+  const thumb = h("span", { class: "seg-thumb" });
+  const goo = h("span", { class: "seg-goo", "aria-hidden": "true" }, thumb);
+  let placed: { x: number; w: number } | null = null;
   const buttons = o.options.map((op) =>
     h(
       "button",
@@ -87,11 +91,15 @@ export function segmented(o: {
       op.label,
     ),
   );
-  const el = h("div", { class: "segmented", role: "group", "aria-label": o.label }, thumb, buttons);
+  const el = h("div", { class: "segmented", role: "group", "aria-label": o.label }, goo, buttons);
   function place(): void {
     const on = buttons.find((b) => b.classList.contains("on"));
     if (!on) return;
-    setVars(thumb, { "--x": `${on.offsetLeft}px`, "--w": `${on.offsetWidth}px` });
+    const next = { x: on.offsetLeft, w: on.offsetWidth };
+    // 液态融合: a droplet stays at the old slot and pinches off as the thumb springs away (user changes only).
+    if (placed && next.w > 0 && placed.x !== next.x) liquidDrop(goo, placed);
+    if (next.w > 0) placed = next;
+    setVars(thumb, { "--x": `${next.x}px`, "--w": `${next.w}px` });
     el.classList.toggle("ready", on.offsetWidth > 0);
   }
   function set(v: string): void {
@@ -106,6 +114,9 @@ export function segmented(o: {
   requestAnimationFrame(place);
   return { el, set };
 }
+
+/** Last underline position per tab set (keyed by label), so a re-mounted tab bar can flow from the old tab. */
+const lastBar = new Map<string, { x: number; w: number }>();
 
 /** Text tabs (links) with a sliding 2 px gold underline. */
 export function tabs(o: {
@@ -128,7 +139,14 @@ export function tabs(o: {
   const el = h("nav", { class: "tabs", "aria-label": o.label }, links, bar);
   const place = (): void => {
     const on = links.find((l) => l.classList.contains("on"));
-    if (on) setVars(bar, { "--x": `${on.offsetLeft}px`, "--w": `${on.offsetWidth}px` });
+    if (on && on.offsetWidth > 0) {
+      const next = { x: on.offsetLeft, w: on.offsetWidth };
+      const prev = lastBar.get(o.label);
+      lastBar.set(o.label, next);
+      setVars(bar, { "--x": `${next.x}px`, "--w": `${next.w}px` });
+      // 液态融合: tab routes re-mount the page, so stretch from where this tab set's bar was last drawn.
+      if (prev && prev.x !== next.x) liquidStretch(bar, prev, next);
+    }
     el.classList.toggle("ready", Boolean(on && on.offsetWidth > 0));
   };
   requestAnimationFrame(place);

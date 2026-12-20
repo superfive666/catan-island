@@ -1,0 +1,256 @@
+/* Interaction effects (docs/ADMIN-DESIGN.md §11.4, §18 M-1). Each runs on a user action, never on a poll. Only
+   transform, scale, opacity and clip-path animate; reduced motion and reduced transparency switch them off below. */
+
+.fx-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+.fx-canvas {
+  position: fixed;
+  z-index: calc(var(--z-toast) + 5);
+  pointer-events: none;
+}
+
+/* ── 深色模式指尖扩散 · fingertip ripple ─────────────────── */
+.btn,
+.seg-btn,
+.tab,
+.search-btn,
+.palette-item,
+.toast-x,
+.legend-chip {
+  position: relative;
+}
+.ripple-host {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.ripple {
+  position: absolute;
+  left: var(--rx);
+  top: var(--ry);
+  width: var(--rd);
+  height: var(--rd);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    var(--ripple),
+    color-mix(in srgb, var(--ripple) 35%, transparent) 45%,
+    transparent 70%
+  );
+  transform: translate(-50%, -50%) scale(0);
+  animation: ripple 560ms var(--e-out) forwards;
+}
+.btn-primary {
+  --ripple: rgba(255, 250, 232, 0.6);
+}
+.btn-danger {
+  --ripple: color-mix(in srgb, var(--danger) 45%, transparent);
+}
+@keyframes ripple {
+  60% {
+    opacity: 1;
+  }
+  to {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0;
+  }
+}
+
+/* ── 液态融合 · liquid segmented thumb and tab underline ── */
+.seg-goo {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  filter: url(#hm-goo) drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45));
+}
+.seg-goo .seg-thumb {
+  z-index: auto;
+  box-shadow: none;
+  transition:
+    transform var(--spring-soft-ms) var(--spring-soft),
+    width var(--spring-soft-ms) var(--spring-soft);
+}
+.seg-drop {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  width: var(--w);
+  transform: translateX(var(--x));
+  border-radius: var(--r-pill);
+  background: var(--shoal);
+}
+.tab-bar {
+  right: 0;
+  bottom: -6px;
+  width: auto;
+  height: 12px;
+  transform: none;
+  border-radius: 0;
+  box-shadow: none;
+  background:
+    linear-gradient(var(--gold-bright), var(--gold-bright)) center / 100% 2px no-repeat,
+    linear-gradient(180deg, transparent, rgba(232, 196, 106, 0.3) 50%, transparent);
+  /* No CSS transition: a tab change re-mounts the bar, and fx.liquidStretch animates from the last drawn tab. */
+  clip-path: inset(0 calc(100% - var(--x, 0px) - var(--w, 0px)) 0 var(--x, 0px) round 6px);
+  transition: none;
+}
+
+/* ── 动态岛变形 · palette grows out of the search pill ────── */
+.palette.island {
+  animation: none;
+}
+.palette.island > * {
+  animation: fade-in 220ms var(--e-out) 140ms backwards;
+}
+
+/* ── 空间折叠 · audit details unfold crease by crease ─────── */
+.tl-detail.unfolding .kv {
+  perspective: 540px;
+}
+.tl-detail.unfolding .kv-row {
+  position: relative;
+  transform-origin: 50% 0;
+  animation: fold-a var(--spring-soft-ms) var(--spring-soft) calc(var(--i, 0) * 55ms) backwards;
+}
+.tl-detail.unfolding .kv-row:nth-child(even) {
+  transform-origin: 50% 100%;
+  animation-name: fold-b;
+}
+.tl-detail.unfolding .kv-row::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.5), transparent 70%);
+  opacity: 0;
+  animation: crease 480ms var(--e-out) calc(var(--i, 0) * 55ms) backwards;
+}
+@keyframes fold-a {
+  from {
+    transform: rotateX(-86deg);
+    opacity: 0.3;
+  }
+}
+@keyframes fold-b {
+  from {
+    transform: rotateX(86deg);
+    opacity: 0.3;
+  }
+}
+@keyframes crease {
+  from {
+    opacity: 1;
+  }
+}
+
+/* ── 流光边框 · two beams chase round the border ─────────── */
+@property --beam {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+.beam {
+  position: relative;
+}
+.beam::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  padding: 1.5px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: conic-gradient(
+    from var(--beam),
+    transparent 0deg 20deg,
+    color-mix(in srgb, var(--lagoon) 30%, transparent) 50deg,
+    var(--lagoon) 80deg,
+    #c9f6ff 88deg,
+    transparent 90deg 200deg,
+    color-mix(in srgb, var(--gold) 30%, transparent) 230deg,
+    var(--gold) 260deg,
+    #fff4cc 268deg,
+    transparent 270deg
+  );
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--lagoon) 60%, transparent));
+  animation:
+    beam-spin 2.37s linear infinite,
+    fade-in 240ms var(--e-out);
+}
+.beam-out::after {
+  opacity: 0;
+  transition: opacity 300ms var(--e-in);
+}
+@keyframes beam-spin {
+  to {
+    --beam: 360deg;
+  }
+}
+
+/* ── 层叠卡片 · toasts as a deck ──────────────────────────── */
+.toast {
+  grid-area: 1 / 1;
+  align-self: end;
+  transform-origin: 50% 100%;
+  transform: translateY(var(--stack-y, 0)) scale(var(--stack-scale, 1));
+  transition: transform var(--spring-soft-ms) var(--spring-soft);
+}
+.toast > * {
+  transition: opacity var(--d-fast) var(--e-out);
+}
+.toast:not([data-depth="0"]) > * {
+  opacity: 0;
+}
+.toasts:hover .toast,
+.toasts:focus-within .toast {
+  transform: translateY(var(--stack-open, 0));
+}
+.toasts:hover .toast > *,
+.toasts:focus-within .toast > * {
+  opacity: 1;
+}
+.toast.dissolving,
+.modal-backdrop.dissolving {
+  pointer-events: none;
+}
+.modal-backdrop.dissolving {
+  background: transparent;
+  transition: background var(--d-enter) var(--e-out);
+}
+
+/* ── Accessibility ───────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .ripple-host,
+  .seg-drop,
+  .fx-canvas {
+    display: none;
+  }
+  .beam::after {
+    animation: none;
+    background: linear-gradient(135deg, var(--lagoon), var(--gold));
+    opacity: 0.6;
+  }
+  .tl-detail.unfolding .kv-row,
+  .tl-detail.unfolding .kv-row::after {
+    animation: none;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .ripple-host {
+    display: none;
+  }
+  .beam::after {
+    filter: none;
+  }
+}

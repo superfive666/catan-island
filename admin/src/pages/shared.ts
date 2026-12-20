@@ -3,7 +3,8 @@ import { isAbort } from "../ui/components/states.ts";
 import type { AdminAuditEntry, AdminGameSummary, AdminGameWinner, Actor } from "../api/types.ts";
 import type { ColorKey } from "../charts/core.ts";
 import { ACTOR_COLORS } from "../charts/core.ts";
-import { type Child, h } from "../ui/dom.ts";
+import { type Child, h, setVars } from "../ui/dom.ts";
+import { unfold } from "../ui/fx/fx.ts";
 import { compact, dateTime, duration, int, relative } from "../ui/format.ts";
 import { type IconName, icon } from "../ui/icons.ts";
 import { S } from "../ui/strings.ts";
@@ -95,6 +96,10 @@ function detailRows(e: AdminAuditEntry): Array<[string, string]> {
   return Object.entries(e.detail ?? {}).map(([k, v]) => [k.replace(/_/g, " "), v === null ? "—" : String(v)]);
 }
 
+function onToggle(d: HTMLDetailsElement): void {
+  if (d.open) unfold(d);
+}
+
 /** Vertical audit timeline. `expandable` adds a details toggle per entry. */
 export function auditTimeline(entries: AdminAuditEntry[], expandable = true): HTMLElement {
   return h(
@@ -129,12 +134,17 @@ export function auditTimeline(entries: AdminAuditEntry[], expandable = true): HT
           expandable && rows.length
             ? h(
                 "details",
-                { class: "tl-detail" },
+                // 空间折叠: opening unfolds the detail rows along their creases.
+                { class: "tl-detail", ontoggle: (ev: Event) => onToggle(ev.currentTarget as HTMLDetailsElement) },
                 h("summary", null, S.audit.details),
                 h(
                   "dl",
                   { class: "kv kv-tight" },
-                  rows.map(([k, v]) => h("div", { class: "kv-row" }, h("dt", null, k), h("dd", null, v))),
+                  rows.map(([k, v], i) => {
+                    const row = h("div", { class: "kv-row" }, h("dt", null, k), h("dd", null, v));
+                    setVars(row, { "--i": Math.min(i, 8) });
+                    return row;
+                  }),
                 ),
               )
             : rows.length
