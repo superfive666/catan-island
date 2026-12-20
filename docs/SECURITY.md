@@ -17,6 +17,14 @@ no cookies); the threats specific to this game are hidden hands, the development
 | Availability | Oversized bodies, WS floods, room-number exhaustion, write loops, stalled turns | Body/WS read limits; per-IP login limit; per-user write/action limits (`429 rate_limited`); idle-room reaper; one active room per user; turn hard cap and bot watchdog (ARCHITECTURE §6) |
 | Secrets | Leaked keystore, OIDC config, DB DSN, DB backups (deck orders of running games) | Env/secret mounts only, gitignored, never logged; backups handled like the live DB |
 | Dev mode | Dev login reachable in production | Route only registered when `ENV=development` ∧ `AUTH_DEV_LOGIN=true`; startup refuses it in production |
+| Admin access (S-01, S-04) | Harbourmaster reachable through the ingress or from the network | Separate listener (`CATAN_ADMIN_ADDR`, off by default); Caddy/Ingress proxy only `app:8080`; the public mux 404s `/api/admin/*`; TCP-peer CIDR allowlist (default loopback, `/0` refused, no XFF) |
+| Admin credential (S-02, S-03) | Admin on without a credential, weak credential in production, brute force | Startup refuses an admin address without a credential, plaintext outside development, bcrypt cost < 12 in production; per-IP 5/min; global lockout 20 failures/15 min; constant-time compare |
+| Admin ↔ player (S-05) | A player token used as admin, or an admin token as a player | Separate in-memory admin session store; player tokens 401 on the admin listener; no admin route exists on the public listener; dev users are never admins |
+| Admin session (S-06, S-08, S-09) | Token in URLs/logs, XSS, CSRF | Bearer header only (no `?token=`, no cookies), only the SHA-256 kept; route patterns in logs; CSP `'self'` without inline/eval and `textContent`-only rendering; Origin check on writes |
+| Admin queries (S-07, S-11) | SQL injection; heavy or unbounded reports | Parameterized SQL, whitelisted sort keys and directions; bounded params (limit ≤ 100, offset ≤ 10 000, ≤ 366 days, `q` ≤ 40 runes), 16 KiB bodies; read-only handle, 2 conns, 5 s timeout, row caps, 60 s cache |
+| Hidden information (S-10) | The operator (also a player) peeking at live hands or the deck | Admin never reads `init_json`; narrow public structs from `state_json`; full VP only at `game_over`; contract schema guard |
+| Moderation (S-12, S-14) | A banned user keeping access; silent moderation | Ban revokes every session, closes the socket and leaves the room (player semantics); banned users' sessions never resolve and logins get 403; one `admin_audit` row per action, append-only |
+| Admin secrets (S-13, S-15) | Hash/password/DSN in `/system`, errors or logs; weak tokens | Redacted effective config (booleans only); fixed error messages; admin tokens from `crypto/rand` via `auth.NewToken` |
 
 Out of scope for v1: anti-cheat beyond server authority (e.g. collusion between friends at one table), multi-region,
 account deletion UI (manual DB op).
@@ -24,7 +32,9 @@ account deletion UI (manual DB op).
 ## 2. Trust boundaries
 
 Untrusted: everything from clients (body, path, query, headers except the verified bearer token), WebSocket peers,
-the APK on a user's device. Trusted: the server process, its DB, Google's JWKS fetched over TLS.
+the APK on a user's device. Trusted: the server process, its DB, Google's JWKS fetched over TLS. The admin listener
+is a separate boundary: only TCP peers inside `CATAN_ADMIN_ALLOWED_CIDRS` reach it, and only a valid admin session
+(never a player session) passes `requireAdmin`.
 
 ## 3. Review checklist (enforce on every PR; reviewers tick each applicable line)
 
@@ -90,6 +100,17 @@ the APK on a user's device. Trusted: the server process, its DB, Google's JWKS f
 - [ ] Error responses use stable codes; no stack traces, SQL or internal ids of other users.
 - [ ] Landing page renders no user content (`textContent` only); Android renders nicknames as plain text only.
 - [ ] Container runs as non-root, read-only root FS, only `/data` writable.
+
+**Admin (Harbourmaster; docs/ADMIN-DESIGN.md §4, §12.6)**
+- [ ] Admin routes exist only on the admin listener; nothing under `/api/admin/` is registered on the public mux.
+- [ ] Every admin route except `POST /session` goes through `requireAdmin`; the token comes from
+      `Authorization: Bearer` only; 401 for missing, unknown, expired or idle tokens.
+- [ ] Config stays fail-closed: no `CATAN_ADMIN_ADDR` ⇒ nothing bound; address without credential, plaintext in
+      production, cost < 12 in production, `/0` CIDR ⇒ startup error that never echoes the value.
+- [ ] Every moderation write writes exactly one `admin_audit` row; there is no API to edit or delete audit rows.
+- [ ] Admin responses never carry `google_sub`, session or password hashes, room passwords (`has_password` only),
+      hands, dev cards, `init_json` or `state_json`.
+- [ ] Admin SQL: parameters only, sort/order from whitelists; every query/list param bounded.
 
 ## 4. Reporting
 

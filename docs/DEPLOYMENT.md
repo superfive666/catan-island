@@ -42,6 +42,14 @@ The database is **SQLite** by default (a file next to the server, zero config) o
 | `CATAN_APK_PATH` | *(empty)* | path to `catan-island.apk`; metadata read from `<path>.json`; empty = download 404 |
 | `CATAN_LOG_LEVEL` | `info` | JSON logs to stdout: `debug`, `info`, `warn`, `error` |
 | `CATAN_TRUSTED_PROXIES` | *(empty)* | comma list of CIDRs whose `X-Forwarded-For` is believed (§1.1); `/0` is rejected |
+| `CATAN_ADMIN_ADDR` | *(empty)* | Harbourmaster admin listener (`host:port`/`:port`, §8). Empty = admin **off**: nothing bound, nothing reachable. Must differ from the `CATAN_HTTP_ADDR` port |
+| `CATAN_ADMIN_PASSWORD_HASH` | *(empty)* | operator bcrypt hash (`catan-server -admin-hash`); cost ≥ 12 in production; never echoed. Prefer `_FILE` |
+| `CATAN_ADMIN_PASSWORD_HASH_FILE` | *(empty)* | file holding the hash (secret mount); mutually exclusive with the variable |
+| `CATAN_ADMIN_PASSWORD` | *(empty)* | plaintext, **development only** (≥ 12 chars): startup error with `CATAN_ENV=production`; exclusive with the hash |
+| `CATAN_ADMIN_ALLOWED_CIDRS` | `127.0.0.0/8,::1/128` | TCP peers allowed on the admin listener (`X-Forwarded-For` is never read there); `/0` rejected |
+| `CATAN_ADMIN_SESSION_TTL` | `8h` | admin session absolute lifetime, 15m–24h |
+| `CATAN_ADMIN_IDLE_TIMEOUT` | `30m` | admin session idle timeout, 5m–4h, ≤ the TTL |
+| `CATAN_ADMIN_WEB_DIR` | *(empty)* | built admin SPA (`dist/admin`; `/app/admin` in the image); empty = API only |
 
 Invalid or contradictory values fail startup with every problem listed at once; secret values are never echoed.
 
@@ -66,7 +74,7 @@ right-most `X-Forwarded-For` entry that is not itself a trusted proxy. Leave it 
 ## 2. Build artifacts
 
 ```sh
-make dist   # dist/catan-server, dist/web/, dist/apk/catan-island.apk (+ .json, if the Android SDK is present)
+make dist   # dist/catan-server, dist/web/, dist/admin/, dist/apk/catan-island.apk (+ .json, if the Android SDK is present)
 ```
 
 ## 3. Modes
@@ -78,7 +86,7 @@ CATAN_DB_PATH=/var/lib/catan-island/catan-island.db CATAN_WEB_DIR=./dist/web \
 CATAN_APK_PATH=./dist/apk/catan-island.apk CATAN_OIDC_CLIENT_IDS=<web-client-id> ./dist/catan-server
 ```
 PostgreSQL: add `CATAN_DB_DRIVER=postgres CATAN_DB_DSN_FILE=/etc/catan-island/db-dsn`. Local dev with fake logins:
-`make dev`.
+`make dev` (also starts the admin on `127.0.0.1:8081`, password `harbourmaster-dev`, §8).
 
 ### Docker Compose
 
@@ -104,7 +112,7 @@ printf '%s' "$pw" > secrets/pg_password
 printf 'postgres://catan:%s@postgres:5432/catan?sslmode=disable' "$pw" > secrets/db_dsn
 chmod 644 secrets/pg_password secrets/db_dsn && unset pw
 ```
-Image: multi-stage `deploy/docker/Dockerfile` (node → web, golang → static binary, distroless `nonroot`),
+Image: multi-stage `deploy/docker/Dockerfile` (node → web and admin SPA, golang → static binary, distroless `nonroot`),
 healthcheck via `catan-server -healthcheck`. Behind a TLS-intercepting proxy, pass its CA to the build only:
 `docker build --secret id=extra_ca,src=<ca.pem> -f deploy/docker/Dockerfile -t catan-server:local .`.
 
@@ -316,3 +324,37 @@ docker compose up -d --wait
 - A restart drops live WebSockets (clients reconnect), and in-progress games resume from the database (crash
   recovery). Deploy between games when possible.
 - Never `docker compose down -v` on the production host: `-v` deletes the database and certificate volumes.
+
+## 8. Harbourmaster (admin console)
+
+A private operator console (dashboard, analytics, moderation, live tables, audit, system) on a **second listener**
+(design: [ADMIN-DESIGN.md](ADMIN-DESIGN.md); verification: [ADMIN-VERIFICATION.md](ADMIN-VERIFICATION.md)). It is
+**off** in every shipped manifest. Turning it on takes three deliberate steps: an address, a credential, and a way to
+reach the port. Caddy and the Ingress proxy only the public port (`app:8080`), and the public listener answers JSON
+404 for `/api/admin/*`.
+
+1. **Credential** (production: a hash, never the plaintext variable):
+   ```sh
+   printf '%s\n' "$(openssl rand -base64 24)" | tee /dev/tty | ./dist/catan-server -admin-hash > admin_hash
+   # keep the printed password in your password manager; the server only ever sees admin_hash (bcrypt, cost 12)
+   ```
+   `-admin-hash` reads one line from stdin, needs ≥ 16 characters (≤ 72 bytes), and never echoes it.
+2. **Enable:** `CATAN_ADMIN_ADDR=127.0.0.1:8081` (single binary) or `:8081` (container),
+   `CATAN_ADMIN_PASSWORD_HASH_FILE=<path to admin_hash>`, and `CATAN_ADMIN_WEB_DIR` (`./dist/admin`; the image already
+   sets `/app/admin`). The startup log shows `admin listener enabled addr=… allowed_cidrs=… web=true`.
+3. **Reach it** over an SSH tunnel: `ssh -L 8081:127.0.0.1:8081 <host>`, then open `http://127.0.0.1:8081/`.
+   - **Single binary:** keep the default loopback CIDRs.
+   - **Docker Compose:** uncomment `127.0.0.1:8081:8081` in `docker-compose.yml` (loopback of the host only) and set
+     `CATAN_ADMIN_ALLOWED_CIDRS` to the Docker bridge the published port arrives from (`172.16.0.0/12` by default);
+     the container sees the bridge gateway, not your laptop. Mount the hash as a file secret.
+   - **Kubernetes:** set the variables from a Secret and use `kubectl -n catan-island port-forward pod/<pod>
+     8081:8081`; `port-forward` connects from the pod's loopback, so the default CIDRs work. Never add 8081 to the
+     Service or Ingress.
+
+Behaviour worth knowing: admin sessions live in memory (a restart logs the operator out; at most 5 at once; 30 min
+idle, 8 h absolute). Logins are limited to 5/min per IP, and 20 failures in 15 min lock every login for 15 min
+(audited as `login_locked`). Every login, logout and moderation action is written to `admin_audit` (append-only, no
+API edits it). A banned player's logins get **403 `forbidden` "account suspended"**; clients show the message as-is.
+Analytics use a separate read-only database handle (2 connections, 5 s timeout, 60 s cache), so the console cannot
+stall games. Concurrency history (`ops_samples`, every 5 min, 400-day retention) and `last_login_at` are recorded
+whether or not the admin is on, starting with this release.
