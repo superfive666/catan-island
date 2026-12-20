@@ -19,8 +19,14 @@ x-server: &server
   environment: &server-env
     # CHANGE ME if your proxy connects from elsewhere (docs/DEPLOYMENT.md §1.1). Set it empty in .env to disable.
     CATAN_TRUSTED_PROXIES: ${CATAN_TRUSTED_PROXIES-172.16.0.0/12}
+    # Harbourmaster admin: OFF unless CATAN_ADMIN_ADDR is set (docs/DEPLOYMENT.md §8). To enable, put these in .env
+    # and uncomment the loopback-only port below; never publish 8081 on a public interface or through Caddy.
+    #   CATAN_ADMIN_ADDR=:8081
+    #   CATAN_ADMIN_PASSWORD_HASH_FILE=/run/secrets/admin_hash   (+ a secrets: entry; generate with -admin-hash)
+    #   CATAN_ADMIN_ALLOWED_CIDRS=172.16.0.0/12                  (the Docker bridge the published port arrives from)
   ports:
     - "${CATAN_PORT:-8080}:8080"
+    # - "127.0.0.1:8081:8081"   # admin, loopback of the Docker host only; reach it through an SSH tunnel
   read_only: true
   restart: unless-stopped
   # One name for whichever variant runs, so the reverse proxy in docker-compose.domains.yml needs no profile logic.

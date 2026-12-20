@@ -1,5 +1,6 @@
 # CI gate. Mirrors the local `make check` (AGENTS.md) and adds what the local gate can skip:
-#   check         - `make check` on ubuntu: contracts + backend (lint/race tests/build) + web + e2e (SQLite).
+#   check         - `make check` on ubuntu: contracts + backend (lint/race tests/build) + web + admin SPA + e2e
+#                   (SQLite; the admin e2e cases included).
 #   e2e-postgres  - the e2e suite against a server backed by a real PostgreSQL 18.
 #   android       - `make -C android check STRICT=1`, so a missing JDK/SDK/wrapper fails instead of skipping.
 #   deploy        - both Kustomize variants render; the two-hostname Caddy overlay validates; full e2e against both
@@ -57,7 +58,10 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
+          # web/ and admin/ are separate pnpm projects (same pnpm version); one cache covers both lockfiles.
+          cache-dependency-path: |
+            web/pnpm-lock.yaml
+            admin/pnpm-lock.yaml
 
       - name: make setup
         run: make setup

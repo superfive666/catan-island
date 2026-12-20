@@ -16,6 +16,18 @@ RUN --mount=type=secret,id=extra_ca,required=false \
 COPY web/ ./
 RUN pnpm run build
 
+# Harbourmaster admin SPA (docs/ADMIN-DESIGN.md §10.6). Baked in, but only served when CATAN_ADMIN_ADDR is set:
+# the admin is off in every shipped manifest.
+FROM node:24.24.0-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS admin
+RUN corepack enable
+WORKDIR /src/admin
+COPY admin/package.json admin/pnpm-lock.yaml ./
+RUN --mount=type=secret,id=extra_ca,required=false \
+    if [ -s /run/secrets/extra_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/extra_ca; fi; \
+    pnpm install --frozen-lockfile
+COPY admin/ ./
+RUN pnpm run build
+
 FROM golang:1.26.12-alpine@sha256:d8fb4fff81351d1107e8cf6e1e542e556dcb78bb55e70631c65813e4a4e685dd AS server
 WORKDIR /src/backend
 COPY backend/go.mod backend/go.sum ./
@@ -34,11 +46,13 @@ WORKDIR /app
 COPY --from=server /out/catan-server /app/catan-server
 COPY --from=server --chown=65532:65532 /out/data /data
 COPY --from=web /src/web/dist /app/web
+COPY --from=admin /src/admin/dist /app/admin
 COPY dist/apk/ /app/apk/
 ENV CATAN_HTTP_ADDR=:8080 \
     CATAN_DB_PATH=/data/catan-island.db \
     CATAN_WEB_DIR=/app/web \
-    CATAN_APK_PATH=/app/apk/catan-island.apk
+    CATAN_APK_PATH=/app/apk/catan-island.apk \
+    CATAN_ADMIN_WEB_DIR=/app/admin
 VOLUME ["/data"]
 EXPOSE 8080
 USER nonroot:nonroot

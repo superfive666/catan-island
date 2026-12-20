@@ -23,6 +23,9 @@ spec:
             - { name: http, containerPort: 8080 }
           env:
             - { name: CATAN_ENV, value: production }
+            # Harbourmaster admin is OFF here (no CATAN_ADMIN_ADDR). To enable it, see docs/DEPLOYMENT.md §8: set
+            # CATAN_ADMIN_ADDR=:8081 + CATAN_ADMIN_PASSWORD_HASH_FILE from a Secret + CATAN_ADMIN_ALLOWED_CIDRS, reach
+            # it with `kubectl port-forward`, and never add port 8081 to the Service or the Ingress.
           envFrom:
             # CATAN_TRUSTED_PROXIES comes from catan-config: CHANGE ME in base/kustomization.yaml.
             - configMapRef: { name: catan-config }

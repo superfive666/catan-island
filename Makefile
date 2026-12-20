@@ -1,7 +1,7 @@
 # Top-level gate. Each component owns its own Makefile (fmt/lint/test/build/check); this file only delegates.
 # Owned by the lead/orchestrator — workpackages must not edit it (docs/WORKPACKAGES.md).
 
-COMPONENTS := backend web android e2e
+COMPONENTS := backend web admin android e2e
 GO_MODULES := backend contracts e2e
 # Pinned so every machine and CI scan with the same analyzer; `go run` builds it once into the Go build cache.
 # Override with an installed binary (GOVULNCHECK=govulncheck) or a vuln DB mirror (GOVULNDB=file:///abs/path).
@@ -17,6 +17,7 @@ help: ## List targets
 setup: ## Install deps (Go modules, pnpm). Android: scripts/setup-android.sh
 	@for m in $(GO_MODULES); do (cd $$m && go mod download) || exit 1; done
 	$(MAKE) -C web setup
+	$(MAKE) -C admin setup
 
 fmt: ## Format all components
 	@for c in $(COMPONENTS); do $(MAKE) -C $$c fmt || exit 1; done
@@ -28,9 +29,10 @@ lint: ## Lint all components
 test: ## Unit tests for all components
 	@for c in $(COMPONENTS); do $(MAKE) -C $$c test || exit 1; done
 
-build: ## Build server, landing page and debug APK
+build: ## Build server, landing page, admin SPA and debug APK
 	$(MAKE) -C backend build
 	$(MAKE) -C web build
+	$(MAKE) -C admin build
 	$(MAKE) -C android build
 
 contracts-check: ## Validate openapi.yaml, examples, island.json (+ generator and backend copy in sync)
@@ -44,12 +46,14 @@ backend-check:
 	$(MAKE) -C backend check
 web-check:
 	$(MAKE) -C web check
+admin-check:
+	$(MAKE) -C admin check
 android-check:
 	$(MAKE) -C android check
 e2e-check:
 	$(MAKE) -C e2e check
 
-check: contracts-check backend-check web-check android-check e2e-check ## THE gate (Android skips if no SDK)
+check: contracts-check backend-check web-check admin-check android-check e2e-check ## THE gate (Android skips if no SDK)
 	@echo "GATE GREEN"
 
 check-strict: ## Gate with Android required, a verbose e2e run and check-vuln
@@ -71,13 +75,19 @@ apk: ## Release APK -> dist/apk/catan-island.apk (+ .json)
 dist: ## All deployable artifacts into dist/
 	$(MAKE) -C backend build
 	$(MAKE) -C web build
+	$(MAKE) -C admin build
 	$(MAKE) -C android apk
 
-dev: ## Run the server locally with dev login (never in production)
+# The admin (Harbourmaster) listener on 127.0.0.1:8081 with a plaintext password is legal only because CATAN_ENV is
+# development; the server refuses CATAN_ADMIN_PASSWORD in production (docs/ADMIN-DESIGN.md §4.5).
+dev: ## Run the server locally with dev login + admin on 127.0.0.1:8081 (never in production)
 	$(MAKE) -C backend build
 	$(MAKE) -C web build
+	$(MAKE) -C admin build
 	CATAN_ENV=development CATAN_AUTH_DEV_LOGIN=true CATAN_DB_PATH=./data/dev.db \
-	CATAN_WEB_DIR=./dist/web CATAN_APK_PATH=./dist/apk/catan-island.apk ./dist/catan-server
+	CATAN_WEB_DIR=./dist/web CATAN_APK_PATH=./dist/apk/catan-island.apk \
+	CATAN_ADMIN_ADDR=127.0.0.1:8081 CATAN_ADMIN_PASSWORD=harbourmaster-dev CATAN_ADMIN_WEB_DIR=./dist/admin \
+	./dist/catan-server
 
 clean: ## Remove build outputs
-	rm -rf dist/catan-server dist/web web/dist
+	rm -rf dist/catan-server dist/web web/dist dist/admin admin/dist
