@@ -154,9 +154,11 @@ func (r resp) decode(t *testing.T, out any) {
 
 // reqOpts tunes do. Unless raw is set the response is validated against the contract.
 type reqOpts struct {
-	token string
-	xff   string
-	raw   bool // skip contract validation (deliberately malformed paths, non-API routes)
+	token  string
+	xff    string
+	raw    bool              // skip contract validation (deliberately malformed paths, non-API routes)
+	base   string            // target base URL; empty = the public listener (tgt.url)
+	header map[string]string // extra request headers (e.g. Origin)
 }
 
 // do sends a request. body may be nil, a string (sent raw) or any JSON-marshalable value.
@@ -177,7 +179,11 @@ func do(t *testing.T, method, path string, body any, o reqOpts) resp {
 	if rawBody != nil {
 		rd = bytes.NewReader(rawBody)
 	}
-	req, err := http.NewRequest(method, tgt.url+path, rd)
+	base := o.base
+	if base == "" {
+		base = tgt.url
+	}
+	req, err := http.NewRequest(method, base+path, rd)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,6 +195,9 @@ func do(t *testing.T, method, path string, body any, o reqOpts) resp {
 	}
 	if o.xff != "" {
 		req.Header.Set("X-Forwarded-For", o.xff)
+	}
+	for k, v := range o.header {
+		req.Header.Set(k, v)
 	}
 	res, err := httpClient.Do(req)
 	if err != nil {
@@ -426,7 +435,12 @@ type client struct {
 // bucket, so 429 is retried with backoff instead of failing.
 func login(t *testing.T, short string) *client {
 	t.Helper()
-	name := username(t, short)
+	return loginName(t, username(t, short))
+}
+
+// loginName is login with the exact dev username (^[a-z0-9_]{3,20}$).
+func loginName(t *testing.T, name string) *client {
+	t.Helper()
 	var r resp
 	for attempt := 0; ; attempt++ {
 		o := reqOpts{}

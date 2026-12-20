@@ -131,7 +131,9 @@ func TestAppLatestWithAPK(t *testing.T) {
 	}
 	second := &serverProc{dir: dir, bin: p.bin, logPath: filepath.Join(dir, "server.log")}
 	env := append(append([]string{}, p.env...), "CATAN_HTTP_ADDR=127.0.0.1:"+port, "CATAN_APK_PATH="+apkPath,
-		"CATAN_DB_DRIVER=sqlite", "CATAN_DB_DSN=", "CATAN_DB_PATH="+filepath.Join(dir, "apk.db"))
+		"CATAN_DB_DRIVER=sqlite", "CATAN_DB_DSN=", "CATAN_DB_PATH="+filepath.Join(dir, "apk.db"),
+		// The main server already holds the admin port; this one runs with the admin off (last value wins).
+		"CATAN_ADMIN_ADDR=", "CATAN_ADMIN_PASSWORD=")
 	if err := second.startWith(env); err != nil {
 		second.dumpLog(os.Stderr)
 		t.Fatal(err)

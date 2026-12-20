@@ -6,7 +6,7 @@
 GO ?= go
 TEST_FLAGS ?= -count=1 -timeout 10m
 
-.PHONY: fmt lint test check run run-full compose-sqlite compose-postgres compose
+.PHONY: fmt lint test check run run-full run-admin compose-sqlite compose-postgres compose
 
 fmt:
 	gofmt -w .
@@ -28,6 +28,12 @@ run:
 # Only the complete game: two scripted humans and two bots from room creation to game_over and records.
 run-full:
 	CATAN_E2E_FULL=1 $(GO) test $(TEST_FLAGS) -v -run 'TestFullGame' ./...
+
+# Only the admin (Harbourmaster) cases of docs/ADMIN-DESIGN.md §12.5 (E-xx); the bootstrap enables the admin
+# listener with a random development password. E-28 additionally needs CATAN_E2E_FULL=1 and the full game, so it
+# only runs with `make run`.
+run-admin:
+	$(GO) test $(TEST_FLAGS) -v -run 'TestAdmin' ./...
 
 # Full suite against the docker compose deployment variants (needs Docker).
 compose-sqlite:

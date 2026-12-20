@@ -9,6 +9,10 @@
 //   - otherwise: build ../backend, start the binary on a free loopback port and stop it afterwards. SQLite in a temp
 //     dir by default; CATAN_E2E_DB_DSN=<postgres DSN> switches the bootstrapped server to PostgreSQL.
 //
+// Admin (docs/ADMIN-DESIGN.md §12.5): the bootstrapped server also runs the admin listener on a second free loopback
+// port with a random 24-character development password (CATAN_ADMIN_ADDR / CATAN_ADMIN_PASSWORD). A remote target
+// names its admin listener with CATAN_E2E_ADMIN_URL + CATAN_E2E_ADMIN_PASSWORD; without both, the admin tests skip.
+//
 // CATAN_E2E_TRUSTED_XFF=1 declares that the target believes X-Forwarded-For from this client (always true for the
 // bootstrapped server). Each login then gets its own client IP, so the per-IP login limit is never shared by the
 // whole suite. Remote crash tests need CATAN_E2E_KILL_CMD and CATAN_E2E_START_CMD (see needLifecycle).
@@ -19,6 +23,7 @@ package e2e
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io"
@@ -56,6 +61,9 @@ type target struct {
 	url        string
 	trustedXFF bool
 	proc       *serverProc // nil when testing a remote server
+
+	adminURL      string // admin listener base URL; empty = admin tests skip (remote target without admin)
+	adminPassword string
 }
 
 var tgt target
@@ -67,6 +75,10 @@ func TestMain(m *testing.M) {
 func run(m *testing.M) int {
 	if u := strings.TrimRight(os.Getenv("CATAN_E2E_URL"), "/"); u != "" {
 		tgt = target{url: u, trustedXFF: os.Getenv("CATAN_E2E_TRUSTED_XFF") == "1"}
+		au, pw := strings.TrimRight(os.Getenv("CATAN_E2E_ADMIN_URL"), "/"), os.Getenv("CATAN_E2E_ADMIN_PASSWORD")
+		if au != "" && pw != "" {
+			tgt.adminURL, tgt.adminPassword = au, pw
+		}
 		fmt.Printf("e2e: target %s (remote)\n", u)
 		if err := waitHealthy(u, startupTimeout); err != nil {
 			fmt.Fprintln(os.Stderr, "e2e:", err)
@@ -79,8 +91,8 @@ func run(m *testing.M) int {
 		fmt.Fprintln(os.Stderr, "e2e: bootstrap:", err)
 		return 1
 	}
-	tgt = target{url: p.url, trustedXFF: true, proc: p}
-	fmt.Printf("e2e: target %s (bootstrapped, db=%s, web=%s)\n", p.url, p.db, p.webDir)
+	tgt = target{url: p.url, trustedXFF: true, proc: p, adminURL: p.adminURL, adminPassword: p.adminPassword}
+	fmt.Printf("e2e: target %s (bootstrapped, db=%s, web=%s, admin=%s)\n", p.url, p.db, p.webDir, p.adminURL)
 	code := m.Run()
 	if err := p.stop(); err != nil {
 		fmt.Fprintln(os.Stderr, "e2e: stop server:", err)
@@ -96,6 +108,7 @@ func run(m *testing.M) int {
 // serverProc is a bootstrapped catan-server. Its database outlives restarts, so crash tests can check recovery.
 type serverProc struct {
 	dir, bin, url, db, webDir, logPath string
+	adminURL, adminPassword            string
 	env                                []string
 	cmd                                *exec.Cmd
 	exited                             chan error
@@ -124,8 +137,17 @@ func bootstrap() (*serverProc, error) {
 	if err != nil {
 		return nil, err
 	}
+	adminPort, err := freePort()
+	if err != nil {
+		return nil, err
+	}
+	adminPassword, err := randomPassword(24)
+	if err != nil {
+		return nil, err
+	}
 	p := &serverProc{dir: dir, bin: bin, url: "http://127.0.0.1:" + port, db: "sqlite", webDir: webDir,
-		logPath: filepath.Join(dir, "server.log")}
+		logPath: filepath.Join(dir, "server.log"), adminURL: "http://127.0.0.1:" + adminPort,
+		adminPassword: adminPassword}
 	p.env = append(os.Environ(),
 		"CATAN_ENV=development",
 		"CATAN_AUTH_DEV_LOGIN=true",
@@ -134,6 +156,8 @@ func bootstrap() (*serverProc, error) {
 		"CATAN_WEB_DIR="+webDir,
 		"CATAN_APK_PATH=",
 		"CATAN_LOG_LEVEL=info",
+		"CATAN_ADMIN_ADDR=127.0.0.1:"+adminPort,
+		"CATAN_ADMIN_PASSWORD="+adminPassword,
 	)
 	p.env = append(p.env, bootClocks...)
 	if dsn := os.Getenv("CATAN_E2E_DB_DSN"); dsn != "" {
@@ -256,6 +280,24 @@ func envValue(env []string, key string) string {
 		}
 	}
 	return v
+}
+
+// randomPassword returns n characters from [A-Za-z0-9] drawn with crypto/rand (rejection sampling, no modulo bias).
+func randomPassword(n int) (string, error) {
+	const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+	out := make([]byte, 0, n)
+	buf := make([]byte, 64)
+	for len(out) < n {
+		if _, err := rand.Read(buf); err != nil {
+			return "", err
+		}
+		for _, b := range buf {
+			if int(b) < 256-256%len(alphabet) && len(out) < n {
+				out = append(out, alphabet[int(b)%len(alphabet)])
+			}
+		}
+	}
+	return string(out), nil
 }
 
 func freePort() (string, error) {
