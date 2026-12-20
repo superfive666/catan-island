@@ -1,0 +1,40 @@
+{
+  "id": 6,
+  "nickname": "curl_bob",
+  "kind": "dev",
+  "gender": "unspecified",
+  "created_at": "2026-12-17T07:39:18Z",
+  "last_login_at": "2026-12-20T11:02:00Z",
+  "stats": { "games_played": 1, "wins": 0, "losses": 1, "win_rate": 0 },
+  "status": "banned",
+  "online": false,
+  "in_room": null,
+  "updated_at": "2026-12-20T13:40:00Z",
+  "ban": { "at": "2026-12-20T13:40:00Z", "reason": "abusive nickname, repeated" },
+  "sessions_active": 0,
+  "recent_games": [
+    {
+      "game_id": 4,
+      "room_number": "731902",
+      "status": "finished",
+      "seat": 0,
+      "outcome": "lost",
+      "started_at": "2026-12-17T08:59:51Z",
+      "duration_seconds": 7798
+    }
+  ],
+  "action_mix": { "human": 40, "bot": 12, "timeout": 9, "fallback": 0 },
+  "audit": [
+    {
+      "id": 14,
+      "at": "2026-12-20T13:40:00Z",
+      "action": "ban",
+      "target_type": "user",
+      "target_id": "6",
+      "outcome": "ok",
+      "ip": "127.0.0.1",
+      "session_id8": "9f2c41aa",
+      "detail": { "reason": "abusive nickname, repeated", "sessions_revoked": 1, "room_effect": "none" }
+    }
+  ]
+}

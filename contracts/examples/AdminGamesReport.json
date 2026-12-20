@@ -1,0 +1,50 @@
+{
+  "range": { "from": "2026-11-21", "to": "2026-12-20", "tz_offset": 480, "days": 30 },
+  "generated_at": "2026-12-20T13:36:00Z",
+  "cache_age_seconds": 0,
+  "truncated": false,
+  "scanned": 33,
+  "outcomes": { "finished": 20, "abandoned": 13, "playing": 0 },
+  "duration": {
+    "buckets": [
+      { "label": "<10m", "from_minutes": 0, "to_minutes": 10, "count": 4 },
+      { "label": "10–20m", "from_minutes": 10, "to_minutes": 20, "count": 3 },
+      { "label": "20–30m", "from_minutes": 20, "to_minutes": 30, "count": 5 },
+      { "label": "30–45m", "from_minutes": 30, "to_minutes": 45, "count": 4 },
+      { "label": "45–60m", "from_minutes": 45, "to_minutes": 60, "count": 2 },
+      { "label": "60–90m", "from_minutes": 60, "to_minutes": 90, "count": 1 },
+      { "label": "90m+", "from_minutes": 90, "to_minutes": null, "count": 1 }
+    ],
+    "median_seconds": 1520,
+    "p90_seconds": 4100,
+    "mean_seconds": 1890
+  },
+  "rounds": {
+    "buckets": [
+      { "label": "1–10", "from": 1, "to": 10, "count": 2 },
+      { "label": "11–20", "from": 11, "to": 20, "count": 9 },
+      { "label": "21–30", "from": 21, "to": 30, "count": 5 },
+      { "label": "31–40", "from": 31, "to": 40, "count": 2 },
+      { "label": "41–60", "from": 41, "to": 60, "count": 2 },
+      { "label": "61–100", "from": 61, "to": 100, "count": 0 }
+    ],
+    "median": 19,
+    "mean": 21.4
+  },
+  "end_reasons": { "victory": 17, "round_cap": 3 },
+  "table_size": [
+    { "players": 3, "count": 6 },
+    { "players": 4, "count": 27 }
+  ],
+  "humans_per_game": [
+    { "humans": 1, "count": 25 },
+    { "humans": 2, "count": 6 },
+    { "humans": 3, "count": 2 },
+    { "humans": 4, "count": 0 }
+  ],
+  "max_rounds_setting": [
+    { "max_rounds": 60, "count": 18 },
+    { "max_rounds": 30, "count": 9 }
+  ],
+  "leavers": { "human_seats": 43, "left_game": 24, "rate": 0.5581 }
+}

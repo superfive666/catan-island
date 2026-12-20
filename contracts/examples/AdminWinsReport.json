@@ -1,0 +1,24 @@
+{
+  "range": { "from": "2026-11-21", "to": "2026-12-20", "tz_offset": 480, "days": 30 },
+  "generated_at": "2026-12-20T13:36:00Z",
+  "cache_age_seconds": 0,
+  "truncated": false,
+  "scanned": 20,
+  "finished_games": 20,
+  "winner_kind": { "human": 4, "bot": 16 },
+  "seat_win_rates": { "human": 0.16, "bot": 0.2909 },
+  "by_turn_position": [
+    { "position": 1, "games": 20, "wins": 7, "rate": 0.35 },
+    { "position": 2, "games": 20, "wins": 5, "rate": 0.25 },
+    { "position": 3, "games": 20, "wins": 4, "rate": 0.2 },
+    { "position": 4, "games": 17, "wins": 4, "rate": 0.2353 }
+  ],
+  "by_humans": [
+    { "humans": 1, "games": 15, "human_wins": 2, "bot_wins": 13 },
+    { "humans": 2, "games": 4, "human_wins": 1, "bot_wins": 3 },
+    { "humans": 3, "games": 1, "human_wins": 1, "bot_wins": 0 },
+    { "humans": 4, "games": 0, "human_wins": 0, "bot_wins": 0 }
+  ],
+  "round_cap_wins": 3,
+  "top_players": [{ "user_id": 5, "nickname": "emu_ada", "games": 3, "wins": 2, "win_rate": 0.6667 }]
+}

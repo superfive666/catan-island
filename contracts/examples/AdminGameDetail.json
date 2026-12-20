@@ -1,0 +1,51 @@
+{
+  "id": 4,
+  "room_number": "731902",
+  "status": "finished",
+  "started_at": "2026-12-17T08:59:51Z",
+  "finished_at": "2026-12-17T11:09:49Z",
+  "duration_seconds": 7798,
+  "rounds": 21,
+  "max_rounds": 60,
+  "players": 4,
+  "humans": 1,
+  "bots": 3,
+  "actions": 289,
+  "phase": "game_over",
+  "winner": { "seat": 2, "kind": "bot", "user_id": null, "nickname": null, "bot_name": "Bot 2" },
+  "awards": { "longest_route_seat": 2, "largest_army_seat": null },
+  "seats": [
+    {
+      "seat": 0,
+      "kind": "human",
+      "user_id": 6,
+      "nickname": "curl_bob",
+      "bot_name": null,
+      "left_game": false,
+      "turn_position": 4,
+      "outcome": "lost",
+      "vp": 3,
+      "public_vp": 3,
+      "knights_played": 2,
+      "route_length": 6,
+      "actions": { "human": 40, "bot": 0, "timeout": 9, "fallback": 0 }
+    },
+    {
+      "seat": 2,
+      "kind": "bot",
+      "user_id": null,
+      "nickname": null,
+      "bot_name": "Bot 2",
+      "left_game": false,
+      "turn_position": 1,
+      "outcome": "won",
+      "vp": 10,
+      "public_vp": 9,
+      "knights_played": 1,
+      "route_length": 8,
+      "actions": { "human": 0, "bot": 80, "timeout": 0, "fallback": 0 }
+    }
+  ],
+  "dice": { "rolls": 84, "sums": [2, 4, 7, 9, 11, 15, 12, 10, 7, 5, 2] },
+  "action_types": { "roll": 84, "end_turn": 84, "bank_trade": 31, "build_road": 22 }
+}

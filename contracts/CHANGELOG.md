@@ -2,6 +2,17 @@
 
 Additive changes only after 1.0.0 (see docs/WORKPACKAGES.md). Newest first.
 
+## 1.2.0
+- Admin API (additive). New `/api/admin/v1/*` routes (tag `admin`, security `adminBearer`) for the operator's
+  Harbourmaster: session login/info/logout, overview, six analytics reports (activity, games, dice, wins, economy,
+  actors), users (list, detail, ban, unban, revoke sessions, remove from room, reset nickname), live rooms and
+  quarantine, games (list, detail), audit log and system info, with their `Admin*` schemas and examples. They are
+  served only on the separate admin listener (`CATAN_ADMIN_ADDR`, off by default; docs/ADMIN-DESIGN.md); the public
+  listener keeps answering 404 under `/api/admin/`, and player sessions are never valid there. Game clients are
+  unaffected.
+- `POST /api/v1/auth/google` and `POST /api/v1/auth/dev` gain a 403 `forbidden` response ("account suspended") for
+  a banned account. Clients already show unknown errors generically; no new error code, event or enum value.
+
 ## 1.1.0
 - Owner-picked turn clock (additive). `POST /api/v1/rooms/{number}/start` takes an optional body, the new
   `StartGameRequest` `{turn_seconds?}`: the length of this game's turn clock (ARCHITECTURE §6.0) in whole seconds.

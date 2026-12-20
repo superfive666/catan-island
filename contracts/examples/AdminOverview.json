@@ -1,0 +1,80 @@
+{
+  "generated_at": "2026-12-20T13:35:10Z",
+  "tz_offset": 480,
+  "live": { "online_players": 7, "rooms_open": 1, "rooms_playing": 2, "humans_seated": 6, "bots_seated": 5 },
+  "today": {
+    "date": "2026-12-20",
+    "new_users": 3,
+    "players_seated": 9,
+    "games_started": 5,
+    "games_finished": 3,
+    "games_abandoned": 1
+  },
+  "yesterday": {
+    "date": "2026-12-19",
+    "new_users": 1,
+    "players_seated": 12,
+    "games_started": 8,
+    "games_finished": 6,
+    "games_abandoned": 0
+  },
+  "totals": { "users": 34, "banned_users": 1, "games_finished": 20, "games_abandoned": 13, "actions": 5952 },
+  "series_14d": [
+    { "date": "2026-12-07", "games_started": 0, "games_finished": 0, "new_users": 0, "players_seated": 0 },
+    { "date": "2026-12-08", "games_started": 0, "games_finished": 0, "new_users": 0, "players_seated": 0 },
+    { "date": "2026-12-09", "games_started": 0, "games_finished": 0, "new_users": 0, "players_seated": 0 },
+    { "date": "2026-12-10", "games_started": 0, "games_finished": 0, "new_users": 0, "players_seated": 0 },
+    { "date": "2026-12-11", "games_started": 0, "games_finished": 0, "new_users": 0, "players_seated": 0 },
+    { "date": "2026-12-12", "games_started": 0, "games_finished": 0, "new_users": 0, "players_seated": 0 },
+    { "date": "2026-12-13", "games_started": 0, "games_finished": 0, "new_users": 0, "players_seated": 0 },
+    { "date": "2026-12-14", "games_started": 0, "games_finished": 0, "new_users": 0, "players_seated": 0 },
+    { "date": "2026-12-15", "games_started": 0, "games_finished": 0, "new_users": 0, "players_seated": 0 },
+    { "date": "2026-12-16", "games_started": 0, "games_finished": 0, "new_users": 0, "players_seated": 0 },
+    { "date": "2026-12-17", "games_started": 12, "games_finished": 6, "new_users": 27, "players_seated": 14 },
+    { "date": "2026-12-18", "games_started": 8, "games_finished": 5, "new_users": 3, "players_seated": 10 },
+    { "date": "2026-12-19", "games_started": 8, "games_finished": 6, "new_users": 1, "players_seated": 12 },
+    { "date": "2026-12-20", "games_started": 5, "games_finished": 3, "new_users": 3, "players_seated": 9 }
+  ],
+  "concurrency_24h": [
+    { "at": "2026-12-20T13:25:00Z", "online": 6, "rooms_open": 1, "rooms_playing": 2 },
+    { "at": "2026-12-20T13:30:00Z", "online": 7, "rooms_open": 1, "rooms_playing": 2 }
+  ],
+  "health": {
+    "status": "ok",
+    "uptime_seconds": 86400,
+    "db_ping_ms": 0.4,
+    "goroutines": 41,
+    "heap_bytes": 18350080,
+    "fallbacks_24h": 0,
+    "abandoned_24h": 1
+  },
+  "recent_games": [
+    {
+      "id": 33,
+      "room_number": "482913",
+      "status": "finished",
+      "started_at": "2026-12-20T12:01:00Z",
+      "finished_at": "2026-12-20T12:39:20Z",
+      "duration_seconds": 2300,
+      "rounds": 21,
+      "players": 4,
+      "humans": 1,
+      "bots": 3,
+      "actions": 289,
+      "winner": { "seat": 2, "kind": "bot", "user_id": null, "nickname": null, "bot_name": "Bot 2" }
+    }
+  ],
+  "recent_audit": [
+    {
+      "id": 12,
+      "at": "2026-12-20T13:35:00Z",
+      "action": "login_ok",
+      "target_type": "session",
+      "target_id": "9f2c41aa",
+      "outcome": "ok",
+      "ip": "127.0.0.1",
+      "session_id8": "9f2c41aa",
+      "detail": {}
+    }
+  ]
+}

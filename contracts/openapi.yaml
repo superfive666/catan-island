@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: CatIsland API
-  version: 1.1.0
+  version: 1.2.0
   description: |
     Contract between the Go server, the Android client, the landing page and e2e tests.
     Semantics: docs/ARCHITECTURE.md (API, lifecycle, server rules, realtime) and docs/GAME-RULES.md (engine).
@@ -15,6 +15,10 @@ info:
 
     Errors are always `{"error": {"code", "message"}}` (Error). Room-scoped routes answer 404 `not_found` to
     non-members exactly as for a room that does not exist, so a room number is never an existence oracle.
+
+    Admin API (`/api/admin/v1`) is served only on the admin listener (`CATAN_ADMIN_ADDR`, off by default,
+    docs/ADMIN-DESIGN.md); the public listener answers 404 there. Admin routes use `adminBearer`; player sessions
+    are not valid there.
 servers:
   - url: http://localhost:8080
 security:
@@ -26,6 +30,7 @@ tags:
   - name: rooms
   - name: game
   - name: app
+  - name: admin
 paths:
   /healthz:
     get:
@@ -73,6 +78,7 @@ paths:
         "200": { $ref: "#/components/responses/Session" }
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" } # forbidden "account suspended" (banned account, 1.2.0)
         "429": { $ref: "#/components/responses/Error" }
   /api/v1/auth/dev:
     post:
@@ -93,6 +99,7 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/Session" }
         "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" } # forbidden "account suspended" (banned account, 1.2.0)
         "404": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
   /api/v1/auth/logout:
@@ -365,12 +372,444 @@ paths:
         "101": { description: Switching protocols. }
         "401": { $ref: "#/components/responses/Error" }
 
+  # ---- admin (Harbourmaster): admin listener only, docs/ADMIN-DESIGN.md §8 ----
+  /api/admin/v1/session:
+    post:
+      tags: [admin]
+      security: []
+      operationId: adminLogin
+      description: |
+        Admin login with the operator password (docs/ADMIN-DESIGN.md §4.2). Checks in order: peer CIDR (403),
+        global lockout (429), per-IP limiter (429), password (401).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminLoginRequest" }
+      responses:
+        "200": { $ref: "#/components/responses/AdminSession" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+    get:
+      tags: [admin]
+      security: [{ adminBearer: [] }]
+      operationId: adminSessionInfo
+      description: The calling admin session; `token` is `null`.
+      responses:
+        "200": { $ref: "#/components/responses/AdminSession" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [admin]
+      security: [{ adminBearer: [] }]
+      operationId: adminLogout
+      responses:
+        "204": { description: Admin session revoked. }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /api/admin/v1/overview:
+    get:
+      tags: [admin]
+      security: [{ adminBearer: [] }]
+      operationId: adminOverview
+      parameters:
+        - $ref: "#/components/parameters/AdminTzOffset"
+      responses:
+        "200":
+          description: Dashboard data.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminOverview" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/admin/v1/analytics/activity:
+    get:
+      tags: [admin]
+      security: [{ adminBearer: [] }]
+      operationId: adminActivityReport
+      parameters:
+        - $ref: "#/components/parameters/AdminFrom"
+        - $ref: "#/components/parameters/AdminTo"
+        - $ref: "#/components/parameters/AdminTzOffset"
+      responses:
+        "200":
+          description: Activity report.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminActivityReport" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/admin/v1/analytics/games:
+    get:
+      tags: [admin]
+      security: [{ adminBearer: [] }]
+      operationId: adminGamesReport
+      parameters:
+        - $ref: "#/components/parameters/AdminFrom"
+        - $ref: "#/components/parameters/AdminTo"
+        - $ref: "#/components/parameters/AdminTzOffset"
+      responses:
+        "200":
+          description: Games report.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminGamesReport" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/admin/v1/analytics/dice:
+    get:
+      tags: [admin]
+      security: [{ adminBearer: [] }]
+      operationId: adminDiceReport
+      parameters:
+        - $ref: "#/components/parameters/AdminFrom"
+        - $ref: "#/components/parameters/AdminTo"
+        - $ref: "#/components/parameters/AdminTzOffset"
+      responses:
+        "200":
+          description: Dice fairness report.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminDiceReport" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/admin/v1/analytics/wins:
+    get:
+      tags: [admin]
+      security: [{ adminBearer: [] }]
+      operationId: adminWinsReport
+      parameters:
+        - $ref: "#/components/parameters/AdminFrom"
+        - $ref: "#/components/parameters/AdminTo"
+        - $ref: "#/components/parameters/AdminTzOffset"
+      responses:
+        "200":
+          description: Win balance report.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminWinsReport" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/admin/v1/analytics/economy:
+    get:
+      tags: [admin]
+      security: [{ adminBearer: [] }]
+      operationId: adminEconomyReport
+      parameters:
+        - $ref: "#/components/parameters/AdminFrom"
+        - $ref: "#/components/parameters/AdminTo"
+        - $ref: "#/components/parameters/AdminTzOffset"
+      responses:
+        "200":
+          description: Resource economy report.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminEconomyReport" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/admin/v1/analytics/actors:
+    get:
+      tags: [admin]
+      security: [{ adminBearer: [] }]
+      operationId: adminActorsReport
+      parameters:
+        - $ref: "#/components/parameters/AdminFrom"
+        - $ref: "#/components/parameters/AdminTo"
+        - $ref: "#/components/parameters/AdminTzOffset"
+      responses:
+        "200":
+          description: Bots and pace report.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminActorsReport" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/admin/v1/users:
+    get:
+      tags: [admin]
+      security: [{ adminBearer: [] }]
+      operationId: adminListUsers
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 40 } }
+        - { name: status, in: query, schema: { type: string, enum: [all, active, banned], default: all } }
+        - { name: kind, in: query, schema: { type: string, enum: [all, google, dev], default: all } }
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [id, created_at, last_login_at, nickname, games, wins, win_rate]
+            default: created_at
+        - $ref: "#/components/parameters/AdminOrder"
+        - $ref: "#/components/parameters/AdminLimit"
+        - $ref: "#/components/parameters/AdminOffset"
+      responses:
+        "200":
+          description: A page of users.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminUserList" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /api/admin/v1/users/{id}:
+    parameters:
+      - $ref: "#/components/parameters/AdminId"
+    get:
+      tags: [admin]
+      security: [{ adminBearer: [] }]
+      operationId: adminGetUser
+      responses:
+        "200":
+          description: One user.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminUserDetail" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/admin/v1/users/{id}/ban:
+    parameters:
+      - $ref: "#/components/parameters/AdminId"
+    post:
+      tags: [admin]
+      security: [{ adminBearer: [] }]
+      operationId: adminBanUser
+      description: |
+        Bans the user: all sessions revoked, socket closed, and the user leaves their room with player semantics.
+        Already banned → `changed: false`, the original ban is kept.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminReasonRequest" }
+      responses:
+        "200": { $ref: "#/components/responses/AdminModerationResult" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /api/admin/v1/users/{id}/unban:
+    parameters:
+      - $ref: "#/components/parameters/AdminId"
+    post:
+      tags: [admin]
+      security: [{ adminBearer: [] }]
+      operationId: adminUnbanUser
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminOptionalReasonRequest" }
+      responses:
+        "200": { $ref: "#/components/responses/AdminModerationResult" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /api/admin/v1/users/{id}/revoke-sessions:
+    parameters:
+      - $ref: "#/components/parameters/AdminId"
+    post:
+      tags: [admin]
+      security: [{ adminBearer: [] }]
+      operationId: adminRevokeSessions
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminEmptyRequest" }
+      responses:
+        "200": { $ref: "#/components/responses/AdminModerationResult" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /api/admin/v1/users/{id}/remove-from-room:
+    parameters:
+      - $ref: "#/components/parameters/AdminId"
+    post:
+      tags: [admin]
+      security: [{ adminBearer: [] }]
+      operationId: adminRemoveFromRoom
+      description: Not in a room → 200 with `changed` false and `room_effect` none.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminEmptyRequest" }
+      responses:
+        "200": { $ref: "#/components/responses/AdminModerationResult" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /api/admin/v1/users/{id}/reset-nickname:
+    parameters:
+      - $ref: "#/components/parameters/AdminId"
+    post:
+      tags: [admin]
+      security: [{ adminBearer: [] }]
+      operationId: adminResetNickname
+      description: Sets the nickname to `Player <id>`.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminEmptyRequest" }
+      responses:
+        "200": { $ref: "#/components/responses/AdminModerationResult" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /api/admin/v1/rooms/live:
+    get:
+      tags: [admin]
+      security: [{ adminBearer: [] }]
+      operationId: adminLiveRooms
+      responses:
+        "200":
+          description: Every live room, public fields only.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminLiveRooms" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /api/admin/v1/rooms/{number}/quarantine:
+    parameters:
+      - $ref: "#/components/parameters/RoomNumber"
+    post:
+      tags: [admin]
+      security: [{ adminBearer: [] }]
+      operationId: adminQuarantineRoom
+      description: |
+        Force-closes a live room through the quarantine path: an open room is closed, a running game abandoned
+        without records, members get `room.closed` with reason `quarantined`. Not live → 404.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminReasonRequest" }
+      responses:
+        "200":
+          description: Room quarantined.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminRoomActionResult" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /api/admin/v1/games:
+    get:
+      tags: [admin]
+      security: [{ adminBearer: [] }]
+      operationId: adminListGames
+      description: Games started in the range (default the last 30 local days).
+      parameters:
+        - $ref: "#/components/parameters/AdminFrom"
+        - $ref: "#/components/parameters/AdminTo"
+        - $ref: "#/components/parameters/AdminTzOffset"
+        - name: status
+          in: query
+          schema: { type: string, enum: [all, playing, finished, abandoned], default: all }
+        - name: sort
+          in: query
+          schema: { type: string, enum: [started_at, duration, actions], default: started_at }
+        - $ref: "#/components/parameters/AdminOrder"
+        - $ref: "#/components/parameters/AdminLimit"
+        - $ref: "#/components/parameters/AdminOffset"
+      responses:
+        "200":
+          description: A page of games.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminGameList" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /api/admin/v1/games/{id}:
+    parameters:
+      - $ref: "#/components/parameters/AdminId"
+    get:
+      tags: [admin]
+      security: [{ adminBearer: [] }]
+      operationId: adminGetGame
+      responses:
+        "200":
+          description: One game; `vp` only once finished.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminGameDetail" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/admin/v1/audit:
+    get:
+      tags: [admin]
+      security: [{ adminBearer: [] }]
+      operationId: adminListAudit
+      parameters:
+        - { name: action, in: query, schema: { $ref: "#/components/schemas/AdminAuditAction" } }
+        - { name: target_type, in: query, schema: { $ref: "#/components/schemas/AdminAuditTargetType" } }
+        - { name: target_id, in: query, schema: { type: string, pattern: "^[0-9a-z_]{1,32}$" } }
+        - $ref: "#/components/parameters/AdminLimit"
+        - $ref: "#/components/parameters/AdminOffset"
+      responses:
+        "200":
+          description: Audit entries, newest first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminAuditList" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /api/admin/v1/system:
+    get:
+      tags: [admin]
+      security: [{ adminBearer: [] }]
+      operationId: adminSystem
+      responses:
+        "200":
+          description: Build, process, database and redacted configuration.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminSystem" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+
 components:
   securitySchemes:
     bearer:
       type: http
       scheme: bearer
       description: Opaque session token from /api/v1/auth/*.
+    adminBearer:
+      type: http
+      scheme: bearer
+      description: Admin session token from POST /api/admin/v1/session (admin listener).
 
   parameters:
     RoomNumber:
@@ -378,6 +817,39 @@ components:
       in: path
       required: true
       schema: { $ref: "#/components/schemas/RoomNumber" }
+    AdminId:
+      name: id
+      in: path
+      required: true
+      description: A malformed id answers 404 exactly like an unknown one.
+      schema: { type: string, pattern: "^[1-9][0-9]{0,18}$" }
+    AdminFrom:
+      name: from
+      in: query
+      description: First local day (inclusive). `from` and `to` come together; default the last 30 local days.
+      schema: { $ref: "#/components/schemas/AdminDate" }
+    AdminTo:
+      name: to
+      in: query
+      description: Last local day (inclusive); span at most 366 days.
+      schema: { $ref: "#/components/schemas/AdminDate" }
+    AdminTzOffset:
+      name: tz_offset
+      in: query
+      description: The browser's UTC offset in minutes, used for day buckets.
+      schema: { type: integer, minimum: -720, maximum: 840, default: 0 }
+    AdminOrder:
+      name: order
+      in: query
+      schema: { type: string, enum: [asc, desc], default: desc }
+    AdminLimit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+    AdminOffset:
+      name: offset
+      in: query
+      schema: { type: integer, minimum: 0, maximum: 10000, default: 0 }
 
   responses:
     Ok:
@@ -410,6 +882,16 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Room" }
+    AdminSession:
+      description: An admin session.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/AdminSession" }
+    AdminModerationResult:
+      description: The user after the action and its effects.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/AdminModerationResult" }
 
   schemas:
     # ---- errors ----
@@ -1531,3 +2013,969 @@ components:
       properties:
         winner_seat: { $ref: "#/components/schemas/SeatIndex" }
         reason: { $ref: "#/components/schemas/GameEndReason" }
+
+    # ---- admin (Harbourmaster, docs/ADMIN-DESIGN.md §8.3); admin listener only ----
+    AdminCount: { type: integer, minimum: 0 }
+    AdminTime: { type: string, format: date-time }
+    AdminDate: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+    AdminRate: { type: number, minimum: 0 }
+    AdminAuditAction:
+      type: string
+      enum: [login_ok, login_failed, login_locked, logout, ban, unban, revoke_sessions, remove_from_room,
+        reset_nickname, quarantine_room]
+    AdminAuditTargetType: { type: string, enum: [user, room, session, system] }
+    AdminLoginRequest:
+      type: object
+      additionalProperties: false
+      required: [password]
+      properties:
+        password: { type: string, minLength: 1, maxLength: 128 }
+    AdminReasonRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      description: Moderation reason; trimmed, 1-200 characters, no control characters (server-checked).
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 200 }
+    AdminOptionalReasonRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 200 }
+    AdminEmptyRequest:
+      type: object
+      additionalProperties: false
+      description: An optional empty body `{}`.
+      properties: {}
+    AdminSession:
+      type: object
+      additionalProperties: false
+      required: [token, created_at, expires_at, idle_timeout_seconds, ip, session_id8]
+      description: An admin session. `token` is returned once, at login; `null` on GET.
+      properties:
+        token: { type: string, nullable: true, minLength: 43, maxLength: 43 }
+        created_at: { $ref: "#/components/schemas/AdminTime" }
+        expires_at: { $ref: "#/components/schemas/AdminTime" }
+        idle_timeout_seconds: { type: integer, minimum: 1 }
+        ip: { type: string }
+        session_id8: { type: string, pattern: "^[0-9a-f]{8}$" }
+    AdminRange:
+      type: object
+      additionalProperties: false
+      required: [from, to, tz_offset, days]
+      properties:
+        from: { $ref: "#/components/schemas/AdminDate" }
+        to: { $ref: "#/components/schemas/AdminDate" }
+        tz_offset: { type: integer, minimum: -720, maximum: 840 }
+        days: { type: integer, minimum: 1, maximum: 366 }
+    AdminActorCounts:
+      type: object
+      additionalProperties: false
+      required: [human, bot, timeout, fallback]
+      properties:
+        human: { $ref: "#/components/schemas/AdminCount" }
+        bot: { $ref: "#/components/schemas/AdminCount" }
+        timeout: { $ref: "#/components/schemas/AdminCount" }
+        fallback: { $ref: "#/components/schemas/AdminCount" }
+    AdminOpsPoint:
+      type: object
+      additionalProperties: false
+      required: [at, online, rooms_open, rooms_playing]
+      properties:
+        at: { $ref: "#/components/schemas/AdminTime" }
+        online: { $ref: "#/components/schemas/AdminCount" }
+        rooms_open: { $ref: "#/components/schemas/AdminCount" }
+        rooms_playing: { $ref: "#/components/schemas/AdminCount" }
+    AdminWinner:
+      type: object
+      nullable: true
+      additionalProperties: false
+      required: [seat, kind, user_id, nickname, bot_name]
+      description: The winning seat, or null when the game has no winner.
+      properties:
+        seat: { type: integer, minimum: 0, maximum: 3 }
+        kind: { type: string, enum: [human, bot] }
+        user_id: { type: integer, minimum: 1, nullable: true }
+        nickname: { type: string, nullable: true }
+        bot_name: { type: string, nullable: true }
+    AdminGameSummary:
+      type: object
+      additionalProperties: false
+      required: [id, room_number, status, started_at, finished_at, duration_seconds, rounds, players, humans, bots,
+        actions, winner]
+      properties:
+        id: { type: integer, minimum: 1 }
+        room_number: { $ref: "#/components/schemas/RoomNumber" }
+        status: { type: string, enum: [playing, finished, abandoned] }
+        started_at: { $ref: "#/components/schemas/AdminTime" }
+        finished_at: { type: string, format: date-time, nullable: true }
+        duration_seconds: { $ref: "#/components/schemas/AdminCount" }
+        rounds: { $ref: "#/components/schemas/AdminCount" }
+        players: { type: integer, minimum: 3, maximum: 4 }
+        humans: { type: integer, minimum: 0, maximum: 4 }
+        bots: { type: integer, minimum: 0, maximum: 4 }
+        actions: { $ref: "#/components/schemas/AdminCount" }
+        winner: { $ref: "#/components/schemas/AdminWinner" }
+    AdminAuditEntry:
+      type: object
+      additionalProperties: false
+      required: [id, at, action, target_type, target_id, outcome, ip, session_id8, detail]
+      description: |
+        One audit row. `detail` holds only the fixed keys reason, old_nickname, new_nickname, room_number,
+        room_effect, sessions_revoked, game_id, changed; never a password, token or hash.
+      properties:
+        id: { type: integer, minimum: 1 }
+        at: { $ref: "#/components/schemas/AdminTime" }
+        action: { $ref: "#/components/schemas/AdminAuditAction" }
+        target_type: { $ref: "#/components/schemas/AdminAuditTargetType" }
+        target_id: { type: string, nullable: true }
+        outcome: { type: string, enum: [ok, denied, error] }
+        ip: { type: string }
+        session_id8: { type: string, nullable: true }
+        detail:
+          type: object
+          additionalProperties:
+            anyOf:
+              - { type: string }
+              - { type: integer }
+              - { type: boolean }
+    AdminUserStats:
+      type: object
+      additionalProperties: false
+      required: [games_played, wins, losses, win_rate]
+      properties:
+        games_played: { $ref: "#/components/schemas/AdminCount" }
+        wins: { $ref: "#/components/schemas/AdminCount" }
+        losses: { $ref: "#/components/schemas/AdminCount" }
+        win_rate: { $ref: "#/components/schemas/AdminRate" }
+    AdminUserSummary:
+      type: object
+      additionalProperties: false
+      required: [id, nickname, kind, gender, created_at, last_login_at, stats, status, online, in_room]
+      properties:
+        id: { type: integer, minimum: 1 }
+        nickname: { type: string }
+        kind: { type: string, enum: [google, dev] }
+        gender: { type: string, enum: [unspecified, male, female, other] }
+        created_at: { $ref: "#/components/schemas/AdminTime" }
+        last_login_at: { type: string, format: date-time, nullable: true }
+        stats: { $ref: "#/components/schemas/AdminUserStats" }
+        status: { type: string, enum: [active, banned] }
+        online: { type: boolean }
+        in_room: { type: string, pattern: "^[1-9][0-9]{5}$", nullable: true }
+    AdminUserList:
+      type: object
+      additionalProperties: false
+      required: [total, limit, offset, users]
+      properties:
+        total: { $ref: "#/components/schemas/AdminCount" }
+        limit: { type: integer, minimum: 1, maximum: 100 }
+        offset: { type: integer, minimum: 0, maximum: 10000 }
+        users: { type: array, items: { $ref: "#/components/schemas/AdminUserSummary" } }
+    AdminUserDetail:
+      type: object
+      additionalProperties: false
+      required: [id, nickname, kind, gender, created_at, last_login_at, stats, status, online, in_room, updated_at,
+        ban, sessions_active, recent_games, action_mix, audit]
+      description: An AdminUserSummary plus detail.
+      properties:
+        id: { type: integer, minimum: 1 }
+        nickname: { type: string }
+        kind: { type: string, enum: [google, dev] }
+        gender: { type: string, enum: [unspecified, male, female, other] }
+        created_at: { $ref: "#/components/schemas/AdminTime" }
+        last_login_at: { type: string, format: date-time, nullable: true }
+        stats: { $ref: "#/components/schemas/AdminUserStats" }
+        status: { type: string, enum: [active, banned] }
+        online: { type: boolean }
+        in_room: { type: string, pattern: "^[1-9][0-9]{5}$", nullable: true }
+        updated_at: { $ref: "#/components/schemas/AdminTime" }
+        ban:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required: [at, reason]
+          properties:
+            at: { $ref: "#/components/schemas/AdminTime" }
+            reason: { type: string }
+        sessions_active: { $ref: "#/components/schemas/AdminCount" }
+        recent_games:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            additionalProperties: false
+            required: [game_id, room_number, status, seat, outcome, started_at, duration_seconds]
+            properties:
+              game_id: { type: integer, minimum: 1 }
+              room_number: { $ref: "#/components/schemas/RoomNumber" }
+              status: { type: string, enum: [playing, finished, abandoned] }
+              seat: { type: integer, minimum: 0, maximum: 3 }
+              outcome: { type: string, enum: [won, lost, left, abandoned, playing] }
+              started_at: { $ref: "#/components/schemas/AdminTime" }
+              duration_seconds: { $ref: "#/components/schemas/AdminCount" }
+        action_mix: { $ref: "#/components/schemas/AdminActorCounts" }
+        audit: { type: array, maxItems: 20, items: { $ref: "#/components/schemas/AdminAuditEntry" } }
+    AdminModerationResult:
+      type: object
+      additionalProperties: false
+      required: [user, changed, effects]
+      properties:
+        user: { $ref: "#/components/schemas/AdminUserSummary" }
+        changed: { type: boolean }
+        effects:
+          type: object
+          additionalProperties: false
+          required: [sessions_revoked, disconnected, room_number, room_effect]
+          properties:
+            sessions_revoked: { $ref: "#/components/schemas/AdminCount" }
+            disconnected: { type: boolean }
+            room_number: { type: string, pattern: "^[1-9][0-9]{5}$", nullable: true }
+            room_effect: { type: string, enum: [none, seat_removed, room_closed, seat_to_bot, error] }
+    AdminRoomActionResult:
+      type: object
+      additionalProperties: false
+      required: [room_number, game_id, effect]
+      properties:
+        room_number: { $ref: "#/components/schemas/RoomNumber" }
+        game_id: { type: integer, minimum: 1, nullable: true }
+        effect: { type: string, enum: [quarantined] }
+    AdminLiveRooms:
+      type: object
+      additionalProperties: false
+      required: [generated_at, rooms]
+      properties:
+        generated_at: { $ref: "#/components/schemas/AdminTime" }
+        rooms: { type: array, items: { $ref: "#/components/schemas/AdminLiveRoom" } }
+    AdminLiveRoom:
+      type: object
+      additionalProperties: false
+      required: [number, status, has_password, max_players, max_rounds, owner, created_at, updated_at, idle_seconds,
+        seats, game]
+      description: Public fields of a live room only; hands, dev cards and VP cards are never copied.
+      properties:
+        number: { $ref: "#/components/schemas/RoomNumber" }
+        status: { type: string, enum: [open, playing] }
+        has_password: { type: boolean }
+        max_players: { type: integer, minimum: 3, maximum: 4 }
+        max_rounds: { type: integer, minimum: 20, maximum: 100 }
+        owner:
+          type: object
+          additionalProperties: false
+          required: [user_id, nickname]
+          properties:
+            user_id: { type: integer, minimum: 1 }
+            nickname: { type: string }
+        created_at: { $ref: "#/components/schemas/AdminTime" }
+        updated_at: { $ref: "#/components/schemas/AdminTime" }
+        idle_seconds: { $ref: "#/components/schemas/AdminCount" }
+        seats:
+          type: array
+          maxItems: 4
+          items:
+            type: object
+            additionalProperties: false
+            required: [seat, kind, user_id, nickname, bot_name, online, left_game]
+            properties:
+              seat: { type: integer, minimum: 0, maximum: 3 }
+              kind: { type: string, enum: [human, bot] }
+              user_id: { type: integer, minimum: 1, nullable: true }
+              nickname: { type: string, nullable: true }
+              bot_name: { type: string, nullable: true }
+              online: { type: boolean, nullable: true }
+              left_game: { type: boolean }
+        game:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required: [id, phase, round, current_seat, version, public_vp]
+          properties:
+            id: { type: integer, minimum: 1 }
+            phase: { type: string }
+            round: { $ref: "#/components/schemas/AdminCount" }
+            current_seat: { type: integer, minimum: 0, maximum: 3 }
+            version: { $ref: "#/components/schemas/AdminCount" }
+            public_vp: { type: array, maxItems: 4, items: { $ref: "#/components/schemas/AdminCount" } }
+    AdminGameList:
+      type: object
+      additionalProperties: false
+      required: [total, limit, offset, games]
+      properties:
+        total: { $ref: "#/components/schemas/AdminCount" }
+        limit: { type: integer, minimum: 1, maximum: 100 }
+        offset: { type: integer, minimum: 0, maximum: 10000 }
+        games: { type: array, items: { $ref: "#/components/schemas/AdminGameSummary" } }
+    AdminGameDetail:
+      type: object
+      additionalProperties: false
+      required: [id, room_number, status, started_at, finished_at, duration_seconds, rounds, max_rounds, players,
+        humans, bots, actions, phase, winner, awards, seats, dice, action_types]
+      description: |
+        One game. `vp` (VP cards included) is set only when the game is finished and at game_over; a playing game
+        shows `public_vp` only. `action_types` maps action type to count.
+      properties:
+        id: { type: integer, minimum: 1 }
+        room_number: { $ref: "#/components/schemas/RoomNumber" }
+        status: { type: string, enum: [playing, finished, abandoned] }
+        started_at: { $ref: "#/components/schemas/AdminTime" }
+        finished_at: { type: string, format: date-time, nullable: true }
+        duration_seconds: { $ref: "#/components/schemas/AdminCount" }
+        rounds: { $ref: "#/components/schemas/AdminCount" }
+        max_rounds: { type: integer, minimum: 20, maximum: 100 }
+        players: { type: integer, minimum: 3, maximum: 4 }
+        humans: { type: integer, minimum: 0, maximum: 4 }
+        bots: { type: integer, minimum: 0, maximum: 4 }
+        actions: { $ref: "#/components/schemas/AdminCount" }
+        phase: { type: string }
+        winner: { $ref: "#/components/schemas/AdminWinner" }
+        awards:
+          type: object
+          additionalProperties: false
+          required: [longest_route_seat, largest_army_seat]
+          properties:
+            longest_route_seat: { type: integer, minimum: 0, maximum: 3, nullable: true }
+            largest_army_seat: { type: integer, minimum: 0, maximum: 3, nullable: true }
+        seats:
+          type: array
+          maxItems: 4
+          items:
+            type: object
+            additionalProperties: false
+            required: [seat, kind, user_id, nickname, bot_name, left_game, turn_position, outcome, vp, public_vp,
+              knights_played, route_length, actions]
+            properties:
+              seat: { type: integer, minimum: 0, maximum: 3 }
+              kind: { type: string, enum: [human, bot] }
+              user_id: { type: integer, minimum: 1, nullable: true }
+              nickname: { type: string, nullable: true }
+              bot_name: { type: string, nullable: true }
+              left_game: { type: boolean }
+              turn_position: { type: integer, minimum: 1, maximum: 4 }
+              outcome: { type: string, enum: [won, lost, left, abandoned, playing] }
+              vp: { type: integer, minimum: 0, nullable: true }
+              public_vp: { $ref: "#/components/schemas/AdminCount" }
+              knights_played: { $ref: "#/components/schemas/AdminCount" }
+              route_length: { $ref: "#/components/schemas/AdminCount" }
+              actions: { $ref: "#/components/schemas/AdminActorCounts" }
+        dice:
+          type: object
+          additionalProperties: false
+          required: [rolls, sums]
+          properties:
+            rolls: { $ref: "#/components/schemas/AdminCount" }
+            sums:
+              type: array
+              description: Counts of sums 2..12.
+              minItems: 11
+              maxItems: 11
+              items: { $ref: "#/components/schemas/AdminCount" }
+        action_types:
+          type: object
+          additionalProperties: { $ref: "#/components/schemas/AdminCount" }
+    AdminAuditList:
+      type: object
+      additionalProperties: false
+      required: [total, limit, offset, entries]
+      properties:
+        total: { $ref: "#/components/schemas/AdminCount" }
+        limit: { type: integer, minimum: 1, maximum: 100 }
+        offset: { type: integer, minimum: 0, maximum: 10000 }
+        entries: { type: array, items: { $ref: "#/components/schemas/AdminAuditEntry" } }
+    AdminDayTotals:
+      type: object
+      additionalProperties: false
+      required: [date, new_users, players_seated, games_started, games_finished, games_abandoned]
+      properties:
+        date: { $ref: "#/components/schemas/AdminDate" }
+        new_users: { $ref: "#/components/schemas/AdminCount" }
+        players_seated: { $ref: "#/components/schemas/AdminCount" }
+        games_started: { $ref: "#/components/schemas/AdminCount" }
+        games_finished: { $ref: "#/components/schemas/AdminCount" }
+        games_abandoned: { $ref: "#/components/schemas/AdminCount" }
+    AdminOverview:
+      type: object
+      additionalProperties: false
+      required: [generated_at, tz_offset, live, today, yesterday, totals, series_14d, concurrency_24h, health,
+        recent_games, recent_audit]
+      properties:
+        generated_at: { $ref: "#/components/schemas/AdminTime" }
+        tz_offset: { type: integer, minimum: -720, maximum: 840 }
+        live:
+          type: object
+          additionalProperties: false
+          required: [online_players, rooms_open, rooms_playing, humans_seated, bots_seated]
+          properties:
+            online_players: { $ref: "#/components/schemas/AdminCount" }
+            rooms_open: { $ref: "#/components/schemas/AdminCount" }
+            rooms_playing: { $ref: "#/components/schemas/AdminCount" }
+            humans_seated: { $ref: "#/components/schemas/AdminCount" }
+            bots_seated: { $ref: "#/components/schemas/AdminCount" }
+        today: { $ref: "#/components/schemas/AdminDayTotals" }
+        yesterday: { $ref: "#/components/schemas/AdminDayTotals" }
+        totals:
+          type: object
+          additionalProperties: false
+          required: [users, banned_users, games_finished, games_abandoned, actions]
+          properties:
+            users: { $ref: "#/components/schemas/AdminCount" }
+            banned_users: { $ref: "#/components/schemas/AdminCount" }
+            games_finished: { $ref: "#/components/schemas/AdminCount" }
+            games_abandoned: { $ref: "#/components/schemas/AdminCount" }
+            actions: { $ref: "#/components/schemas/AdminCount" }
+        series_14d:
+          type: array
+          minItems: 14
+          maxItems: 14
+          items:
+            type: object
+            additionalProperties: false
+            required: [date, games_started, games_finished, new_users, players_seated]
+            properties:
+              date: { $ref: "#/components/schemas/AdminDate" }
+              games_started: { $ref: "#/components/schemas/AdminCount" }
+              games_finished: { $ref: "#/components/schemas/AdminCount" }
+              new_users: { $ref: "#/components/schemas/AdminCount" }
+              players_seated: { $ref: "#/components/schemas/AdminCount" }
+        concurrency_24h: { type: array, maxItems: 1440, items: { $ref: "#/components/schemas/AdminOpsPoint" } }
+        health:
+          type: object
+          additionalProperties: false
+          required: [status, uptime_seconds, db_ping_ms, goroutines, heap_bytes, fallbacks_24h, abandoned_24h]
+          properties:
+            status: { type: string, enum: [ok, degraded] }
+            uptime_seconds: { $ref: "#/components/schemas/AdminCount" }
+            db_ping_ms: { type: number, minimum: 0 }
+            goroutines: { $ref: "#/components/schemas/AdminCount" }
+            heap_bytes: { $ref: "#/components/schemas/AdminCount" }
+            fallbacks_24h: { $ref: "#/components/schemas/AdminCount" }
+            abandoned_24h: { $ref: "#/components/schemas/AdminCount" }
+        recent_games: { type: array, maxItems: 8, items: { $ref: "#/components/schemas/AdminGameSummary" } }
+        recent_audit: { type: array, maxItems: 6, items: { $ref: "#/components/schemas/AdminAuditEntry" } }
+    AdminActivityReport:
+      type: object
+      additionalProperties: false
+      required: [range, generated_at, cache_age_seconds, totals, days, concurrency]
+      description: "`totals.players_seated` counts distinct users over the whole range, not the sum of the days."
+      properties:
+        range: { $ref: "#/components/schemas/AdminRange" }
+        generated_at: { $ref: "#/components/schemas/AdminTime" }
+        cache_age_seconds: { $ref: "#/components/schemas/AdminCount" }
+        totals:
+          type: object
+          additionalProperties: false
+          required: [new_users, players_seated, returning_players, rooms_created, games_started, games_finished,
+            games_abandoned]
+          properties:
+            new_users: { $ref: "#/components/schemas/AdminCount" }
+            players_seated: { $ref: "#/components/schemas/AdminCount" }
+            returning_players: { $ref: "#/components/schemas/AdminCount" }
+            rooms_created: { $ref: "#/components/schemas/AdminCount" }
+            games_started: { $ref: "#/components/schemas/AdminCount" }
+            games_finished: { $ref: "#/components/schemas/AdminCount" }
+            games_abandoned: { $ref: "#/components/schemas/AdminCount" }
+        days:
+          type: array
+          maxItems: 366
+          items:
+            type: object
+            additionalProperties: false
+            required: [date, new_users, players_seated, rooms_created, games_started, games_finished,
+              games_abandoned, games_playing]
+            properties:
+              date: { $ref: "#/components/schemas/AdminDate" }
+              new_users: { $ref: "#/components/schemas/AdminCount" }
+              players_seated: { $ref: "#/components/schemas/AdminCount" }
+              rooms_created: { $ref: "#/components/schemas/AdminCount" }
+              games_started: { $ref: "#/components/schemas/AdminCount" }
+              games_finished: { $ref: "#/components/schemas/AdminCount" }
+              games_abandoned: { $ref: "#/components/schemas/AdminCount" }
+              games_playing: { $ref: "#/components/schemas/AdminCount" }
+        concurrency:
+          type: object
+          additionalProperties: false
+          required: [sampling_since, points]
+          properties:
+            sampling_since: { type: string, format: date-time, nullable: true }
+            points: { type: array, maxItems: 500, items: { $ref: "#/components/schemas/AdminOpsPoint" } }
+    AdminGamesReport:
+      type: object
+      additionalProperties: false
+      required: [range, generated_at, cache_age_seconds, truncated, scanned, outcomes, duration, rounds, end_reasons,
+        table_size, humans_per_game, max_rounds_setting, leavers]
+      properties:
+        range: { $ref: "#/components/schemas/AdminRange" }
+        generated_at: { $ref: "#/components/schemas/AdminTime" }
+        cache_age_seconds: { $ref: "#/components/schemas/AdminCount" }
+        truncated: { type: boolean }
+        scanned: { $ref: "#/components/schemas/AdminCount" }
+        outcomes:
+          type: object
+          additionalProperties: false
+          required: [finished, abandoned, playing]
+          properties:
+            finished: { $ref: "#/components/schemas/AdminCount" }
+            abandoned: { $ref: "#/components/schemas/AdminCount" }
+            playing: { $ref: "#/components/schemas/AdminCount" }
+        duration:
+          type: object
+          additionalProperties: false
+          required: [buckets, median_seconds, p90_seconds, mean_seconds]
+          properties:
+            buckets:
+              type: array
+              minItems: 7
+              maxItems: 7
+              items:
+                type: object
+                additionalProperties: false
+                required: [label, from_minutes, to_minutes, count]
+                properties:
+                  label: { type: string }
+                  from_minutes: { $ref: "#/components/schemas/AdminCount" }
+                  to_minutes: { type: integer, minimum: 1, nullable: true }
+                  count: { $ref: "#/components/schemas/AdminCount" }
+            median_seconds: { type: number, minimum: 0, nullable: true }
+            p90_seconds: { type: number, minimum: 0, nullable: true }
+            mean_seconds: { type: number, minimum: 0, nullable: true }
+        rounds:
+          type: object
+          additionalProperties: false
+          required: [buckets, median, mean]
+          properties:
+            buckets:
+              type: array
+              minItems: 6
+              maxItems: 6
+              items:
+                type: object
+                additionalProperties: false
+                required: [label, from, to, count]
+                properties:
+                  label: { type: string }
+                  from: { $ref: "#/components/schemas/AdminCount" }
+                  to: { $ref: "#/components/schemas/AdminCount" }
+                  count: { $ref: "#/components/schemas/AdminCount" }
+            median: { type: number, minimum: 0, nullable: true }
+            mean: { type: number, minimum: 0, nullable: true }
+        end_reasons:
+          type: object
+          additionalProperties: false
+          required: [victory, round_cap]
+          properties:
+            victory: { $ref: "#/components/schemas/AdminCount" }
+            round_cap: { $ref: "#/components/schemas/AdminCount" }
+        table_size:
+          type: array
+          maxItems: 2
+          items:
+            type: object
+            additionalProperties: false
+            required: [players, count]
+            properties:
+              players: { type: integer, minimum: 3, maximum: 4 }
+              count: { $ref: "#/components/schemas/AdminCount" }
+        humans_per_game:
+          type: array
+          maxItems: 4
+          items:
+            type: object
+            additionalProperties: false
+            required: [humans, count]
+            properties:
+              humans: { type: integer, minimum: 1, maximum: 4 }
+              count: { $ref: "#/components/schemas/AdminCount" }
+        max_rounds_setting:
+          type: array
+          maxItems: 6
+          items:
+            type: object
+            additionalProperties: false
+            required: [max_rounds, count]
+            properties:
+              max_rounds: { type: integer, minimum: 20, maximum: 100 }
+              count: { $ref: "#/components/schemas/AdminCount" }
+        leavers:
+          type: object
+          additionalProperties: false
+          required: [human_seats, left_game, rate]
+          properties:
+            human_seats: { $ref: "#/components/schemas/AdminCount" }
+            left_game: { $ref: "#/components/schemas/AdminCount" }
+            rate: { $ref: "#/components/schemas/AdminRate" }
+    AdminChiSquare:
+      type: object
+      additionalProperties: false
+      required: [statistic, df, critical_05, critical_01]
+      properties:
+        statistic: { type: number, minimum: 0 }
+        df: { type: integer, minimum: 1 }
+        critical_05: { type: number }
+        critical_01: { type: number }
+    AdminDiceReport:
+      type: object
+      additionalProperties: false
+      required: [range, generated_at, cache_age_seconds, truncated, scanned, rolls, skipped, sums, faces, sevens,
+        chi_square, verdict, by_actor]
+      properties:
+        range: { $ref: "#/components/schemas/AdminRange" }
+        generated_at: { $ref: "#/components/schemas/AdminTime" }
+        cache_age_seconds: { $ref: "#/components/schemas/AdminCount" }
+        truncated: { type: boolean }
+        scanned: { $ref: "#/components/schemas/AdminCount" }
+        rolls: { $ref: "#/components/schemas/AdminCount" }
+        skipped: { $ref: "#/components/schemas/AdminCount" }
+        sums:
+          type: array
+          minItems: 11
+          maxItems: 11
+          items:
+            type: object
+            additionalProperties: false
+            required: [sum, observed, expected]
+            properties:
+              sum: { type: integer, minimum: 2, maximum: 12 }
+              observed: { $ref: "#/components/schemas/AdminCount" }
+              expected: { type: number, minimum: 0 }
+        faces:
+          type: array
+          minItems: 6
+          maxItems: 6
+          items:
+            type: object
+            additionalProperties: false
+            required: [face, observed, expected]
+            properties:
+              face: { type: integer, minimum: 1, maximum: 6 }
+              observed: { $ref: "#/components/schemas/AdminCount" }
+              expected: { type: number, minimum: 0 }
+        sevens:
+          type: object
+          additionalProperties: false
+          required: [observed, expected, rate]
+          properties:
+            observed: { $ref: "#/components/schemas/AdminCount" }
+            expected: { type: number, minimum: 0 }
+            rate: { $ref: "#/components/schemas/AdminRate" }
+        chi_square:
+          type: object
+          additionalProperties: false
+          required: [sums, faces]
+          properties:
+            sums: { $ref: "#/components/schemas/AdminChiSquare" }
+            faces: { $ref: "#/components/schemas/AdminChiSquare" }
+        verdict: { type: string, enum: [insufficient_data, ok, watch, suspicious] }
+        by_actor: { $ref: "#/components/schemas/AdminActorCounts" }
+    AdminWinsReport:
+      type: object
+      additionalProperties: false
+      required: [range, generated_at, cache_age_seconds, truncated, scanned, finished_games, winner_kind,
+        seat_win_rates, by_turn_position, by_humans, round_cap_wins, top_players]
+      properties:
+        range: { $ref: "#/components/schemas/AdminRange" }
+        generated_at: { $ref: "#/components/schemas/AdminTime" }
+        cache_age_seconds: { $ref: "#/components/schemas/AdminCount" }
+        truncated: { type: boolean }
+        scanned: { $ref: "#/components/schemas/AdminCount" }
+        finished_games: { $ref: "#/components/schemas/AdminCount" }
+        winner_kind:
+          type: object
+          additionalProperties: false
+          required: [human, bot]
+          properties:
+            human: { $ref: "#/components/schemas/AdminCount" }
+            bot: { $ref: "#/components/schemas/AdminCount" }
+        seat_win_rates:
+          type: object
+          additionalProperties: false
+          required: [human, bot]
+          properties:
+            human: { $ref: "#/components/schemas/AdminRate" }
+            bot: { $ref: "#/components/schemas/AdminRate" }
+        by_turn_position:
+          type: array
+          minItems: 4
+          maxItems: 4
+          items:
+            type: object
+            additionalProperties: false
+            required: [position, games, wins, rate]
+            properties:
+              position: { type: integer, minimum: 1, maximum: 4 }
+              games: { $ref: "#/components/schemas/AdminCount" }
+              wins: { $ref: "#/components/schemas/AdminCount" }
+              rate: { $ref: "#/components/schemas/AdminRate" }
+        by_humans:
+          type: array
+          maxItems: 4
+          items:
+            type: object
+            additionalProperties: false
+            required: [humans, games, human_wins, bot_wins]
+            properties:
+              humans: { type: integer, minimum: 1, maximum: 4 }
+              games: { $ref: "#/components/schemas/AdminCount" }
+              human_wins: { $ref: "#/components/schemas/AdminCount" }
+              bot_wins: { $ref: "#/components/schemas/AdminCount" }
+        round_cap_wins: { $ref: "#/components/schemas/AdminCount" }
+        top_players:
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            additionalProperties: false
+            required: [user_id, nickname, games, wins, win_rate]
+            properties:
+              user_id: { type: integer, minimum: 1 }
+              nickname: { type: string }
+              games: { $ref: "#/components/schemas/AdminCount" }
+              wins: { $ref: "#/components/schemas/AdminCount" }
+              win_rate: { $ref: "#/components/schemas/AdminRate" }
+    AdminResourceCounts:
+      type: array
+      description: One count per resource, in `resources` order (brick, lumber, wool, grain, ore).
+      minItems: 5
+      maxItems: 5
+      items: { $ref: "#/components/schemas/AdminCount" }
+    AdminEconomyReport:
+      type: object
+      additionalProperties: false
+      required: [range, generated_at, cache_age_seconds, truncated, scanned, skipped, resources, builds, setup,
+        dev_cards_played, bank_trades, discards, monopoly, invention, player_trades, robber_moves]
+      properties:
+        range: { $ref: "#/components/schemas/AdminRange" }
+        generated_at: { $ref: "#/components/schemas/AdminTime" }
+        cache_age_seconds: { $ref: "#/components/schemas/AdminCount" }
+        truncated: { type: boolean }
+        scanned: { $ref: "#/components/schemas/AdminCount" }
+        skipped: { $ref: "#/components/schemas/AdminCount" }
+        resources:
+          type: array
+          minItems: 5
+          maxItems: 5
+          items: { type: string, enum: [brick, lumber, wool, grain, ore] }
+        builds:
+          type: object
+          additionalProperties: false
+          required: [roads, settlements, cities, dev_cards_bought]
+          properties:
+            roads: { $ref: "#/components/schemas/AdminCount" }
+            settlements: { $ref: "#/components/schemas/AdminCount" }
+            cities: { $ref: "#/components/schemas/AdminCount" }
+            dev_cards_bought: { $ref: "#/components/schemas/AdminCount" }
+        setup:
+          type: object
+          additionalProperties: false
+          required: [settlements, roads]
+          properties:
+            settlements: { $ref: "#/components/schemas/AdminCount" }
+            roads: { $ref: "#/components/schemas/AdminCount" }
+        dev_cards_played:
+          type: object
+          additionalProperties: false
+          required: [knight, road_building, monopoly, invention]
+          properties:
+            knight: { $ref: "#/components/schemas/AdminCount" }
+            road_building: { $ref: "#/components/schemas/AdminCount" }
+            monopoly: { $ref: "#/components/schemas/AdminCount" }
+            invention: { $ref: "#/components/schemas/AdminCount" }
+        bank_trades:
+          type: object
+          additionalProperties: false
+          required: [total, matrix]
+          properties:
+            total: { $ref: "#/components/schemas/AdminCount" }
+            matrix:
+              type: array
+              description: "`matrix[give][get]`, both in `resources` order."
+              minItems: 5
+              maxItems: 5
+              items: { $ref: "#/components/schemas/AdminResourceCounts" }
+        discards:
+          type: object
+          additionalProperties: false
+          required: [events, cards]
+          properties:
+            events: { $ref: "#/components/schemas/AdminCount" }
+            cards: { $ref: "#/components/schemas/AdminResourceCounts" }
+        monopoly: { $ref: "#/components/schemas/AdminResourceCounts" }
+        invention: { $ref: "#/components/schemas/AdminResourceCounts" }
+        player_trades:
+          type: object
+          additionalProperties: false
+          required: [proposed, responses, confirmed, cancelled, acceptance_rate]
+          properties:
+            proposed: { $ref: "#/components/schemas/AdminCount" }
+            responses:
+              type: object
+              additionalProperties: false
+              required: [accept, reject, counter, other]
+              properties:
+                accept: { $ref: "#/components/schemas/AdminCount" }
+                reject: { $ref: "#/components/schemas/AdminCount" }
+                counter: { $ref: "#/components/schemas/AdminCount" }
+                other: { $ref: "#/components/schemas/AdminCount" }
+            confirmed: { $ref: "#/components/schemas/AdminCount" }
+            cancelled: { $ref: "#/components/schemas/AdminCount" }
+            acceptance_rate: { $ref: "#/components/schemas/AdminRate" }
+        robber_moves: { $ref: "#/components/schemas/AdminCount" }
+    AdminActorsReport:
+      type: object
+      additionalProperties: false
+      required: [range, generated_at, cache_age_seconds, totals, days, timeout_share, fallback_games, seats, games,
+        actions_per_game]
+      properties:
+        range: { $ref: "#/components/schemas/AdminRange" }
+        generated_at: { $ref: "#/components/schemas/AdminTime" }
+        cache_age_seconds: { $ref: "#/components/schemas/AdminCount" }
+        totals: { $ref: "#/components/schemas/AdminActorCounts" }
+        days:
+          type: array
+          maxItems: 366
+          items:
+            type: object
+            additionalProperties: false
+            required: [date, human, bot, timeout, fallback]
+            properties:
+              date: { $ref: "#/components/schemas/AdminDate" }
+              human: { $ref: "#/components/schemas/AdminCount" }
+              bot: { $ref: "#/components/schemas/AdminCount" }
+              timeout: { $ref: "#/components/schemas/AdminCount" }
+              fallback: { $ref: "#/components/schemas/AdminCount" }
+        timeout_share: { $ref: "#/components/schemas/AdminRate" }
+        fallback_games:
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            additionalProperties: false
+            required: [game_id, room_number, started_at, fallbacks]
+            properties:
+              game_id: { type: integer, minimum: 1 }
+              room_number: { $ref: "#/components/schemas/RoomNumber" }
+              started_at: { $ref: "#/components/schemas/AdminTime" }
+              fallbacks: { $ref: "#/components/schemas/AdminCount" }
+        seats:
+          type: object
+          additionalProperties: false
+          required: [human, bot]
+          properties:
+            human: { $ref: "#/components/schemas/AdminCount" }
+            bot: { $ref: "#/components/schemas/AdminCount" }
+        games: { $ref: "#/components/schemas/AdminCount" }
+        actions_per_game: { type: number, minimum: 0 }
+    AdminSystem:
+      type: object
+      additionalProperties: false
+      required: [generated_at, build, process, database, realtime, rooms, sampler, config]
+      description: |
+        Build, process, database and the effective configuration, redacted: never the DSN, DB path, password,
+        hash, OIDC client ids or tokens.
+      properties:
+        generated_at: { $ref: "#/components/schemas/AdminTime" }
+        build:
+          type: object
+          additionalProperties: false
+          required: [go_version, vcs_revision, vcs_time, vcs_modified]
+          properties:
+            go_version: { type: string }
+            vcs_revision: { type: string, nullable: true }
+            vcs_time: { type: string, nullable: true }
+            vcs_modified: { type: boolean, nullable: true }
+        process:
+          type: object
+          additionalProperties: false
+          required: [started_at, uptime_seconds, goroutines, heap_alloc_bytes, sys_bytes, gc_cycles, num_cpu]
+          properties:
+            started_at: { $ref: "#/components/schemas/AdminTime" }
+            uptime_seconds: { $ref: "#/components/schemas/AdminCount" }
+            goroutines: { $ref: "#/components/schemas/AdminCount" }
+            heap_alloc_bytes: { $ref: "#/components/schemas/AdminCount" }
+            sys_bytes: { $ref: "#/components/schemas/AdminCount" }
+            gc_cycles: { $ref: "#/components/schemas/AdminCount" }
+            num_cpu: { type: integer, minimum: 1 }
+        database:
+          type: object
+          additionalProperties: false
+          required: [driver, ping_ms, size_bytes, migrations, tables]
+          properties:
+            driver: { type: string, enum: [sqlite, postgres] }
+            ping_ms: { type: number, minimum: 0 }
+            size_bytes: { type: integer, minimum: 0, nullable: true }
+            migrations: { type: array, items: { type: string } }
+            tables:
+              type: object
+              additionalProperties: false
+              required: [users, sessions, rooms, games, game_actions, admin_audit, ops_samples]
+              properties:
+                users: { $ref: "#/components/schemas/AdminCount" }
+                sessions: { $ref: "#/components/schemas/AdminCount" }
+                rooms: { $ref: "#/components/schemas/AdminCount" }
+                games: { $ref: "#/components/schemas/AdminCount" }
+                game_actions: { $ref: "#/components/schemas/AdminCount" }
+                admin_audit: { $ref: "#/components/schemas/AdminCount" }
+                ops_samples: { $ref: "#/components/schemas/AdminCount" }
+        realtime:
+          type: object
+          additionalProperties: false
+          required: [connections]
+          properties:
+            connections: { $ref: "#/components/schemas/AdminCount" }
+        rooms:
+          type: object
+          additionalProperties: false
+          required: [open, playing]
+          properties:
+            open: { $ref: "#/components/schemas/AdminCount" }
+            playing: { $ref: "#/components/schemas/AdminCount" }
+        sampler:
+          type: object
+          additionalProperties: false
+          required: [interval_seconds, retention_days, last_sample_at]
+          properties:
+            interval_seconds: { type: integer, minimum: 1 }
+            retention_days: { type: integer, minimum: 1 }
+            last_sample_at: { type: string, format: date-time, nullable: true }
+        config:
+          type: object
+          additionalProperties: false
+          required: [env, http_addr, admin_addr, db_driver, db_max_conns, google_login_enabled, oidc_client_id_count,
+            dev_login, session_ttl_seconds, log_level, web_dir_set, apk, timers, trusted_proxies, admin_allowed_cidrs,
+            admin_session_ttl_seconds, admin_idle_timeout_seconds]
+          properties:
+            env: { type: string, enum: [production, development] }
+            http_addr: { type: string }
+            admin_addr: { type: string }
+            db_driver: { type: string, enum: [sqlite, postgres] }
+            db_max_conns: { type: integer, minimum: 1 }
+            google_login_enabled: { type: boolean }
+            oidc_client_id_count: { $ref: "#/components/schemas/AdminCount" }
+            dev_login: { type: boolean }
+            session_ttl_seconds: { $ref: "#/components/schemas/AdminCount" }
+            log_level: { type: string, enum: [debug, info, warn, error] }
+            web_dir_set: { type: boolean }
+            apk:
+              type: object
+              additionalProperties: false
+              required: [configured, version_name]
+              properties:
+                configured: { type: boolean }
+                version_name: { type: string, nullable: true }
+            timers:
+              type: object
+              additionalProperties: false
+              required: [turn_seconds, setup_seconds, discard_seconds, robber_seconds, trade_seconds,
+                turn_hard_cap_seconds, anim_grace_ms, bot_delay_ms, bot_deadline_ms]
+              properties:
+                turn_seconds: { $ref: "#/components/schemas/AdminCount" }
+                setup_seconds: { $ref: "#/components/schemas/AdminCount" }
+                discard_seconds: { $ref: "#/components/schemas/AdminCount" }
+                robber_seconds: { $ref: "#/components/schemas/AdminCount" }
+                trade_seconds: { $ref: "#/components/schemas/AdminCount" }
+                turn_hard_cap_seconds: { $ref: "#/components/schemas/AdminCount" }
+                anim_grace_ms: { $ref: "#/components/schemas/AdminCount" }
+                bot_delay_ms: { $ref: "#/components/schemas/AdminCount" }
+                bot_deadline_ms: { $ref: "#/components/schemas/AdminCount" }
+            trusted_proxies: { type: array, items: { type: string } }
+            admin_allowed_cidrs: { type: array, items: { type: string } }
+            admin_session_ttl_seconds: { $ref: "#/components/schemas/AdminCount" }
+            admin_idle_timeout_seconds: { $ref: "#/components/schemas/AdminCount" }

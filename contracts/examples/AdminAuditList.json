@@ -1,0 +1,29 @@
+{
+  "total": 2,
+  "limit": 25,
+  "offset": 0,
+  "entries": [
+    {
+      "id": 14,
+      "at": "2026-12-20T13:40:00Z",
+      "action": "ban",
+      "target_type": "user",
+      "target_id": "6",
+      "outcome": "ok",
+      "ip": "127.0.0.1",
+      "session_id8": "9f2c41aa",
+      "detail": { "reason": "abusive nickname, repeated", "sessions_revoked": 1, "room_effect": "none" }
+    },
+    {
+      "id": 12,
+      "at": "2026-12-20T13:35:00Z",
+      "action": "login_ok",
+      "target_type": "session",
+      "target_id": "9f2c41aa",
+      "outcome": "ok",
+      "ip": "127.0.0.1",
+      "session_id8": "9f2c41aa",
+      "detail": {}
+    }
+  ]
+}

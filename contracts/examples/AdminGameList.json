@@ -1,0 +1,35 @@
+{
+  "total": 33,
+  "limit": 25,
+  "offset": 0,
+  "games": [
+    {
+      "id": 33,
+      "room_number": "482913",
+      "status": "finished",
+      "started_at": "2026-12-20T12:01:00Z",
+      "finished_at": "2026-12-20T12:39:20Z",
+      "duration_seconds": 2300,
+      "rounds": 21,
+      "players": 4,
+      "humans": 1,
+      "bots": 3,
+      "actions": 289,
+      "winner": { "seat": 2, "kind": "bot", "user_id": null, "nickname": null, "bot_name": "Bot 2" }
+    },
+    {
+      "id": 32,
+      "room_number": "190344",
+      "status": "abandoned",
+      "started_at": "2026-12-20T11:10:00Z",
+      "finished_at": "2026-12-20T11:14:00Z",
+      "duration_seconds": 240,
+      "rounds": 2,
+      "players": 3,
+      "humans": 1,
+      "bots": 2,
+      "actions": 31,
+      "winner": null
+    }
+  ]
+}

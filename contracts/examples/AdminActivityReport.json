@@ -1,0 +1,40 @@
+{
+  "range": { "from": "2026-12-19", "to": "2026-12-20", "tz_offset": 480, "days": 2 },
+  "generated_at": "2026-12-20T13:36:00Z",
+  "cache_age_seconds": 12,
+  "totals": {
+    "new_users": 4,
+    "players_seated": 15,
+    "returning_players": 9,
+    "rooms_created": 15,
+    "games_started": 13,
+    "games_finished": 9,
+    "games_abandoned": 1
+  },
+  "days": [
+    {
+      "date": "2026-12-19",
+      "new_users": 1,
+      "players_seated": 12,
+      "rooms_created": 9,
+      "games_started": 8,
+      "games_finished": 6,
+      "games_abandoned": 0,
+      "games_playing": 0
+    },
+    {
+      "date": "2026-12-20",
+      "new_users": 3,
+      "players_seated": 9,
+      "rooms_created": 6,
+      "games_started": 5,
+      "games_finished": 3,
+      "games_abandoned": 1,
+      "games_playing": 1
+    }
+  ],
+  "concurrency": {
+    "sampling_since": "2026-12-20T09:00:00Z",
+    "points": [{ "at": "2026-12-20T09:00:00Z", "online": 2, "rooms_open": 0, "rooms_playing": 1 }]
+  }
+}

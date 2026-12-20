@@ -1,0 +1,15 @@
+{
+  "range": { "from": "2026-12-19", "to": "2026-12-20", "tz_offset": 480, "days": 2 },
+  "generated_at": "2026-12-20T13:36:00Z",
+  "cache_age_seconds": 0,
+  "totals": { "human": 587, "bot": 4479, "timeout": 886, "fallback": 0 },
+  "days": [
+    { "date": "2026-12-19", "human": 300, "bot": 2100, "timeout": 400, "fallback": 0 },
+    { "date": "2026-12-20", "human": 287, "bot": 2379, "timeout": 486, "fallback": 0 }
+  ],
+  "timeout_share": 0.6015,
+  "fallback_games": [],
+  "seats": { "human": 43, "bot": 89 },
+  "games": 33,
+  "actions_per_game": 180.36
+}

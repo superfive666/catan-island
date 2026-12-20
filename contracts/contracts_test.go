@@ -75,7 +75,12 @@ func TestValidExamples(t *testing.T) {
 // use examples/ as test fixtures (docs/WORKPACKAGES.md).
 func TestKeySchemasHaveExamples(t *testing.T) {
 	for _, name := range []string{"ActionRequest", "GameView", "GameEvent", "WsMessage", "Error", "Room", "Session",
-		"User", "AuthConfig", "AppRelease", "CreateRoomRequest", "StartGameRequest"} {
+		"User", "AuthConfig", "AppRelease", "CreateRoomRequest", "StartGameRequest",
+		// Admin API (1.2.0): the Harbourmaster's fixtures.
+		"AdminLoginRequest", "AdminReasonRequest", "AdminSession", "AdminOverview", "AdminActivityReport",
+		"AdminGamesReport", "AdminDiceReport", "AdminWinsReport", "AdminEconomyReport", "AdminActorsReport",
+		"AdminUserList", "AdminUserDetail", "AdminModerationResult", "AdminRoomActionResult", "AdminLiveRooms",
+		"AdminGameList", "AdminGameDetail", "AdminAuditList", "AdminSystem"} {
 		labelled, _ := filepath.Glob("examples/" + name + ".*.json")
 		if _, err := os.Stat("examples/" + name + ".json"); err != nil && len(labelled) == 0 {
 			t.Errorf("no example for %s", name)
@@ -163,9 +168,51 @@ func TestActionsCarryNoServerValues(t *testing.T) {
 	})
 }
 
+// adminOpenMaps are the only admin objects that may be open: string-keyed maps of scalars built by the server from
+// fixed keys (audit detail) or engine action type names (action_types).
+var adminOpenMaps = map[string]bool{"AdminAuditEntry.detail": true, "AdminGameDetail.action_types": true}
+
+// adminAllowedNames are the reviewed exceptions to the forbidden admin property names: the login request's own
+// password, and the economy report's list of resource names (an enum of the five resources, not a hand).
+var adminAllowedNames = map[string]bool{"AdminLoginRequest.password": true, "AdminEconomyReport.resources": true}
+
+// TestAdminSchemasHideSecrets keeps hidden game information and credentials out of the admin API
+// (docs/ADMIN-DESIGN.md §4.6, §8.4): no Admin* schema declares a hand, dev cards, the deck, raw game rows, a Google
+// subject, a token or password hash, or a password (except the login request), and every object but the two
+// documented maps is closed.
+func TestAdminSchemasHideSecrets(t *testing.T) {
+	spec := loadSpec(t)
+	forbidden := []string{"resources", "dev_cards", "dev_deck", "hand", "init_json", "state_json", "google_sub",
+		"token_hash", "password_hash", "password"}
+	n := 0
+	for name, ref := range spec.Components.Schemas {
+		if !strings.HasPrefix(name, "Admin") {
+			continue
+		}
+		n++
+		walkSchemaOpen(t, name, ref, adminOpenMaps, func(path string, s *openapi3.Schema) {
+			for prop := range s.Properties {
+				if slices.Contains(forbidden, strings.ToLower(prop)) && !adminAllowedNames[path+"."+prop] {
+					t.Errorf("%s declares %q", path, prop)
+				}
+			}
+		})
+	}
+	if n == 0 {
+		t.Fatal("no Admin* schemas found")
+	}
+}
+
 // walkSchema calls visit on every object schema reachable from ref (properties, items, oneOf/anyOf/allOf) and fails
 // any object that is not closed with additionalProperties: false. A $ref'd schema's path is its component name.
 func walkSchema(t *testing.T, path string, ref *openapi3.SchemaRef, visit func(string, *openapi3.Schema)) {
+	t.Helper()
+	walkSchemaOpen(t, path, ref, nil, visit)
+}
+
+// walkSchemaOpen is walkSchema that lets the objects at the given paths stay open (additionalProperties set).
+func walkSchemaOpen(t *testing.T, path string, ref *openapi3.SchemaRef, open map[string]bool,
+	visit func(string, *openapi3.Schema)) {
 	t.Helper()
 	if ref == nil || ref.Value == nil {
 		return
@@ -175,20 +222,21 @@ func walkSchema(t *testing.T, path string, ref *openapi3.SchemaRef, visit func(s
 	}
 	s := ref.Value
 	if s.Type.Is("object") {
-		if s.AdditionalProperties.Has == nil || *s.AdditionalProperties.Has {
+		closed := s.AdditionalProperties.Has != nil && !*s.AdditionalProperties.Has
+		if !closed && !open[path] {
 			t.Errorf("%s must set additionalProperties: false", path)
 		}
 		visit(path, s)
 	}
 	for name, p := range s.Properties {
-		walkSchema(t, path+"."+name, p, visit)
+		walkSchemaOpen(t, path+"."+name, p, open, visit)
 	}
 	if s.Items != nil {
-		walkSchema(t, path+"[]", s.Items, visit)
+		walkSchemaOpen(t, path+"[]", s.Items, open, visit)
 	}
 	for _, xs := range [][]*openapi3.SchemaRef{s.OneOf, s.AnyOf, s.AllOf} {
 		for i, x := range xs {
-			walkSchema(t, fmt.Sprintf("%s|%d", path, i), x, visit)
+			walkSchemaOpen(t, fmt.Sprintf("%s|%d", path, i), x, open, visit)
 		}
 	}
 }

@@ -1,0 +1,65 @@
+{
+  "generated_at": "2026-12-20T13:36:00Z",
+  "build": {
+    "go_version": "go1.26.12",
+    "vcs_revision": "8e9c00e",
+    "vcs_time": "2026-12-19T22:10:00Z",
+    "vcs_modified": false
+  },
+  "process": {
+    "started_at": "2026-12-19T13:36:00Z",
+    "uptime_seconds": 86400,
+    "goroutines": 41,
+    "heap_alloc_bytes": 18350080,
+    "sys_bytes": 41943040,
+    "gc_cycles": 212,
+    "num_cpu": 4
+  },
+  "database": {
+    "driver": "sqlite",
+    "ping_ms": 0.3,
+    "size_bytes": 4194304,
+    "migrations": ["0001_init.sql", "0002_admin.sql"],
+    "tables": {
+      "users": 34,
+      "sessions": 19,
+      "rooms": 34,
+      "games": 33,
+      "game_actions": 5952,
+      "admin_audit": 12,
+      "ops_samples": 48
+    }
+  },
+  "realtime": { "connections": 7 },
+  "rooms": { "open": 1, "playing": 2 },
+  "sampler": { "interval_seconds": 300, "retention_days": 400, "last_sample_at": "2026-12-20T13:35:00Z" },
+  "config": {
+    "env": "production",
+    "http_addr": ":8080",
+    "admin_addr": ":8081",
+    "db_driver": "postgres",
+    "db_max_conns": 10,
+    "google_login_enabled": true,
+    "oidc_client_id_count": 2,
+    "dev_login": false,
+    "session_ttl_seconds": 2592000,
+    "log_level": "info",
+    "web_dir_set": true,
+    "apk": { "configured": true, "version_name": "0.2.0" },
+    "timers": {
+      "turn_seconds": 60,
+      "setup_seconds": 30,
+      "discard_seconds": 20,
+      "robber_seconds": 20,
+      "trade_seconds": 20,
+      "turn_hard_cap_seconds": 180,
+      "anim_grace_ms": 1500,
+      "bot_delay_ms": 800,
+      "bot_deadline_ms": 3000
+    },
+    "trusted_proxies": ["172.16.0.0/12"],
+    "admin_allowed_cidrs": ["127.0.0.0/8", "::1/128"],
+    "admin_session_ttl_seconds": 28800,
+    "admin_idle_timeout_seconds": 1800
+  }
+}
