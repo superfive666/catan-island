@@ -6,7 +6,7 @@
 # Keep the golang tag in step with the toolchain line in backend/go.mod, and the node major with AGENTS.md and CI
 # (Node 24): Dependabot only proposes patch bumps for these two, a new line is a deliberate toolchain upgrade.
 
-FROM node:24.24.0-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS web
+FROM node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS web
 RUN corepack enable
 WORKDIR /src/web
 COPY web/package.json web/pnpm-lock.yaml ./
@@ -18,7 +18,7 @@ RUN pnpm run build
 
 # Harbourmaster admin SPA (docs/ADMIN-DESIGN.md §10.6). Baked in, but only served when CATAN_ADMIN_ADDR is set:
 # the admin is off in every shipped manifest.
-FROM node:24.24.0-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS admin
+FROM node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS admin
 RUN corepack enable
 WORKDIR /src/admin
 COPY admin/package.json admin/pnpm-lock.yaml ./
@@ -28,7 +28,7 @@ RUN --mount=type=secret,id=extra_ca,required=false \
 COPY admin/ ./
 RUN pnpm run build
 
-FROM golang:1.26.12-alpine@sha256:d8fb4fff81351d1107e8cf6e1e542e556dcb78bb55e70631c65813e4a4e685dd AS server
+FROM golang:1.26.12-alpine@sha256:4d2cf55d41880773be5cf6ad35fbdd53d3555d44e476a7892594482eac973bbe AS server
 WORKDIR /src/backend
 COPY backend/go.mod backend/go.sum ./
 RUN --mount=type=secret,id=extra_ca,required=false \
